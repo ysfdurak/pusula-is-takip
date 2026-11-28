@@ -5,6 +5,7 @@ import { processOutbox } from './mail/outbox.js';
 import { runDigest } from './mail/digest.js';
 import { randomToken } from './auth.js';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { brotliCompressSync, gzipSync, constants as zlibSabit } from 'node:zlib';
 import { createMcpHandler, MCP_TOOL_KINDS } from './mcp.js';
 import { createOAuthServer } from './oauth.js';
 import { createDemoSandboxes } from './demo.js';
@@ -52,6 +53,36 @@ export function withSeoHead(html, appUrl) {
   return Buffer.from(String(html).replace(/<title>[^<]*<\/title>/, head), 'utf8');
 }
 
+/** Arayüz sayfasını bir kez br ve gzip ile sıkıştırır; ETag içerikten türetilir. */
+export function hazirSayfa(govde) {
+  const ham = Buffer.isBuffer(govde) ? govde : Buffer.from(String(govde), 'utf8');
+  return {
+    ham,
+    br: brotliCompressSync(ham, { params: { [zlibSabit.BROTLI_PARAM_QUALITY]: 11, [zlibSabit.BROTLI_PARAM_SIZE_HINT]: ham.length } }),
+    gzip: gzipSync(ham, { level: 9 }),
+    etag: `"${createHash('sha256').update(ham).digest('base64url').slice(0, 22)}"`,
+  };
+}
+
+/** Hazır sayfayı istemcinin desteklediği kodlamayla ya da 304 ile gönderir (başlıklar önceden yazılmış olmalı). */
+export function sayfaGonder(req, res, sayfa) {
+  res.setHeader('Cache-Control', 'no-cache'); // her açılışta sunucuya sorar, değişmediyse 304 döner
+  res.setHeader('ETag', sayfa.etag);
+  res.setHeader('Vary', 'Accept-Encoding');
+  const istenen = String(req.headers['if-none-match'] || '').split(',').map((s) => s.trim().replace(/^W\//, ''));
+  if (istenen.includes(sayfa.etag) || istenen.includes('*')) {
+    res.statusCode = 304;
+    return res.end();
+  }
+  const kabul = String(req.headers['accept-encoding'] || '').toLowerCase();
+  let govde = sayfa.ham;
+  if (/\bbr\b/.test(kabul)) { govde = sayfa.br; res.setHeader('Content-Encoding', 'br'); }
+  else if (/\bgzip\b/.test(kabul)) { govde = sayfa.gzip; res.setHeader('Content-Encoding', 'gzip'); }
+  res.setHeader('Content-Length', govde.length);
+  res.statusCode = 200;
+  return res.end(req.method === 'HEAD' ? undefined : govde);
+}
+
 export function createApp({ config, store, auth, html, mailer = null, log = () => {}, boardHtml = null }) {
   const admins = new Set(config.admins);
   const names = new Map(); // oturumdaki görünen adlar (yeni çalışma alanı sahibi için)
@@ -70,6 +101,10 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
   const demo = config.demoMode ? createDemoSandboxes({ store, ttlDays: config.demoTtlDays, max: config.demoMax, log, dataset: config.demoDataset }) : null;
   // Herkese açık demoda arayüz sayfasına arama ve paylaşım etiketleri eklenir; şirket kurulumunda sayfa değişmez.
   const pageHtml = demo ? withSeoHead(html, config.appUrl) : html;
+  // Tek dosyalık arayüz ~800 KB: her istekte yeniden sıkıştırmak ters vekilde (Caddy) işlemciyi dolduruyordu
+  // (Kasım 2026 yük testi). Sayfa herkes için aynı olduğundan açılışta bir kez sıkıştırılır; ETag ile tarayıcı
+  // aynı sürümü tekrar indirmez (304). Caddy, Content-Encoding'i olan yanıtı yeniden sıkıştırmaz.
+  const sayfa = hazirSayfa(pageHtml);
 
   // Kullanım ölçümü (yalnızca demo ziyaretçileri, takma kimlikle) ve geri bildirim (herkes)
   const analytics = createAnalytics({
@@ -565,8 +600,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     if (req.method === 'GET' && (path === '/' || path === '/index.html')) {
       // Tek dosyalık derleme betiği satır içinde taşır ('unsafe-inline'); dış adrese bağlantı ve çerçevelenme kapalı.
       headers(res, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'", 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' });
-      res.statusCode = 200;
-      return res.end(pageHtml);
+      return sayfaGonder(req, res, sayfa);
     }
     return page(res, 404, 'Sayfa bulunamadı', 'Aradığın sayfa yok.', { href: `${basePath}/`, text: "Pusula'ya dön" });
   }
