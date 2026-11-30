@@ -86,6 +86,13 @@ test('otomatik tarayıcıyla (Claude testleri, başsız Chrome) açılan demo ö
   assert.deepEqual(s.events().map((x) => x.event), ['oturum:demo_acildi', 'oturum:giris']);
 });
 
+test('ortak "olcum_kapali" çerezi olan tarayıcı (site sahibinin ?olcum=kapat ayarı) ölçülmez', async () => {
+  const s = await start();
+  const r = await fetch(`${s.base}/auth/dev?email=${encodeURIComponent('sahip@ornek.test')}`, { redirect: 'manual', headers: { Cookie: 'olcum_kapali=1' } });
+  assert.ok(r.headers.get('set-cookie'));
+  assert.equal(s.events().length, 0);
+});
+
 test('olay uç noktası: bilinmeyen ad ve başka siteden istek reddedilir', async () => {
   const s = await start();
   const ayse = await s.login(AYSE);

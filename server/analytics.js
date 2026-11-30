@@ -19,7 +19,9 @@ const NAME = /^[a-z0-9_:-]{1,48}$/;
 // Ortak ölçüm servisiyle aynı kalıp (ysfdurak.com → sunucu/olcum/src/uygulama.js).
 export const OTOMASYON = /HeadlessChrome|Playwright|Puppeteer|Selenium|PhantomJS|Claude|Anthropic|Lighthouse|bot\b|crawler|spider|python-requests|curl\/|wget|node-fetch|undici|Go-http-client|axios/i;
 /** Tarayıcıdan gelen isteğin otomatik olup olmadığı (navigator.webdriver sunucuda görünmez; tarayıcı kimliğine bakılır). */
-export const isAutomated = (req) => OTOMASYON.test(String(req?.headers?.['user-agent'] || ''));
+/** Ölçüm dışı istek: otomatik tarayıcı ya da site sahibinin ?olcum=kapat ile bıraktığı ortak çerez (ysfdurak.com → olcum.js). */
+export const isAutomated = (req) =>
+  OTOMASYON.test(String(req?.headers?.['user-agent'] || '')) || /(?:^|;\s*)olcum_kapali=1(?:;|$)/.test(String(req?.headers?.cookie || ''));
 const DAY = 864e5;
 
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
