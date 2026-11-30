@@ -72,6 +72,20 @@ test('yalnızca demo ziyaretçisi ölçülür; e-posta ve içerik yazılmaz; şi
   assert.equal(company.events().length, 0);
 });
 
+test('otomatik tarayıcıyla (Claude testleri, başsız Chrome) açılan demo ölçülmez; normal ziyaretçi ölçülür', async () => {
+  const s = await start();
+  const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0.0.0 Safari/537.36';
+  const r = await fetch(`${s.base}/auth/dev?email=${encodeURIComponent('bot@ornek.test')}`, { redirect: 'manual', headers: { 'User-Agent': UA } });
+  const bot = r.headers.get('set-cookie').split(';')[0];
+  const ev = await fetch(s.base + '/api/event', { method: 'POST', headers: { Cookie: bot, Origin: s.base, 'Content-Type': 'application/json', 'User-Agent': UA }, body: JSON.stringify({ name: 'ekran:team' }) });
+  assert.deepEqual(await ev.json(), { tracked: false });
+  // Aynı hesap sonra normal tarayıcı kimliğiyle gelse de (ya da Claude bağlantısından) ölçülmez.
+  assert.equal((await s.post(bot, '/api/event', { name: 'ekran:tasks' })).status, 200);
+  assert.equal(s.events().length, 0, 'otomatik demo hiç yazılmadı');
+  await s.login(AYSE);
+  assert.deepEqual(s.events().map((x) => x.event), ['oturum:demo_acildi', 'oturum:giris']);
+});
+
 test('olay uç noktası: bilinmeyen ad ve başka siteden istek reddedilir', async () => {
   const s = await start();
   const ayse = await s.login(AYSE);
