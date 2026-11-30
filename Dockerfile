@@ -3,7 +3,7 @@
 #   docker run -d --name pusula --env-file .env -p 127.0.0.1:8080:8080 -v pusula-data:/data pusula:0.6.0
 # Ayrıntı: docs/PILOT_KURULUM.md
 
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -13,7 +13,7 @@ COPY ceviri ./ceviri
 COPY src ./src
 RUN npm run build:pilot && npm run build:mcp-app
 
-FROM node:22-bookworm-slim
+FROM node:26-bookworm-slim
 ENV NODE_ENV=production DATA_DIR=/data PORT=8080
 WORKDIR /app
 COPY package.json package-lock.json ./
