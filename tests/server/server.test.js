@@ -345,3 +345,77 @@ test('giriş hata sayfası adres çubuğundaki serbest metni yazmaz (sahte uyar�
   assert.ok(!bozuk.includes('metin') && !bozuk.includes('kod:'), 'biçimi tutmayan hata kodu gösterilmez');
   await s.close();
 });
+
+test('yetki matrisi (GH-002): başka ekibin işi okunamaz, değiştirilemez, silinemez; rol ve ekip değişikliği anında etkili', async () => {
+  const s = await start();
+  const admin = (await s.login('deniz@sirket.test')).cookie;
+  const id = (await s.api(admin)).body.workspaces[0].id;
+  const uye = (email, role, active = true, originalEmail = '') => s.api(admin, { method: 'POST', body: { action: 'member', id, email, name: email.split('@')[0], department: 'Depo', role, active, originalEmail } });
+  for (const [e, r] of [['ece@sirket.test', 'editor'], ['mert@sirket.test', 'editor'], ['selin@sirket.test', 'viewer']]) assert.equal((await uye(e, r)).status, 200);
+  const ece = (await s.login('ece@sirket.test')).cookie;
+  const mert = (await s.login('mert@sirket.test')).cookie;
+  const selin = (await s.login('selin@sirket.test')).cookie;
+
+  // Yönetici iki ekip ve her ekibe bir iş kurar.
+  let w = await s.api(admin, { query: `?id=${id}` });
+  const st = structuredClone(w.body.state);
+  st.teams.push({ id: 'A', name: 'Sevkiyat', members: ['ece@sirket.test'], leads: [], active: true });
+  st.teams.push({ id: 'B', name: 'Mal kabul', members: ['mert@sirket.test'], leads: ['mert@sirket.test'], active: true });
+  st.tasks.push({ id: 'tA', title: 'Sevkiyat işi', status: 'todo', teamId: 'A', createdBy: 'deniz@sirket.test' });
+  st.tasks.push({ id: 'tB', title: 'Gizli mal kabul işi', status: 'todo', teamId: 'B', createdBy: 'deniz@sirket.test' });
+  const kayit = await s.api(admin, { method: 'POST', body: { action: 'save', id, revision: w.body.revision, state: st, reason: '' } });
+  assert.equal(kayit.status, 200, JSON.stringify(kayit.body));
+
+  // 1) Okuma: Ece yalnız kendi ekibinin işini görür; B'nin işi, yorumu ve dosyası kapalı.
+  const eceW = await s.api(ece, { query: `?id=${id}` });
+  assert.deepEqual(eceW.body.state.tasks.map((t) => t.id), ['tA']);
+  assert.ok(!JSON.stringify(eceW.body).includes('Gizli mal kabul'), 'başka ekibin iş başlığı yanıtta yok');
+  assert.equal((await s.api(ece, { query: `?id=${id}&task=tB` })).status, 403);
+
+  // 2) Değiştirme: görmediği işi gövdeye koyup değiştiremez.
+  const sahte = structuredClone(eceW.body.state);
+  sahte.tasks.push({ ...st.tasks.find((t) => t.id === 'tB'), title: 'Ece değiştirdi' });
+  const degis = await s.api(ece, { method: 'POST', body: { action: 'save', id, revision: eceW.body.revision, state: sahte, reason: '' } });
+  assert.equal(degis.status, 403, JSON.stringify(degis.body));
+  // 3) Silme: görmediği iş, gövdeden çıkarılsa da silinmez (gizli kayıtlar korunur).
+  const sil = structuredClone(eceW.body.state);
+  sil.tasks = sil.tasks.filter((t) => t.id !== 'tB');
+  const silR = await s.api(ece, { method: 'POST', body: { action: 'save', id, revision: eceW.body.revision, state: sil, reason: '' } });
+  assert.equal(silR.status, 200);
+  assert.ok((await s.api(admin, { query: `?id=${id}` })).body.state.tasks.some((t) => t.id === 'tB'), 'B işi yerinde');
+  // 4) Başka ekibe iş açamaz, ekip tanımını değiştiremez, kendini B'ye ekleyemez.
+  let eW = await s.api(ece, { query: `?id=${id}` });
+  const yeniIs = structuredClone(eW.body.state);
+  yeniIs.tasks.push({ id: 'tX', title: 'B ekibine sızma', status: 'todo', teamId: 'B', createdBy: 'ece@sirket.test' });
+  const sizma = await s.api(ece, { method: 'POST', body: { action: 'save', id, revision: eW.body.revision, state: yeniIs, reason: '' } });
+  assert.equal(sizma.status, 403, JSON.stringify(sizma.body));
+  const ekip = structuredClone(eW.body.state);
+  ekip.teams.find((t) => t.id === 'B').members.push('ece@sirket.test');
+  assert.equal((await s.api(ece, { method: 'POST', body: { action: 'save', id, revision: eW.body.revision, state: ekip, reason: '' } })).status, 403);
+  // 5) Yorum ve sayaç: erişemediği işe yorum yazamaz, sayaç başlatamaz.
+  assert.equal((await s.api(ece, { method: 'POST', body: { action: 'comment', id, task: 'tB', body: 'merhaba', requestId: 'r1' } })).status, 403);
+  assert.equal((await s.api(ece, { method: 'POST', body: { action: 'timer_start', id, task: 'tB' } })).status, 403);
+  // 6) Yönetici işlemleri: üye/rol, bildirim kuralı, e-posta kuyruğu yalnız yönetici.
+  assert.equal((await s.api(ece, { method: 'POST', body: { action: 'member', id, email: 'ece@sirket.test', name: 'ece', department: '', role: 'owner', active: true, originalEmail: 'ece@sirket.test' } })).status, 403);
+  assert.equal((await s.api(ece, { method: 'POST', body: { action: 'policy', id, policy: {} } })).status, 403);
+  // 7) Görüntüleyici hiçbir yazma işlemi yapamaz.
+  const sW = await s.api(selin, { query: `?id=${id}` });
+  assert.equal((await s.api(selin, { method: 'POST', body: { action: 'comment', id, task: 'tA', body: 'x', requestId: 'r2' } })).status, 403);
+  assert.equal((await s.api(selin, { method: 'POST', body: { action: 'save', id, revision: sW.body.revision, state: sW.body.state, reason: '' } })).status, 403);
+  // 8) Ekip lideri (Mert) kendi ekibini düzenler ama Ece'nin ekibine dokunamaz.
+  const mW = await s.api(mert, { query: `?id=${id}` });
+  const mA = structuredClone(mW.body.state);
+  mA.teams.find((t) => t.id === 'A').members.push('mert@sirket.test');
+  assert.equal((await s.api(mert, { method: 'POST', body: { action: 'save', id, revision: mW.body.revision, state: mA, reason: '' } })).status, 403);
+  // 9) Ekipten çıkarılınca erişim anında kalkar (devir).
+  w = await s.api(admin, { query: `?id=${id}` });
+  const cikar = structuredClone(w.body.state);
+  cikar.teams.find((t) => t.id === 'A').members = [];
+  assert.equal((await s.api(admin, { method: 'POST', body: { action: 'save', id, revision: w.body.revision, state: cikar, reason: '' } })).status, 200);
+  assert.deepEqual((await s.api(ece, { query: `?id=${id}` })).body.state.tasks.map((t) => t.id), []);
+  assert.equal((await s.api(ece, { query: `?id=${id}&task=tA` })).status, 403);
+  // 10) Pasifleştirilen üyenin oturumu düşer.
+  assert.equal((await uye('mert@sirket.test', 'editor', false, 'mert@sirket.test')).status, 200);
+  assert.equal((await s.api(mert)).status, 401);
+  await s.close();
+});

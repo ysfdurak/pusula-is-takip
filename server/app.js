@@ -511,7 +511,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
           return json(res, 400, { error: 'İstek işlenemedi.' });
         }
         const message = err.message;
-        const status = message.includes('Kayıt değişti') ? 409 : /erişimin yok|yalnızca|Görüntüleme rolünde/.test(message) ? 403 : 400;
+        const status = message.includes('Kayıt değişti') ? 409 : /erişimin yok|yetkin(iz)? yok|yalnızca|görüntüleme rolünde|yetki(si)? gerekir|yetkin yok|sana atanmamış/i.test(message) ? 403 : 400;
         return json(res, status, { error: message });
       }
     }
