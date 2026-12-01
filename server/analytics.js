@@ -15,6 +15,13 @@
 import { createHmac, randomBytes } from 'node:crypto';
 
 const NAME = /^[a-z0-9_:-]{1,48}$/;
+// Otomatik ziyaretler ölçülmez: Claude'un sayfa kontrolleri ve testleri, otomatik/başsız tarayıcılar, botlar.
+// Ortak ölçüm servisiyle aynı kalıp (ysfdurak.com → sunucu/olcum/src/uygulama.js).
+export const OTOMASYON = /HeadlessChrome|Playwright|Puppeteer|Selenium|PhantomJS|Claude|Anthropic|Lighthouse|bot\b|crawler|spider|python-requests|curl\/|wget|node-fetch|undici|Go-http-client|axios/i;
+/** Tarayıcıdan gelen isteğin otomatik olup olmadığı (navigator.webdriver sunucuda görünmez; tarayıcı kimliğine bakılır). */
+/** Ölçüm dışı istek: otomatik tarayıcı ya da site sahibinin ?olcum=kapat ile bıraktığı ortak çerez (ysfdurak.com → olcum.js). */
+export const isAutomated = (req) =>
+  OTOMASYON.test(String(req?.headers?.['user-agent'] || '')) || /(?:^|;\s*)olcum_kapali=1(?:;|$)/.test(String(req?.headers?.cookie || ''));
 const DAY = 864e5;
 
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -60,6 +67,7 @@ export function createAnalytics({ db, shouldTrack, retentionDays = 180, now = ()
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS analytics_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, visitor TEXT NOT NULL, event TEXT NOT NULL, channel TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS analytics_events_at ON analytics_events (at);
+    CREATE TABLE IF NOT EXISTS analytics_excluded (visitor TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, visitor TEXT NOT NULL, email TEXT,
       rating INTEGER, message TEXT NOT NULL, screen TEXT, channel TEXT NOT NULL);
   `);
@@ -72,8 +80,14 @@ export function createAnalytics({ db, shouldTrack, retentionDays = 180, now = ()
   const visitorOf = (email) => createHmac('sha256', salt).update(String(email).toLowerCase()).digest('base64url').slice(0, 22);
 
   /** Olay kaydı. `event` "tür:ad" biçiminde (ör. "is:created", "claude:panom"). Ölçülmeyen kişide hiçbir şey yazılmaz. */
+  /** Otomatik bir tarayıcıyla açılan demo hesabı: bundan sonraki hiçbir olayı (web ya da Claude) yazılmaz. Takma kimlikle tutulur. */
+  function exclude(email) {
+    if (email) db.prepare('INSERT OR IGNORE INTO analytics_excluded (visitor) VALUES (?)').run(visitorOf(email));
+  }
+  const excluded = (email) => !!db.prepare('SELECT 1 FROM analytics_excluded WHERE visitor = ?').get(visitorOf(email));
+
   function track(email, event, channel = 'web') {
-    if (!email || !NAME.test(event) || !['web', 'claude'].includes(channel) || !shouldTrack(email)) return false;
+    if (!email || !NAME.test(event) || !['web', 'claude'].includes(channel) || !shouldTrack(email) || excluded(email)) return false;
     db.prepare('INSERT INTO analytics_events (at, visitor, event, channel) VALUES (?, ?, ?, ?)').run(now(), visitorOf(email), event, channel);
     return true;
   }
@@ -187,5 +201,5 @@ export function createAnalytics({ db, shouldTrack, retentionDays = 180, now = ()
 <p style="margin-top:20px"><a href="${basePath}/">Pusula'ya dön</a></p></main></body></html>`;
   }
 
-  return { track, addFeedback, summary, renderPage, purge, visitorOf };
+  return { track, exclude, addFeedback, summary, renderPage, purge, visitorOf };
 }

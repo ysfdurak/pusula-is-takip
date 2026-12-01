@@ -9,7 +9,7 @@ import { brotliCompressSync, gzipSync, constants as zlibSabit } from 'node:zlib'
 import { createMcpHandler, MCP_TOOL_KINDS } from './mcp.js';
 import { createOAuthServer } from './oauth.js';
 import { createDemoSandboxes } from './demo.js';
-import { createAnalytics } from './analytics.js';
+import { createAnalytics, isAutomated } from './analytics.js';
 import { langOf, wrapResponse } from './i18n.js';
 
 const MAX_BODY = 8 * 1024 * 1024; // 5 MB ek dosya base64 ile ~6,7 MB eder
@@ -346,6 +346,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     }
     const id = store.sessions.create(user.email, user.name, config.sessionHours);
     store.audit(user.email, 'login');
+    if (isAutomated(res.req)) analytics.exclude(user.email);
     analytics.track(user.email, 'oturum:giris');
     const cookies = [sessionCookie(id, config.sessionHours * 3600), loginCookie('', 0)];
     if (!welcome) return redirect(res, `${basePath}${safeReturn(returnTo)}`, cookies);
@@ -371,6 +372,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     if (!demo) return denyNonMember(res, user.email);
     try {
       demo.create(user, Date.now(), res.lang);
+      if (isAutomated(res.req)) analytics.exclude(user.email);
       analytics.track(user.email, 'oturum:demo_acildi');
     } catch (err) {
       if (err.code === 'full') return page(res, 503, 'Demo şu an dolu', 'Aynı anda açık demo alanı sınırına ulaşıldı. Birkaç gün sonra yeniden dene.');
@@ -531,6 +533,10 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         const budget = eventBudget.get(session.email);
         if (budget?.day === today && budget.count >= 500) return json(res, 429, { error: 'Çok fazla olay.' });
         eventBudget.set(session.email, { day: today, count: budget?.day === today ? budget.count + 1 : 1 });
+        if (isAutomated(req)) {
+          analytics.exclude(session.email);
+          return json(res, 200, { tracked: false });
+        }
         return json(res, 200, { tracked: analytics.track(session.email, name) });
       } catch (err) {
         if (err.status) return json(res, err.status, { error: err.message });
