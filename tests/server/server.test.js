@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadConfig } from '../../server/config.js';
 import { openStore } from '../../server/store.js';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { createEntraAuth } from '../../server/auth.js';
 import { createApp } from '../../server/app.js';
 
@@ -18,7 +19,13 @@ const HTML = Buffer.from('<!doctype html><title>Pusula — Pilot</title><div id=
 const running = new Set();
 test.after(async () => { for (const s of running) await s.close(); });
 
-const jwt = (claims) => ['{"alg":"RS256"}', JSON.stringify(claims), 'imza'].map((p, i) => (i < 2 ? Buffer.from(p).toString('base64url') : p)).join('.');
+// Sahte Microsoft: belirteçler gerçek RS256 ile imzalanır, JWKS uç noktası aynı anahtarı sunar.
+const KEYS = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const JWK = { ...KEYS.publicKey.export({ format: 'jwk' }), kid: 'test-k1', use: 'sig' };
+const jwt = (claims) => {
+  const head = [{ alg: 'RS256', kid: 'test-k1', typ: 'JWT' }, claims].map((p) => Buffer.from(JSON.stringify(p)).toString('base64url')).join('.');
+  return head + '.' + sign('RSA-SHA256', Buffer.from(head), KEYS.privateKey).toString('base64url');
+};
 
 /** Sunucuyu başlatır; `identity` her kod takasında hangi kullanıcı döneceğini belirler */
 async function start({ dir = mkdtempSync(join(tmpdir(), 'pusula-')), mailer = null, env = {} } = {}) {
@@ -39,7 +46,7 @@ async function start({ dir = mkdtempSync(join(tmpdir(), 'pusula-')), mailer = nu
   const base = `http://127.0.0.1:${server.address().port}`;
   config.appUrl = base + '/';
   config.entra.redirectUri = base + '/auth/callback';
-  const auth = createEntraAuth({ ...config.entra, fetchImpl });
+  const auth = createEntraAuth({ ...config.entra, fetchImpl, jwksFetchImpl: async () => ({ ok: true, json: async () => ({ keys: [JWK] }) }) });
   const app = createApp({ config, store, auth, html: HTML, mailer, log: process.env.DEBUG_SERVER ? console.log : () => {} });
   server.on('request', app.handle);
   ctx.base = base;

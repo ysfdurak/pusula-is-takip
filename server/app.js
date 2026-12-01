@@ -433,7 +433,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       if (!saved) return page(res, 400, 'Giriş süresi doldu', 'Giriş isteği bulunamadı ya da 10 dakikadan eski. Yeniden giriş yap.', { href: `${basePath}/auth/login`, text: 'Giriş yap' });
       try {
         const idToken = await auth.redeem(url.searchParams.get('code'), saved.verifier);
-        const user = auth.verify(idToken, saved.nonce);
+        const user = await auth.verify(idToken, saved.nonce);
         return admit(res, user, saved.return_to);
       } catch (err) {
         log(`Giriş hatası: ${err.message}`);
