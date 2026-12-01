@@ -433,7 +433,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       if (!saved) return page(res, 400, 'Giriş süresi doldu', 'Giriş isteği bulunamadı ya da 10 dakikadan eski. Yeniden giriş yap.', { href: `${basePath}/auth/login`, text: 'Giriş yap' });
       try {
         const idToken = await auth.redeem(url.searchParams.get('code'), saved.verifier);
-        const user = auth.verify(idToken, saved.nonce);
+        const user = await auth.verify(idToken, saved.nonce);
         return admit(res, user, saved.return_to);
       } catch (err) {
         log(`Giriş hatası: ${err.message}`);
@@ -511,7 +511,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
           return json(res, 400, { error: 'İstek işlenemedi.' });
         }
         const message = err.message;
-        const status = message.includes('Kayıt değişti') ? 409 : /erişimin yok|yalnızca|Görüntüleme rolünde/.test(message) ? 403 : 400;
+        const status = message.includes('Kayıt değişti') ? 409 : /erişimin yok|yetkin(iz)? yok|yalnızca|görüntüleme rolünde|yetki(si)? gerekir|yetkin yok|sana atanmamış/i.test(message) ? 403 : 400;
         return json(res, status, { error: message });
       }
     }
