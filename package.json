@@ -20,6 +20,7 @@
     "start:dev": "npm run build:pilot && AUTH_MODE=dev PUSULA_ADMINS=deneme@sirket.test DATA_DIR=./tmp/pilot-data node --disable-warning=ExperimentalWarning server/index.js",
     "start:mcp-dev": "npm run build:pilot && npm run build:mcp-app && AUTH_MODE=dev PUSULA_ADMINS=deneme@sirket.test DATA_DIR=./tmp/pilot-data MCP_ENABLED=true MCP_TOKENS=deneme@sirket.test:gelistirme-anahtari-yalnizca-yerel-deneme node --disable-warning=ExperimentalWarning server/index.js",
     "mcp-host": "vite --config vite.mcp-host.config.js",
+    "test:ajan": "npm run build:pilot && npm run build:mcp-app && node tests/ajan/ajan.mjs",
     "test:mcp-app": "npm run build:mcp-app && vite build --config vite.mcp-host.config.js && node --disable-warning=ExperimentalWarning tests/e2e/mcpApp.mjs"
   },
   "dependencies": {

@@ -124,3 +124,12 @@
   .archive-row { grid-template-columns: minmax(0, 1fr) auto; }
   .archive-row > span.muted { grid-column: 1 / -1; }
 }
+
+/* Telefonda üst çubuk simgeleri ve çalışma alanı seçicisi parmakla rahat basılsın: en az 44 px dokunma alanı.
+   Simgeler görünür boyunu korur (28–35 px), basılabilir alan görünmez 7 px kenarla 42–49 px.ye çıkar; böylece 360 px
+   ekranda üst çubuk tek satır kalır. Düğmeler arası boşluk 14 px olduğu için alanlar komşuya taşmaz.
+   (Kullanıcı gibi deneyen ajan, docs/AJAN.md, bulgu 4.) */
+@media (max-width: 720px) {
+  .topbar-actions .icon-button::after { content: ''; position: absolute; inset: -7px; }
+  .mobile-brand select { min-height: 44px; }
+}

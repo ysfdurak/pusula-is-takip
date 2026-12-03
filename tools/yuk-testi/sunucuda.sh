@@ -8,6 +8,8 @@
 # Kullanım (depo klasöründen, gece önerilir; aynı sunucudaki diğer projeler test boyunca yavaşlayabilir):
 #   sudo bash tools/yuk-testi/sunucuda.sh
 # Ayarlar (isteğe bağlı): KADEMELER="100 250 500 1000" ARTIS=1m SURE=5m BELLEK=2g
+#   AJAN=1  son (en büyük) kademede, giriş bitip yük tepedeyken kullanıcı gibi deneyen ajan da koşar
+#           (docs/AJAN.md). Gerekenler: depoda `npm ci` yapılmış olması ve Chromium/Chrome.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 REPO=$PWD
@@ -18,7 +20,11 @@ BELLEK=${BELLEK:-2g}
 # Node, kabın belleğinin yalnız yarısını yığın (heap) olarak kullanır; 1000 kişi/3 ay veride açılış bunu aşıyor.
 # Yığın sınırı kabın %75'ine ayarlanır (BELLEK "g" ile verilmeli: 2g, 3g ...).
 YIGIN=$(( ${BELLEK%g} * 1024 * 3 / 4 ))
-CPULAR=${CPULAR:-}   # boşsa sınırsız; GitHub'da sunucunun çekirdek sayısını taklit etmek için
+CPULAR=${CPULAR:-}
+AJAN=${AJAN:-0}
+SON_KADEME=${KADEMELER##* }
+# "1m" / "90s" → saniye (ajan, giriş süresi bitip 1 dk daha geçince başlar: yük tepede)
+sn() { case "$1" in *m) echo $(( ${1%m} * 60 ));; *s) echo "${1%s}";; *) echo "$1";; esac; }   # boşsa sınırsız; GitHub'da sunucunun çekirdek sayısını taklit etmek için
 IMG=pusula-yuk:test
 OUT=${OUT:-$HOME/pusula-yuk-sonuc-$(date +%Y%m%d-%H%M)}
 mkdir -p "$OUT" && chmod 777 "$OUT"
@@ -55,9 +61,17 @@ for N in $KADEMELER; do
   docker volume rm -f pusula-yuk-veri >/dev/null 2>&1 || true
   docker volume create pusula-yuk-veri >/dev/null
   docker run --rm -u 0 -v pusula-yuk-tohum:/a:ro -v pusula-yuk-veri:/b "$IMG" sh -c 'cp -a /a/tohum/. /b/ && chown -R node:node /b'
+  # Ajan kademesinde: ziyaretçi demo alanları (ajanın personaları) ve MCP, tohum verisindeki bir yöneticinin anahtarıyla.
+  # k6 kullanıcıları alan üyesi olduğu için demo kipi onların yolunu değiştirmez.
+  AJAN_ENV=()
+  if [ "$AJAN" = 1 ] && [ "$N" = "$SON_KADEME" ]; then
+    AJAN_ANAHTAR=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+    AJAN_KISI=$(docker run --rm -v pusula-yuk-tohum:/v:ro "$IMG" node -e 'const k=require("/v/tohum/kullanicilar.json");console.log((k.find(x=>x.rol==="owner")||k[0]).email)')
+    AJAN_ENV=(-e DEMO_MODE=true -e MCP_ENABLED=true -e "MCP_TOKENS=$AJAN_KISI:$AJAN_ANAHTAR")
+  fi
   docker run -d --name pusula-yuk --init -u node -p 127.0.0.1:18080:8080 --memory "$BELLEK" ${CPULAR:+--cpus "$CPULAR"} \
     -e NODE_OPTIONS="--max-old-space-size=$YIGIN" -e NODE_ENV=development -e AUTH_MODE=dev -e APP_URL=http://localhost:18080/ -e PORT=8080 -e DATA_DIR=/data \
-    -v pusula-yuk-veri:/data "$IMG" >/dev/null
+    "${AJAN_ENV[@]}" -v pusula-yuk-veri:/data "$IMG" >/dev/null
   SAGLIKLI=0
   for i in $(seq 1 60); do curl -sf http://127.0.0.1:18080/healthz >/dev/null && SAGLIKLI=1 && break; sleep 2; done
   if [ "$SAGLIKLI" != 1 ]; then
@@ -69,9 +83,19 @@ for N in $KADEMELER; do
       sleep 5
     done ) &
   IZLE=$!
+  AJAN_PID=
+  if [ ${#AJAN_ENV[@]} -gt 0 ]; then
+    ( sleep $(( $(sn "$ARTIS") + 60 ))
+      echo "Ajan başladı: $(date +%T) ($N kişi yük altında)" | tee -a "$OUT/ilerleme.txt"
+      AJAN_CIKTI="$OUT/ajan" AJAN_ETIKET="$N kişi yük altında" AJAN_MCP_ANAHTARI="$AJAN_ANAHTAR" \
+        node "$REPO/tests/ajan/ajan.mjs" http://localhost:18080 > "$OUT/ajan.txt" 2>&1
+      echo $? > "$OUT/ajan-kod.txt" ) &
+    AJAN_PID=$!
+  fi
   docker run --rm --network host -u 0 -v "$REPO/tools/yuk-testi:/s:ro" -v pusula-yuk-tohum:/veri:ro -v "$OUT:/out" grafana/k6 run -q \
     -e HEDEF=http://localhost:18080 -e KISI="$N" -e ARTIS="$ARTIS" -e SURE="$SURE" -e VERI=/veri/tohum/kullanicilar.json \
     --summary-export "/out/ozet-$N.json" /s/senaryo.js > "$OUT/k6-$N.txt" 2>&1 || true
+  [ -n "$AJAN_PID" ] && wait "$AJAN_PID" || true
   docker logs pusula-yuk > "$OUT/sunucu-$N.log" 2>&1 || true
   echo "$N kişi bitti: $(date +%T)  (kabın durumu: $(docker inspect -f '{{.State.Status}} bellek-aşımı={{.State.OOMKilled}}' pusula-yuk 2>/dev/null))" | tee -a "$OUT/ilerleme.txt"
   docker rm -f pusula-yuk >/dev/null 2>&1 || true
@@ -92,5 +116,12 @@ console.log(sat.join("\n"));' | tee "$OUT/ozet.md"
 for N in $KADEMELER; do
   [ -f "$OUT/kaynak-$N.txt" ] && awk -v n="$N" '{gsub("%","",$1); c+=$1; k++; m=$2} END {if (k) printf "%s kişi: ortalama işlemci %%%.0f, son bellek %s\n", n, c/k, m}' "$OUT/kaynak-$N.txt"
 done | tee -a "$OUT/ozet.md"
+if [ -f "$OUT/ajan.txt" ]; then
+  {
+    echo; echo "### Kullanıcı gibi deneyen ajan ($SON_KADEME kişi yük altında)"; echo
+    grep -E "^ÖZET" "$OUT/ajan.txt" || echo "Ajan özeti yok (ajan.txt'e bak)"
+    grep -E "^BULGU" "$OUT/ajan.txt" | sed 's/^/- /' || true
+  } | tee -a "$OUT/ozet.md"
+fi
 echo
 echo "Sonuçlar: $OUT  (bu klasörü paylaşman yeterli: ozet.md, makine.txt, ilerleme.txt)"

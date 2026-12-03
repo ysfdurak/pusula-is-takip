@@ -1,5 +1,6 @@
 import { BoardsPage } from './screens/BoardsPage.jsx';
 import { tMessage, LANG, setLang } from './i18n.js';
+import { apiFetch } from './lib/net.js';
 import { TaskListPage } from './screens/TaskListPage.jsx';
 import { TeamPage } from './screens/TeamPage.jsx';
 import { NotificationsPage } from './screens/NotificationsPage.jsx';
@@ -341,7 +342,7 @@ export function App({ demo = false, preview = false }) {
     if (demo) {
       return demoGet(t, n, f, o);
     }
-    let task = await fetch(
+    let { res: task, body: i } = await apiFetch(
       '/api/workspace' +
         (t
           ? '?id=' +
@@ -354,7 +355,6 @@ export function App({ demo = false, preview = false }) {
             (o.archived ? '&archived=' + encodeURIComponent(o.archived) : '')
           : ''),
     );
-    let i = await task.json();
     if (task.status === 401) {
       throw (setAuthRequired(true), Error('Lütfen oturum aç.'));
     }
@@ -408,14 +408,13 @@ export function App({ demo = false, preview = false }) {
         throw (/Kayıt değişti|The record changed/.test(err.message) && (err.status = 409), err);
       }
     }
-    let task = await fetch('/api/workspace', {
+    let { res: task, body: r } = await apiFetch('/api/workspace', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(t),
     });
-    let r = await task.json();
     if (!task.ok) {
       let otherTask = Error(tMessage(r.error) || 'İşlem tamamlanamadı.');
       throw ((otherTask.status = task.status), otherTask);

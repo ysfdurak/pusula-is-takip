@@ -1,0 +1,27 @@
+// Ortak sunucu çağrısı: ham tarayıcı iletisi yerine Türkçe ve yol gösterici ileti (ajan bulgusu 1).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { apiFetch, NETWORK_ERROR_READ, NETWORK_ERROR_WRITE, BAD_RESPONSE } from '../../src/lib/net.js';
+
+const failing = (msg) => async () => { throw new TypeError(msg); };
+
+test('ağ hatası: Chrome/Safari/Firefox iletileri Türkçe iletiye çevrilir', async () => {
+  for (const raw of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.']) {
+    await assert.rejects(apiFetch('/api/workspace', undefined, { fetchImpl: failing(raw) }), (e) => e.network && e.message === NETWORK_ERROR_READ);
+    await assert.rejects(apiFetch('/api/workspace', { method: 'POST' }, { fetchImpl: failing(raw) }), (e) => e.network && e.message === NETWORK_ERROR_WRITE);
+  }
+  assert.match(NETWORK_ERROR_WRITE, /kaydedilmedi/);
+});
+
+test('JSON olmayan yanıt (ters vekil HTML hata sayfası) anlaşılır iletiye çevrilir', async () => {
+  const html = async () => new Response('<html>502 Bad Gateway</html>', { status: 502, headers: { 'content-type': 'text/html' } });
+  await assert.rejects(apiFetch('/x', undefined, { fetchImpl: html }), (e) => e.badResponse && e.status === 502 && e.message === BAD_RESPONSE);
+});
+
+test('JSON yanıt: durum ve gövde çağırana olduğu gibi döner (401/409 ayrıca ele alınır)', async () => {
+  const j = (status, body) => async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const ok = await apiFetch('/x', undefined, { fetchImpl: j(200, { a: 1 }) });
+  assert.equal(ok.res.status, 200); assert.deepEqual(ok.body, { a: 1 });
+  const unauth = await apiFetch('/x', undefined, { fetchImpl: j(401, { error: 'Oturum açman gerekiyor.' }) });
+  assert.equal(unauth.res.status, 401); assert.equal(unauth.body.error, 'Oturum açman gerekiyor.');
+});

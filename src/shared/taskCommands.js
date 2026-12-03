@@ -27,12 +27,32 @@ const dueTime = (task) =>
   task.dueAt ? Date.parse(task.dueAt) : task.date ? Date.parse(task.date + 'T23:59:59+03:00') : null;
 const istanbulDay = (ms) => dtf('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date(ms));
 
-/** "2026-11-20" → gün sonu (İstanbul) UTC zamanı; uygulamanın hızlı ekleme davranışıyla aynı. */
-function dueFromDay(day) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ''))) {
+/** Terminin kabul edildiği aralık: bugünden en çok bu kadar yıl ileri / geri. */
+export const DUE_YEARS_AHEAD = 10;
+export const DUE_YEARS_BACK = 1;
+
+/**
+ * "2026-11-20" → gün sonu (İstanbul) UTC zamanı; uygulamanın hızlı ekleme davranışıyla aynı.
+ * Date.parse takvimde olmayan günü sessizce kaydırır ("2027-02-30" → 2 Mart): Claude kullanıcıya yanlış
+ * günü söylemesin diye gün, ay, yıl geri okunup karşılaştırılır. Uzak yıllar (9999) yazım hatasıdır.
+ * (Kullanıcı gibi deneyen ajanın ilk turunda bulundu: docs/AJAN.md, bulgu 2 ve 3.)
+ */
+export function dueFromDay(day, now = Date.now()) {
+  const text = String(day || '');
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!m) {
     throw Error('Termin YYYY-AA-GG biçiminde olmalı (ör. 2026-11-20).');
   }
-  const ms = Date.parse(day + 'T23:59:59.999+03:00');
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) {
+    throw Error(`Takvimde olmayan bir gün: ${text}. Ayın gün sayısını kontrol et.`);
+  }
+  const thisYear = new Date(now).getUTCFullYear();
+  if (y > thisYear + DUE_YEARS_AHEAD || y < thisYear - DUE_YEARS_BACK) {
+    throw Error(`Termin yılı ${thisYear - DUE_YEARS_BACK} ile ${thisYear + DUE_YEARS_AHEAD} arasında olmalı (yazılan: ${y}).`);
+  }
+  const ms = Date.parse(text + 'T23:59:59.999+03:00');
   if (Number.isNaN(ms)) throw Error('Geçerli bir termin tarihi girin.');
   return new Date(ms).toISOString();
 }
@@ -256,7 +276,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
         assignees,
         kind: assignees.length > 1 ? 'shared' : 'individual',
         plannedStart: new Date(now()).toISOString(),
-        dueAt: termin ? dueFromDay(termin) : '',
+        dueAt: termin ? dueFromDay(termin, now()) : '',
         date: termin || '',
         requireApproval: false,
       });
@@ -289,7 +309,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
     /** Termin değişikliği: gerekçe zorunlu, ilk termin ve revizyon sayısı korunur (stampTaskMetadata). */
     changeDue(actor, { calismaAlani, isId, termin, gerekce }) {
       if (!String(gerekce || '').trim()) throw Error('Termin değişikliği için kısa bir gerekçe yazın.');
-      const dueAt = dueFromDay(termin);
+      const dueAt = dueFromDay(termin, now());
       return mutateTask(
         actor,
         calismaAlani,

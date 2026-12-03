@@ -166,3 +166,8 @@ sunucu yeniden başlatılır ve sunucunun işlemci/bellek kullanımı 5 sn'de bi
 - *"Yük testinde gerçek kullanıcıyı nasıl taklit ettin?"* Rol karışımı, düşünme süreleri, açık sekmenin 20 sn'lik yenilemesi ve vardiya başı yük profili. Beklemesiz test sonucu abartır.
 - *"Darboğazı nasıl buldun?"* Kademeli testte işlemcinin dolduğu noktayı gördüm, sonra sunucuyu yük altında profilleyip (`--cpu-prof`) en çok zaman alan fonksiyonlara baktım. Örneğin girişlerin tüm veriyi yeniden yazdığı ancak profille ortaya çıktı.
 - *"İyimser kilitleme (optimistic locking) neden yetmedi?"* Kilit alan düzeyindeydi; ilgisiz değişiklikler de çakışıyordu. Kilidi iş düzeyine indirdim.
+
+## Yük altında kullanıcı gibi deneyen ajan (3 Aralık 2026)
+
+`AJAN=1` ile son kademede, yük tepedeyken [kullanıcı gibi deneyen ajan](AJAN.md) da koşar: süreler k6'dan, "kullanıcı ne yaşıyor" (hata iletisi, çakışma penceresi, kayıp kayıt, yetki) ajandan gelir. GitHub iş akışı her gece 02:43'te (Türkiye) yalnız 1000 kişi kademesini ajanla birlikte koşar (~12 dk); elle çalıştırmada `ajan` kutusu varsayılan olarak açık. Sonuç: `sonuc/ozet.md` sonundaki ajan bölümü, `sonuc/ajan/rapor.json` ve ekran görüntüleri.
+

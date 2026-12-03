@@ -93,6 +93,9 @@ test('MCP App: panom aracı arayüz kaynağına işaret eder; kaynak HTML döner
   assert.match(result.content[0].text, /^Pano: 0 geciken/);
 });
 
+// Hep gelecekte kalan ama 10 yıllık termin sınırının içinde bir yıl (2099 artık reddediliyor)
+const FUTURE_YEAR = new Date().getUTCFullYear() + 2;
+
 test('uçtan uca: iş aç, ata, termin değiştir, tamamla; kurallar ve denetim kaydı', async () => {
   const { base, app, store } = await start();
   const admin = await connect(base, ADMIN_KEY);
@@ -100,7 +103,7 @@ test('uçtan uca: iş aç, ata, termin değiştir, tamamla; kurallar ve denetim 
   assert.equal(space.rol, 'owner');
   app.service.post(ADMIN, { action: 'member', id: space.id, email: ECE, name: 'Ece', department: '', role: 'editor', active: true, originalEmail: '' });
 
-  const created = parse(await admin.callTool({ name: 'is_olustur', arguments: { baslik: 'Rampa 2 sayımı', sorumlular: [ECE], termin: '2099-01-10' } }));
+  const created = parse(await admin.callTool({ name: 'is_olustur', arguments: { baslik: 'Rampa 2 sayımı', sorumlular: [ECE], termin: `${FUTURE_YEAR}-01-10` } }));
   assert.deepEqual(created.sorumlular, [ECE]);
 
   const ece = await connect(base, ECE_KEY);
@@ -108,11 +111,11 @@ test('uçtan uca: iş aç, ata, termin değiştir, tamamla; kurallar ve denetim 
   assert.equal(agenda.toplam, 1);
 
   // Gerekçesiz termin değişikliği iş kuralı hatası olarak döner (isError), bağlantı kopmaz
-  const noReason = await ece.callTool({ name: 'termin_degistir', arguments: { isId: created.id, termin: '2099-01-12', gerekce: ' ' } });
+  const noReason = await ece.callTool({ name: 'termin_degistir', arguments: { isId: created.id, termin: `${FUTURE_YEAR}-01-12`, gerekce: ' ' } });
   assert.equal(noReason.isError, true);
   assert.match(noReason.content[0].text, /gerekçe/);
-  const moved = parse(await ece.callTool({ name: 'termin_degistir', arguments: { isId: created.id, termin: '2099-01-12', gerekce: 'Araç gecikti' } }));
-  assert.equal(moved.ilkTermin, '2099-01-10');
+  const moved = parse(await ece.callTool({ name: 'termin_degistir', arguments: { isId: created.id, termin: `${FUTURE_YEAR}-01-12`, gerekce: 'Araç gecikti' } }));
+  assert.equal(moved.ilkTermin, `${FUTURE_YEAR}-01-10`);
 
   const done = parse(await ece.callTool({ name: 'durum_degistir', arguments: { isId: created.id, durum: 'done' } }));
   assert.equal(done.durum, 'done');
