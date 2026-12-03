@@ -1174,5 +1174,10 @@
  "Zorunluluk kapalıysa süre sınırı tanımlı olsa da terminsiz iş kaydedilebilir.": "If not mandatory, a task without a due date can be saved even when a duration limit is set.",
  "Bağlı uygulamalar (Claude vb.)": "Connected apps (Claude etc.)",
  "Giriş hesabı sağlayıcısı girişi tamamlamadı (kod: {0}). İzin ekranını kapattıysan ya da hesap seçmediysen yeniden dene.": "The sign-in provider didn’t complete the sign-in (code: {0}). If you closed the consent screen or didn’t pick an account, try again.",
- "Giriş hesabı sağlayıcısı girişi tamamlamadı. İzin ekranını kapattıysan ya da hesap seçmediysen yeniden dene.": "The sign-in provider didn’t complete the sign-in. If you closed the consent screen or didn’t pick an account, try again."
+ "Giriş hesabı sağlayıcısı girişi tamamlamadı. İzin ekranını kapattıysan ya da hesap seçmediysen yeniden dene.": "The sign-in provider didn’t complete the sign-in. If you closed the consent screen or didn’t pick an account, try again.",
+ "Sunucuya ulaşılamıyor. İnternet bağlantını kontrol et; bağlantı gelince sayfa kendini yeniler.": "Can't reach the server. Check your internet connection; the page refreshes itself when you're back online.",
+ "Bağlantı yok, değişiklik kaydedilmedi. Bağlantı gelince tekrar dene; yazdığın metin silinmedi.": "No connection, the change was not saved. Try again when you're back online; what you typed is still there.",
+ "Sunucudan beklenmeyen bir yanıt geldi. Değişiklik kaydedilmemiş olabilir; biraz sonra sayfayı yenileyip kontrol et.": "The server sent an unexpected response. The change may not have been saved; refresh the page in a moment and check.",
+ "Takvimde olmayan bir gün: {0}. Ayın gün sayısını kontrol et.": "That day does not exist: {0}. Check how many days the month has.",
+ "Termin yılı {0} ile {1} arasında olmalı (yazılan: {2}).": "The due year must be between {0} and {1} (entered: {2})."
 }

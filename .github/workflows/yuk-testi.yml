@@ -1,13 +1,17 @@
-# Yük testi (elle ya da tools/yuk-testi değişince PR'da). Canlı sunucuya dokunmaz: GitHub'ın makinesinde,
+# Yük testi (elle, tools/yuk-testi değişince PR'da ve her gece). Canlı sunucuya dokunmaz: GitHub'ın makinesinde,
 # test kabına sunucunun ölçüleri verilerek koşar. Ayrıntı: docs/YUK_TESTI.md
+# Gece koşusu: yalnız 1000 kişi kademesi (~12 dk) + yük tepedeyken kullanıcı gibi deneyen ajan (docs/AJAN.md).
 name: yuk-testi
 on:
+  schedule:
+    - cron: '43 23 * * *'   # her gece 02:43 (Türkiye); ortak yük testinden (03:17) önce biter
   workflow_dispatch:
     inputs:
       kademeler: { description: 'Kişi kademeleri', default: '100 250 500 1000' }
       artis: { description: 'Giriş süresi', default: '1m' }
       sure: { description: 'Yoğun kullanım süresi', default: '5m' }
       bellek: { description: 'Test kabı bellek sınırı', default: '2g' }
+      ajan: { description: 'Son kademede kullanıcı gibi deneyen ajan da koşsun', type: boolean, default: true }
   pull_request:
     paths: ['tools/yuk-testi/**', '.github/workflows/yuk-testi.yml']
 permissions:
@@ -19,9 +23,19 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '26', cache: npm }
+      - name: Ajan için bağımlılıklar (Playwright + Chromium)
+        # Dikkat: gece ve PR koşusunda inputs boştur; GitHub ifadesinde null != false YANLIŞ döner (ikisi de 0 sayılır).
+        # Bu yüzden elle çalıştırma dışında ajan her zaman açık.
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.ajan }}
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium >/dev/null
       - name: Yük testi
         env:
-          KADEMELER: ${{ inputs.kademeler || '100 250 500 1000' }}
+          KADEMELER: ${{ inputs.kademeler || (github.event_name == 'schedule' && '1000') || '100 250 500 1000' }}
+          AJAN: ${{ (github.event_name != 'workflow_dispatch' || inputs.ajan) && '1' || '0' }}
           ARTIS: ${{ inputs.artis || '1m' }}
           SURE: ${{ inputs.sure || '5m' }}
           BELLEK: ${{ inputs.bellek || '2g' }}
@@ -30,6 +44,7 @@ jobs:
       - name: Özet
         if: always()
         run: |
+          [ -f sonuc/ajan-kod.txt ] && [ "$(cat sonuc/ajan-kod.txt)" != 0 ] && echo "::warning::Ajan yük altında kritik/yüksek bulgu buldu (sonuc/ajan.txt)" || true
           { echo '## Pusula yük testi'; echo; cat sonuc/makine.txt | sed 's/^/    /'; echo; cat sonuc/ozet.md 2>/dev/null; echo; cat sonuc/ilerleme.txt 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

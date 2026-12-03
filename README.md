@@ -115,6 +115,7 @@ Pilot sunucusu hazır: Microsoft hesabıyla giriş, SQLite veritabanı, Outlook 
 - [Outlook e-posta bildirimleri ve BT kurulumu](docs/OUTLOOK_BILDIRIMLERI.md)
 - [Kaynak kodun durumu](docs/KAYNAK_KOD_DURUMU.md)
 - [Yayın kontrol listesi](docs/YAYIN_KONTROL.md)
+- [Kullanıcı gibi deneyen ajan (npm run test:ajan)](docs/AJAN.md)
 
 ## Proje durumu (Kasım 2026)
 

@@ -140,3 +140,17 @@ test('ekip durumu ve engeller: pano hesabı ve açık engeller döner', () => {
   // Engelli iş tamamlanamaz
   assert.throws(() => commands.changeStatus(ECE, { isId: b.id, durum: 'done' }), /Forklift arızalı/);
 });
+
+test('termin: takvimde olmayan gün ve uzak yıl reddedilir (ajan bulgusu 2-3)', () => {
+  const { commands } = setup();
+  // Date.parse 30 Şubat'ı sessizce 2 Mart'a kaydırıyordu
+  assert.throws(() => commands.createTask(ADMIN, { baslik: 'Şubat', termin: '2027-02-30' }), /Takvimde olmayan bir gün: 2027-02-30/);
+  assert.throws(() => commands.createTask(ADMIN, { baslik: 'Nisan', termin: '2027-04-31' }), /Takvimde olmayan/);
+  assert.throws(() => commands.createTask(ADMIN, { baslik: 'Uzak', termin: '9999-12-31' }), /Termin yılı 2025 ile 2036 arasında olmalı \(yazılan: 9999\)/);
+  assert.throws(() => commands.createTask(ADMIN, { baslik: 'Eski', termin: '2019-01-01' }), /Termin yılı/);
+  // Artık yıl 29 Şubat geçerli; sınır yılları kabul
+  assert.ok(commands.createTask(ADMIN, { baslik: 'Artık yıl', termin: '2028-02-29' }));
+  assert.ok(commands.createTask(ADMIN, { baslik: 'Sınır', termin: '2036-12-31' }));
+  const { id: taskId } = commands.createTask(ADMIN, { baslik: 'Değişecek', termin: '2026-12-01' });
+  assert.throws(() => commands.changeDue(ADMIN, { isId: taskId, termin: '2026-02-29', gerekce: 'deneme' }), /Takvimde olmayan/);
+});

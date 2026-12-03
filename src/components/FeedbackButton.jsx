@@ -2,6 +2,7 @@
 // E-posta yalnızca kişi "bana dönebilirsiniz" kutusunu işaretlerse saklanır (server/analytics.js).
 import { useEffect, useRef, useState } from 'react';
 import { MessageSquareHeartIcon, XIcon } from 'lucide-react';
+import { apiFetch } from '../lib/net.js';
 
 export function FeedbackButton({ className = 'settings-link', label = ' Geri bildirim', screen = '' }) {
   const [open, setOpen] = useState(false);
@@ -35,12 +36,11 @@ export function FeedbackButton({ className = 'settings-link', label = ' Geri bil
     setError('');
     setState('sending');
     try {
-      const res = await fetch('/api/feedback', {
+      const { res, body } = await apiFetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ rating: rating || null, message, contact, screen }),
       });
-      const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'Gönderilemedi.');
       setState('done');
     } catch (err) {
