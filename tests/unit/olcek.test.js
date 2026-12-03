@@ -168,7 +168,7 @@ test('depo: eski düzen yedeklenip tablolara taşınır; kayıt yalnız değişe
   const store = openStore(file);
   const q = (sql, ...a) => store.db.prepare(sql).all(...a);
   // Taşıma: önce yedek, sonra tablolar
-  assert.ok(readdirSync(join(dir, 'backups')).some((f) => f.startsWith('pusula-tasima-oncesi-')));
+  assert.ok(readdirSync(join(dir, 'backups')).some((f) => f.startsWith('tasima-oncesi-pusula-')));
   assert.equal(q('SELECT COUNT(*) n FROM tasks')[0].n, 3);
   assert.equal(q('SELECT COUNT(*) n FROM history')[0].n, 3);
   assert.deepEqual(q("SELECT name FROM documents WHERE name IN ('states','activities','comments')"), []);
@@ -202,6 +202,6 @@ test('depo: eski düzen yedeklenip tablolara taşınır; kayıt yalnız değişe
   assert.deepEqual(again.archive.all('w1').map((t) => t.id), ['t2']);
   assert.deepEqual(d2.activities.map((a) => a.id), ['a3', 'a1', 'a2']);
   // Yeniden açılışta taşıma tekrarlanmaz
-  assert.equal(readdirSync(join(dir, 'backups')).filter((f) => f.startsWith('pusula-tasima-oncesi-')).length, 1);
+  assert.equal(readdirSync(join(dir, 'backups')).filter((f) => f.startsWith('tasima-oncesi-pusula-')).length, 1);
   again.close();
 });

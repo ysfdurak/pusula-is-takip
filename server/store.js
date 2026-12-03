@@ -216,7 +216,7 @@ export function openStore(file) {
   if (migrate) {
     const backupDir = join(dirname(file), 'backups');
     mkdirSync(backupDir, { recursive: true });
-    const copy = join(backupDir, `pusula-tasima-oncesi-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
+    const copy = join(backupDir, `tasima-oncesi-pusula-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
     db.exec(`VACUUM INTO '${copy.replaceAll("'", "''")}'`);
     // Arşivin son 45 günü belleğe, gerisi doğrudan tabloya
     const cutoff = recentCutoff();
