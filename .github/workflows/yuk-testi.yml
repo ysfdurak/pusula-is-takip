@@ -1,0 +1,36 @@
+# Yük testi (elle ya da tools/yuk-testi değişince PR'da). Canlı sunucuya dokunmaz: GitHub'ın makinesinde,
+# test kabına sunucunun ölçüleri verilerek koşar. Ayrıntı: docs/YUK_TESTI.md
+name: yuk-testi
+on:
+  workflow_dispatch:
+    inputs:
+      kademeler: { description: 'Kişi kademeleri', default: '100 250 500 1000' }
+      artis: { description: 'Giriş süresi', default: '1m' }
+      sure: { description: 'Yoğun kullanım süresi', default: '5m' }
+      bellek: { description: 'Test kabı bellek sınırı', default: '2g' }
+  pull_request:
+    paths: ['tools/yuk-testi/**', '.github/workflows/yuk-testi.yml']
+permissions:
+  contents: read
+concurrency: { group: yuk-testi, cancel-in-progress: true }
+jobs:
+  yuk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Yük testi
+        env:
+          KADEMELER: ${{ inputs.kademeler || '100 250 500 1000' }}
+          ARTIS: ${{ inputs.artis || '1m' }}
+          SURE: ${{ inputs.sure || '5m' }}
+          BELLEK: ${{ inputs.bellek || '2g' }}
+          OUT: ${{ github.workspace }}/sonuc
+        run: bash tools/yuk-testi/sunucuda.sh
+      - name: Özet
+        if: always()
+        run: |
+          { echo '## Pusula yük testi'; echo; cat sonuc/makine.txt | sed 's/^/    /'; echo; cat sonuc/ozet.md 2>/dev/null; echo; cat sonuc/ilerleme.txt 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: yuk-testi-sonuc, path: sonuc, retention-days: 30 }

@@ -15,6 +15,7 @@ KADEMELER=${KADEMELER:-"100 250 500 1000"}
 ARTIS=${ARTIS:-1m}
 SURE=${SURE:-5m}
 BELLEK=${BELLEK:-2g}
+CPULAR=${CPULAR:-}   # boşsa sınırsız; GitHub'da sunucunun çekirdek sayısını taklit etmek için
 IMG=pusula-yuk:test
 OUT=${OUT:-$HOME/pusula-yuk-sonuc-$(date +%Y%m%d-%H%M)}
 mkdir -p "$OUT" && chmod 777 "$OUT"
@@ -30,7 +31,7 @@ trap temizle EXIT
   echo "Sürüm: $(git -C "$REPO" log --oneline -1)"
   echo "İşlemci çekirdeği: $(nproc)"
   free -h | sed -n '1,2p'
-  echo "Test kabı bellek sınırı: $BELLEK"
+  echo "Test kabı bellek sınırı: $BELLEK, işlemci sınırı: ${CPULAR:-yok}"
   echo "Diğer kaplar (test öncesi):"
   docker stats --no-stream --format '  {{.Name}}: {{.CPUPerc}} işlemci, {{.MemUsage}}'
 } | tee "$OUT/makine.txt"
@@ -51,7 +52,7 @@ for N in $KADEMELER; do
   docker volume rm -f pusula-yuk-veri >/dev/null 2>&1 || true
   docker volume create pusula-yuk-veri >/dev/null
   docker run --rm -u 0 -v pusula-yuk-tohum:/a:ro -v pusula-yuk-veri:/b "$IMG" sh -c 'cp -a /a/tohum/. /b/ && chown -R node:node /b'
-  docker run -d --name pusula-yuk --init -u node -p 127.0.0.1:18080:8080 --memory "$BELLEK" \
+  docker run -d --name pusula-yuk --init -u node -p 127.0.0.1:18080:8080 --memory "$BELLEK" ${CPULAR:+--cpus "$CPULAR"} \
     -e NODE_ENV=development -e AUTH_MODE=dev -e APP_URL=http://localhost:18080/ -e PORT=8080 -e DATA_DIR=/data \
     -v pusula-yuk-veri:/data "$IMG" >/dev/null
   for i in $(seq 1 60); do curl -sf http://127.0.0.1:18080/healthz >/dev/null && break; sleep 2; done
