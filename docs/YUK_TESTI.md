@@ -98,6 +98,17 @@ node tools/yuk-testi/tohum.mjs ./tmp/yuk-3ay 1000 90 4          # 1000 kişi, 90
 bash tools/yuk-testi/kademeli.sh tmp/yuk-3ay tmp/sonuc "100 250 500 1000" 2m 8m
 ```
 
+### Gerçek sunucuda (VPS)
+
+```bash
+cd ~/pusula-is-takip && git pull
+sudo bash tools/yuk-testi/sunucuda.sh          # ~40 dk; gece önerilir
+```
+
+Canlı Pusula'ya ve verisine dokunmaz: ayrı bir test kabı yalnız `127.0.0.1:18080`'de kendi geçici verisiyle açılır, sanal
+kullanıcılar (k6) aynı sunucuda Docker kabında koşar, bitince test kabı ve veri silinir. Sonuçlar `~/pusula-yuk-sonuc-<tarih>/`
+klasöründe (`ozet.md`). Yaklaşık 1,5 GB geçici disk kullanır. Ayarlar: `KADEMELER="100 250 500" ARTIS=1m SURE=5m BELLEK=2g`.
+
 Test sunucusu `AUTH_MODE=dev` ile çalışır (yalnız yerel adreslerde açılır, üretimde kapalıdır). Her kademede veri tazelenir,
 sunucu yeniden başlatılır ve sunucunun işlemci/bellek kullanımı 5 sn'de bir kaydedilir (`kaynak-<kişi>.txt`).
 
