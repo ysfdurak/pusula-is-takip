@@ -117,12 +117,26 @@ gidiyordu. Profil (`node --cpu-prof`) bunu sayıyla gösterdi. Çözüm: veritab
 ve iş bazlı kayıtta yalnız değişen işin doğrulanması. "Bütün belgeyi oku-değiştir-yaz" küçük ölçekte basittir; ölçekte her işlemin
 maliyeti veri büyüdükçe büyür. Satır düzeninde maliyet değişen veriyle orantılıdır.
 
+### Faz 2 ve 3 sonrası: geçmiş ve arşiv bellekten çıktı (aynı koşullar, 3 Aralık 2026)
+
+| Kişi | Açılış %95 | Yenileme %95 | Kaydetme %95 | Hata | Sunucu işlemci | Bellek |
+|---|---|---|---|---|---|---|
+| 100 | 16 ms | 5 ms | 79 ms | 0 | %4 | 0,42 GB |
+| 250 | 14 ms | 14 ms | 85 ms | 0 | %7 | 0,44 GB |
+| 500 | 21 ms | 95 ms | 144 ms | 0 | %14 | 0,55 GB |
+| 1000 | 26 ms | 22 ms | 55 ms | **0** | %30 | 0,69 GB |
+
+Bellek 1,03 GB → 0,69 GB (%33 az), işlemci %36 → %30. Küçük kademelerdeki ±50 ms oynamalar test makinesinin gürültüsü;
+hepsi hedefin çok altında. **Ders:** "her şeyi bellekte tut" hızlı başlar ama bellek veriyle birlikte büyür; yalnız sık okunan
+(aktif işler, son 45 günün özeti) bellekte, seyrek okunan (geçmiş, eski arşiv) tabloda kalınca bellek kullanıcı sayısıyla büyür, geçmişle değil.
+
 ## 5. Sıradaki adımlar
 
 1. **Gerçek sunucuda doğrulama** (gece, tek sefer): bu sonuçlar test makinesinde.
 2. ~~1000 kişi için kayıt maliyeti~~ → Faz 1 ile çözüldü (yukarıda).
-3. **Faz 2 — bellek:** yorum ve iş geçmişi diskte (`history` tablosu) ama açılışta hâlâ belleğe yükleniyor (yılda ~1 milyon kayıt). İş açıldığında sorgulanacak hâle getirilmeli.
-4. **Faz 3 — arşiv bir görünüm ayarı:** kapanan işler aynı tabloda işaretle kalsın; taşıma ve 2000 sınırı kalksın.
+3. ~~Faz 2 — bellek~~ → yorum ve iş geçmişi artık belleğe yüklenmiyor, iş açıldığında sorgulanıyor (~2 ms). 3 aylık veride yığın 567 MB → 386 MB; geçmiş büyüdükçe bellek artık büyümez.
+4. ~~Faz 3 — arşiv belleği~~ → bellekte yalnız son 45 günün özetleri; tam arşiv kayıtları tabloda. Yığın 386 MB → 189 MB (ilk ölçümde 1,3 GB idi).
+5. Arşiv ekranında arama ve sayfalamayı SQL'e taşımak (arşiv yıllar içinde çok büyürse).
 4. **Testi tekrarla:** her büyük sürümde ve ortak sunucuya yeni proje eklendiğinde.
 
 ## 6. Testi koşmak

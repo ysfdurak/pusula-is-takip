@@ -44,9 +44,11 @@ export function memoryBlobs() {
 
 /**
  * @param {object} o
- * @param {() => object} o.load          tüm veri (workspaces, members, states, revisions, policies, notifications, comments, activities, times)
+ * @param {() => object} o.load          tüm veri (workspaces, members, states, revisions, policies, notifications, comments, activities
+ *   — sunucuda comments/activities yalnız henüz yazılmamış yeni kayıtları tutar; okuma `history` ile), times)
  * @param {(workspaceId?: string, opts?: {tasks?: {upsert: object[], remove: string[]}, archive?: {add: object[], remove: string[]}}) => void} o.persist
  *   değişiklikleri kalıcı yap: alan verilirse yalnız o alan; `tasks`/`archive` yalnız değişen iş satırları
+ * @param {{forTask: Function, has: Function}} [o.history]  yorum/geçmiş sorgusu (sunucu: veritabanı)
  * @param {(task: object) => string} [o.monthOf]  arşiv satırının ayı (depo bölümlemesi için)
  * @param {() => string} o.newId
  * @param {() => 'demo'|'off'|'live'} [o.mailMode]
@@ -68,9 +70,18 @@ export function createWorkspaceService({
   maxFileBytes = 5 * 1024 * 1024,
   monthOf = (t) => new Date(t.archivedAt || 0).toISOString().slice(0, 7),
   archive = null,
+  history = null,
 }) {
+  // Geçmiş erişimi: sunucuda veritabanından (server/store.js), tarayıcı demosunda bellekteki dizilerden
+  const hist = history
+    ? { forTask: (d, ws, task, kind) => history.forTask(ws, task, kind), has: (d, kind, id) => history.has(kind, id) }
+    : {
+        forTask: (d, ws, task, kind) => d[kind].filter((x) => x.workspace === ws && x.task === task).sort((a, b) => b.created - a.created),
+        has: (d, kind, id) => d[kind].some((x) => x.id === id),
+      };
   // Arşiv erişimi: sunucuda eski aylar diskte (server/store.js), tarayıcı demosunda hepsi bellekte
   const archiveAll = (d, ws) => (archive ? archive.all(ws) : d.archives[ws] || []);
+  const archiveGet = (d, ws, id) => (archive ? archive.get(ws, id) : (d.archives[ws] || []).find((t) => t.id === id));
   // ---- Ölçek yardımcıları (yük testi, Aralık 2026) ----
   // Kayıtta doğrulanan durum okumada yeniden doğrulanmaz (her okumada ~15 ms işlemci harcıyordu).
   const validated = new WeakSet();
@@ -117,6 +128,10 @@ export function createWorkspaceService({
   const CLOSED = ['done', 'cancelled'];
   const ACTIVE_LIMIT = 1500; // 2000 sınırına ulaşmadan en eski kapanmış işler arşive taşınır
   const closedTime = (t) => Date.parse(t.closedAt || t.completedAt || t.createdAt || 0) || 0;
+  /** Bellekte tutulan arşiv kaydı: rapor ve erişim denetimi için gereken alanlar */
+  const archiveMemory = (t) => ({
+    ...archiveSummary(t), archivedRev: t.archivedRev, createdBy: t.createdBy, coordinator: t.coordinator, watchers: t.watchers,
+  });
   /** Rapor ve liste için arşiv özeti (tam kayıt yerine) */
   const archiveSummary = (t) => ({
     id: t.id, title: t.title, status: t.status, teamId: t.teamId, relatedTeamIds: t.relatedTeamIds, assignees: t.assignees,
@@ -142,8 +157,11 @@ export function createWorkspaceService({
     const ids = new Set(moved.map((t) => t.id));
     state.tasks = state.tasks.filter((t) => !ids.has(t.id));
     const list = (d.archives[ws] ||= []);
-    for (const t of moved) list.push({ ...t, archivedAt: new Date(now).toISOString(), archivedRev: rev });
-    return moved;
+    const at = new Date(now).toISOString();
+    const full = moved.map((t) => ({ ...t, archivedAt: at, archivedRev: rev }));
+    // Sunucuda bellekte yalnız özet tutulur (tam kayıt veritabanında); tarayıcı demosunda tam kayıt
+    for (const t of full) list.push(archive ? archiveMemory(t) : t);
+    return full;
   }
 
   /**
@@ -187,8 +205,7 @@ export function createWorkspaceService({
     validated.add(next);
     d.revisions[ws] = rev;
     bump(d, ws);
-    const list = d.archives[ws] || [];
-    return { tasks: { upsert, remove }, archive: { add: list.slice(list.length - moved.length), remove: [] } };
+    return { tasks: { upsert, remove }, archive: { add: moved, remove: [] } };
   }
 
   /** Görünür arşiv özetleri: rapor dönemi (son 31 gün) için */
@@ -327,8 +344,8 @@ export function createWorkspaceService({
     // İş ayrıntısı: yalnız yorum, geçmiş ve dosyalar (tüm alan yeniden gönderilmez)
     if (taskId && opts.detail) {
       return structuredClone({
-        comments: forTask(demoData.comments),
-        activities: forTask(demoData.activities),
+        comments: hist.forTask(demoData, workspaceId, taskId, 'comments'),
+        activities: hist.forTask(demoData, workspaceId, taskId, 'activities'),
         files: forTask(demoData.files),
         fileCounts: Object.fromEntries(Object.entries(demoData.files.filter((f) => f.workspace === workspaceId && taskIds.has(f.task)).reduce((acc, f) => ((acc[f.task] = (acc[f.task] || 0) + 1), acc), {}))),
       });
@@ -353,8 +370,8 @@ export function createWorkspaceService({
             (role === 'owner' || notification.recipient === actor),
         )
         .slice(0, 100),
-      comments: forTask(demoData.comments),
-      activities: forTask(demoData.activities),
+      comments: taskId ? hist.forTask(demoData, workspaceId, taskId, 'comments') : [],
+      activities: taskId ? hist.forTask(demoData, workspaceId, taskId, 'activities') : [],
       files: taskId ? wsFiles.filter((f) => f.task === taskId).sort((a, b) => b.created - a.created) : [],
       fileCounts: cached(demoData, workspaceId, actor + '|fileCounts', () =>
         wsFiles.filter((f) => taskIds.has(f.task)).reduce((acc, f) => ((acc[f.task] = (acc[f.task] || 0) + 1), acc), {}),
@@ -380,10 +397,10 @@ export function createWorkspaceService({
 
   /** Arşivdeki bir işin ayrıntısı (salt okunur): iş, yorumlar, geçmiş, dosyalar */
   function archivedDetail(d, ws, actor, role, st, id) {
-    const task = archiveAll(d, ws).find((t) => t.id === id);
+    const task = archiveGet(d, ws, id);
     if (!task || !canAccessTask(task, st, actor, role)) throw Error('Bu işe erişimin yok.');
     const of = (list) => list.filter((x) => x.workspace === ws && x.task === id).sort((a, b) => b.created - a.created);
-    return structuredClone({ archivedTask: task, comments: of(d.comments), activities: of(d.activities), files: of(d.files) });
+    return structuredClone({ archivedTask: task, comments: hist.forTask(d, ws, id, 'comments'), activities: hist.forTask(d, ws, id, 'activities'), files: of(d.files) });
   }
 
   function post(actor, request) {
@@ -527,7 +544,8 @@ export function createWorkspaceService({
     }
     if (request.action === 'restore') {
       const list = demoData.archives[request.id] || [];
-      const archived = list.find((t) => t.id === request.task) || archiveAll(demoData, request.id).find((t) => t.id === request.task);
+      // Tam kayıt: sunucuda veritabanından, demoda bellekten
+      const archived = archive ? archive.get(request.id, request.task) : list.find((t) => t.id === request.task);
       if (!archived || !canAccessTask(archived, current, actor, membership.role)) {
         throw Error('Bu işe erişimin yok.');
       }
@@ -536,8 +554,7 @@ export function createWorkspaceService({
       }
       const { archivedAt, archivedRev, ...task } = archived;
       const restored = taskSchema.parse({ ...task, status: 'todo', closedAt: '', completedAt: '', verified: false });
-      if (list.includes(archived)) demoData.archives[request.id] = list.filter((t) => t !== archived);
-      else archive?.removeOld(request.id, archived.id);
+      demoData.archives[request.id] = list.filter((t) => t.id !== archived.id);
       const next = { ...current, tasks: [...current.tasks, restored] };
       demoData.activities.unshift({
         id: newId(), workspace: request.id, task: restored.id, actor, kind: 'status',
@@ -801,7 +818,7 @@ export function createWorkspaceService({
       if (request.body.length > 5000 || String(request.requestId || '').length > 100) {
         throw Error('Yorum çok uzun (en fazla 5.000 karakter).');
       }
-      if (!demoData.comments.some((comment) => comment.id === request.requestId)) {
+      if (!hist.has(demoData, 'comments', request.requestId)) {
         demoData.comments.unshift({
           id: request.requestId,
           workspace: request.id,
@@ -810,8 +827,9 @@ export function createWorkspaceService({
           body: request.body,
           created: now,
         });
-        const previousCommenters = demoData.comments
-          .filter((c) => c.workspace === request.id && c.task === targetTask.id && c.id !== request.requestId)
+        const previousCommenters = hist
+          .forTask(demoData, request.id, targetTask.id, 'comments')
+          .filter((c) => c.id !== request.requestId)
           .map((c) => c.author);
         notify(
           targetTask,
