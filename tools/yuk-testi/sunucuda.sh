@@ -55,7 +55,12 @@ for N in $KADEMELER; do
   docker run -d --name pusula-yuk --init -u node -p 127.0.0.1:18080:8080 --memory "$BELLEK" ${CPULAR:+--cpus "$CPULAR"} \
     -e NODE_ENV=development -e AUTH_MODE=dev -e APP_URL=http://localhost:18080/ -e PORT=8080 -e DATA_DIR=/data \
     -v pusula-yuk-veri:/data "$IMG" >/dev/null
-  for i in $(seq 1 60); do curl -sf http://127.0.0.1:18080/healthz >/dev/null && break; sleep 2; done
+  SAGLIKLI=0
+  for i in $(seq 1 60); do curl -sf http://127.0.0.1:18080/healthz >/dev/null && SAGLIKLI=1 && break; sleep 2; done
+  if [ "$SAGLIKLI" != 1 ]; then
+    echo "Test sunucusu açılmadı. Kabın kaydı:"; docker logs pusula-yuk 2>&1 | tail -40 | tee "$OUT/sunucu-$N.log"
+    exit 1
+  fi
   ( while docker inspect pusula-yuk >/dev/null 2>&1; do
       docker stats --no-stream --format '{{.CPUPerc}} {{.MemUsage}}' pusula-yuk >> "$OUT/kaynak-$N.txt" 2>/dev/null || true
       sleep 5
@@ -64,6 +69,7 @@ for N in $KADEMELER; do
   docker run --rm --network host -u 0 -v "$REPO/tools/yuk-testi:/s:ro" -v pusula-yuk-tohum:/veri:ro -v "$OUT:/out" grafana/k6 run -q \
     -e HEDEF=http://localhost:18080 -e KISI="$N" -e ARTIS="$ARTIS" -e SURE="$SURE" -e VERI=/veri/tohum/kullanicilar.json \
     --summary-export "/out/ozet-$N.json" /s/senaryo.js > "$OUT/k6-$N.txt" 2>&1 || true
+  docker logs pusula-yuk > "$OUT/sunucu-$N.log" 2>&1 || true
   echo "$N kişi bitti: $(date +%T)  (kabın durumu: $(docker inspect -f '{{.State.Status}} bellek-aşımı={{.State.OOMKilled}}' pusula-yuk 2>/dev/null))" | tee -a "$OUT/ilerleme.txt"
   docker rm -f pusula-yuk >/dev/null 2>&1 || true
   kill $IZLE 2>/dev/null || true
