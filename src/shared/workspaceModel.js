@@ -1,3 +1,4 @@
+import { dtf } from './dtf.js';
 import { z } from 'zod';
 
 const longText = z.string().max(4e3);
@@ -334,7 +335,7 @@ export function validateSchedule(next, current) {
       return 'Geçerli bir termin tarihi girin.';
     }
     let dayOf = (e) =>
-      new Intl.DateTimeFormat('sv-SE', {
+      dtf('sv-SE', {
         timeZone: 'Europe/Istanbul',
       }).format(new Date(e));
     let durationDays =

@@ -11,6 +11,7 @@
 // Böylece yetki, termin, bildirim ve geçmiş kuralları tek yerde (workspaceService) kalır.
 //
 // MCP araçları ve ileride başka kapılar (ör. REST API) bu komutları çağırır.
+import { dtf } from './dtf.js';
 import { completionIssues, taskObstacles } from './taskRules.js';
 import { agendaFor } from './digest.js';
 import { buildDashboardStats } from './dashboardStats.js';
@@ -24,7 +25,7 @@ export const PRIORITY_LABELS = { low: 'Düşük', normal: 'Normal', high: 'Yüks
 const isOpen = (task) => !['done', 'cancelled'].includes(task.status);
 const dueTime = (task) =>
   task.dueAt ? Date.parse(task.dueAt) : task.date ? Date.parse(task.date + 'T23:59:59+03:00') : null;
-const istanbulDay = (ms) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date(ms));
+const istanbulDay = (ms) => dtf('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date(ms));
 
 /** "2026-11-20" → gün sonu (İstanbul) UTC zamanı; uygulamanın hızlı ekleme davranışıyla aynı. */
 function dueFromDay(day) {

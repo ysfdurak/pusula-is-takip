@@ -1,8 +1,9 @@
 // Ekip panosu istatistikleri: geciken, sahipsiz, engelli, onay bekleyen işler, iş yükü, 7 günlük takvim.
 // Saf fonksiyon: veriyi nereden aldığını bilmez. Web arayüzü (Ekip panosu) ve MCP araçları aynı hesabı kullanır.
+import { dtf } from './dtf.js';
 
 const istanbulDayKey = (now) =>
-  new Intl.DateTimeFormat('sv-SE', {
+  dtf('sv-SE', {
     timeZone: 'Europe/Istanbul',
   }).format(new Date(now));
 

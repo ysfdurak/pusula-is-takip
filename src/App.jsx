@@ -1963,6 +1963,7 @@ export function App({ demo = false, preview = false }) {
                       projects: 'Projeler',
                       decisions: 'Kararlar',
                       blockers: 'Engeller',
+                      archive: 'Arşiv',
                     }[page]}
                 </strong>
               </div>

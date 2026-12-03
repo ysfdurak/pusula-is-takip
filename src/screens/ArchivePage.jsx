@@ -63,8 +63,8 @@ export function ArchivePage() {
           <span className="eyebrow">ARŞİV</span>
           <h1>Kapanmış işler.</h1>
           <p>
-            {archiveDays} günden önce kapanan işler panoyu yavaşlatmasın diye burada durur. Silinmez; raporlarda sayılır,
-            aranır ve gerekirse yeniden açılır.
+            Kapanan işler {archiveDays} gün sonra (çok kalabalık ekiplerde daha erken) panoyu yavaşlatmasın diye buraya
+            taşınır. Silinmez; raporlarda sayılır, aranır ve gerekirse yeniden açılır.
           </p>
         </div>
         <div className="dashboard-heading-actions">

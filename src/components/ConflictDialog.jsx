@@ -1,10 +1,11 @@
+import { dtf } from '../shared/dtf.js';
 import { useState } from 'react';
 import { GitBranchIcon, XIcon } from 'lucide-react';
 import { FIELD_LABELS } from '../shared/workspaceModel.js';
 
 export const toLocalDateTimeInput = (e) =>
   e
-    ? new Intl.DateTimeFormat('sv-SE', {
+    ? dtf('sv-SE', {
         timeZone: 'Europe/Istanbul',
         year: 'numeric',
         month: '2-digit',

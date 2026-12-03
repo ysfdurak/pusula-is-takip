@@ -1,3 +1,4 @@
+import { dtf } from '../shared/dtf.js';
 import { toLocalDateTimeInput } from '../components/ConflictDialog.jsx';
 
 export const newId = () =>
@@ -5,7 +6,7 @@ export const newId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (e) => e.toString(16).padStart(2, '0')).join('');
 
 export const todayKey = () =>
-  new Intl.DateTimeFormat('sv-SE', {
+  dtf('sv-SE', {
     timeZone: 'Europe/Istanbul',
   }).format(new Date());
 
@@ -15,22 +16,22 @@ export const fromDateTimeInput = (e) => (e ? new Date(e + ':00+03:00').toISOStri
 
 export const formatDateTime = (plannedStart) =>
   plannedStart
-    ? new Date(plannedStart).toLocaleString('tr-TR', {
+    ? dtf('tr-TR', {
         timeZone: 'Europe/Istanbul',
         day: 'numeric',
         month: 'short',
         hour: '2-digit',
         minute: '2-digit',
-      })
+      }).format(new Date(plannedStart))
     : 'Belirlenmedi';
 
 export const formatDate = (date) =>
   date
-    ? new Date(date + 'T12:00:00+03:00').toLocaleDateString('tr-TR', {
+    ? dtf('tr-TR', {
         day: 'numeric',
         month: 'short',
         timeZone: 'Europe/Istanbul',
-      })
+      }).format(new Date(date + 'T12:00:00+03:00'))
     : 'Tarih yok';
 
 export const formatDuration = (e) =>
