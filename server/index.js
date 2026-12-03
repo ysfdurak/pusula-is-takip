@@ -58,6 +58,9 @@ const timers = [
 timers.forEach((t) => t.unref());
 
 const server = createServer(app.handle);
+// Ters vekil / tarayıcı açık bağlantıyı yeniden kullanırken sunucunun 5 sn'de kapatması POST'ları "bağlantı sıfırlandı" ile düşürebiliyor
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
 server.listen(config.port, config.host, () => {
   log(`Pusula pilot sunucusu: ${config.appUrl} (dinlenen ${config.host}:${config.port}) · giriş: ${config.authMode} · e-posta: ${config.mailMode}`);
   try {

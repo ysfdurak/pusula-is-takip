@@ -10,7 +10,9 @@ import { join } from 'node:path';
 // Alan kimliğine göre anahtarlı nesneler: her alan ayrı satır
 const KEYED = ['members', 'states', 'revisions', 'policies', 'taskRevs', 'sectionRevs', 'tombstones', 'versions', 'archiveDays'];
 // Her kaydında "workspace" alanı olan diziler: alan başına ayrı satır
-const PARTITIONED = ['notifications', 'comments', 'activities', 'times', 'files'];
+const PARTITIONED = ['notifications', 'times', 'files'];
+// Yalnız eklenen (değiştirilmeyen) geçmiş kayıtları: alan ve ay başına satır; kayıtta yalnız bu ay yazılır
+const MONTHLY = ['comments', 'activities'];
 // Küçük, genel belgeler
 const GLOBAL = { workspaces: [], digests: {} };
 
@@ -33,7 +35,8 @@ export function openStore(file) {
 
   const data = {};
   for (const name of KEYED) data[name] = {};
-  for (const name of PARTITIONED) data[name] = [];
+  for (const name of [...PARTITIONED, ...MONTHLY]) data[name] = [];
+  const createdMonth = (x) => new Date(x.created || 0).toISOString().slice(0, 7);
   for (const [name, empty] of Object.entries(GLOBAL)) data[name] = structuredClone(empty);
   // Arşiv: alan ve ay başına ayrı satır ("archives:<alan>:<yıl-ay>"); yalnızca değişen ay yazılır
   data.archives = {};
@@ -46,12 +49,14 @@ export function openStore(file) {
     if (name === 'archives' && ws !== undefined) {
       const space = ws.split(':')[0];
       (data.archives[space] ||= []).push(...value);
+    } else if (MONTHLY.includes(name) && ws !== undefined) {
+      data[name].push(...value);
     } else if (ws !== undefined) {
       if (KEYED.includes(name)) data[name][ws] = value;
       else if (PARTITIONED.includes(name)) data[name].push(...value);
     } else if (name in GLOBAL) {
       data[name] = value;
-    } else if (KEYED.includes(name) || PARTITIONED.includes(name)) {
+    } else if (KEYED.includes(name) || PARTITIONED.includes(name) || MONTHLY.includes(name)) {
       // Eski düzen (koleksiyon başına tek belge): okunur, ilk yazımda alan başına bölünür
       legacy = true;
       if (KEYED.includes(name)) Object.assign(data[name], value);
@@ -73,6 +78,20 @@ export function openStore(file) {
     for (const m of months) rows.push([`archives:${ws}:${m}`, archive.filter((t) => monthOf(t) === m)]);
     for (const name of KEYED) if (data[name][ws] !== undefined) rows.push([`${name}:${ws}`, data[name][ws]]);
     for (const name of PARTITIONED) rows.push([`${name}:${ws}`, data[name].filter((x) => x.workspace === ws)]);
+    for (const name of MONTHLY) {
+      const mine = data[name].filter((x) => x.workspace === ws);
+      // Alan kaydında yalnız bu ay değişir; tam yazımda tüm aylar
+      const only = archiveMonths ? new Date().toISOString().slice(0, 7) : null;
+      const groups = new Map();
+      for (const x of mine) {
+        const m = createdMonth(x);
+        if (only && m !== only) continue;
+        if (!groups.has(m)) groups.set(m, []);
+        groups.get(m).push(x);
+      }
+      if (only && !groups.has(only)) groups.set(only, []);
+      for (const [m, list] of groups) rows.push([`${name}:${ws}:${m}`, list]);
+    }
     return rows;
   }
 
@@ -97,7 +116,7 @@ export function openStore(file) {
       const now = Date.now();
       for (const [name, json] of changed) upsert.run(name, json, now);
       for (const name of stale) remove.run(name);
-      if (legacy && !ws) for (const name of [...KEYED, ...PARTITIONED]) remove.run(name);
+      if (legacy && !ws) for (const name of [...KEYED, ...PARTITIONED, ...MONTHLY]) remove.run(name);
       db.exec('COMMIT');
       for (const [name, json] of changed) written.set(name, json);
       for (const name of stale) written.delete(name);

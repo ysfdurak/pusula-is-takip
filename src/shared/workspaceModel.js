@@ -311,8 +311,9 @@ export function taskFromTemplate(template, id, createId, memberEmails) {
 }
 
 export function validateSchedule(next, current) {
+  let currentById = new Map(current.tasks.map((e) => [e.id, e]));
   for (let task of next.tasks) {
-    let previous = current.tasks.find((e) => e.id === task.id);
+    let previous = currentById.get(task.id);
     if (
       previous &&
       task.plannedStart === previous.plannedStart &&
@@ -410,13 +411,15 @@ export function assertPermittedChanges(current, proposed, actor, role) {
     let visible = visibleStateFor(current, actor, role)[collection];
     let visibleIds = new Set(visible.map((e) => e.id));
     let hidden = current[collection].filter((e) => !visibleIds.has(e.id));
-    if (merged[collection].some((e) => hidden.some((t) => t.id === e.id))) {
+    let hiddenIds = new Set(hidden.map((e) => e.id));
+    if (merged[collection].some((e) => hiddenIds.has(e.id))) {
       throw Error('Bu kaydı değiştirme yetkiniz yok.');
     }
     merged[collection] = [...merged[collection], ...hidden];
   }
+  let currentById = new Map(current.tasks.map((e) => [e.id, e]));
   for (let task of merged.tasks) {
-    let previous = current.tasks.find((e) => e.id === task.id);
+    let previous = currentById.get(task.id);
     if (!(previous && !canAccessTask(previous, current, actor, role))) {
       if (!canAccessTask(task, merged, actor, role)) {
         throw Error('Yalnızca üyesi olduğunuz veya sorumlusu olduğunuz ekibe iş oluşturabilirsiniz.');
@@ -465,8 +468,9 @@ export function validateMembership(next, current, members) {
       return 'Ekip yöneticisi aktif ve düzenleme yetkili olmalı.';
     }
   }
+  let currentById = new Map(current.tasks.map((e) => [e.id, e]));
   for (let task of next.tasks) {
-    let previousTask = current.tasks.find((e) => e.id === task.id);
+    let previousTask = currentById.get(task.id);
     if (
       task.coordinator &&
       !editorEmails.has(task.coordinator) &&

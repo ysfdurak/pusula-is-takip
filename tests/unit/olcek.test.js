@@ -167,7 +167,7 @@ test('depo: alan başına satır; bir alandaki kayıt diğer alanı yazmaz; eski
   const store = openStore(file);
   const names = () => store.db.prepare('SELECT name FROM documents ORDER BY name').all().map((r) => r.name);
   assert.ok(!names().includes('states'));
-  assert.ok(names().includes('states:w1') && names().includes('activities:w2'));
+  assert.ok(names().includes('states:w1') && names().some((n) => n.startsWith('activities:w2:')));
   const data = store.load();
   assert.equal(data.revisions.w2, 5);
   assert.equal(data.activities.length, 2);

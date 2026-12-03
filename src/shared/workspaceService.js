@@ -561,6 +561,8 @@ export function createWorkspaceService({
       if (!fromPatch && request.revision !== demoData.revisions[request.id]) {
         throw Error('Kayıt değişti. Yenileyerek tekrar dene.');
       }
+      // Önceki işler kimliğe göre bir kez dizinlenir (döngü içinde find: 1500 işte saniyeler sürüyordu)
+      const prevById = new Map(current.tasks.map((t) => [t.id, t]));
       let merged = assertPermittedChanges(current, normalizeState(request.state), actor, membership.role);
       let membershipError = validateMembership(merged, current, demoData.members[request.id]);
       if (membershipError) {
@@ -577,7 +579,7 @@ export function createWorkspaceService({
         throw Error('Gerekçe en fazla 1000 karakter olabilir.');
       }
       for (let eachTask of merged.tasks) {
-        if (!current.tasks.some((task) => task.id === eachTask.id) && !eachTask.plannedStart) {
+        if (!prevById.has(eachTask.id) && !eachTask.plannedStart) {
           eachTask.plannedStart = new Date(now).toISOString();
         }
       }
@@ -586,28 +588,29 @@ export function createWorkspaceService({
         throw Error(error);
       }
       // Tekrarlanan iş tamamlanınca bir sonraki kopyası açılır (aynı iş için bir kez).
+      const recurrenceOf = new Set(merged.tasks.map((t) => t.recurrenceOf).filter(Boolean));
       for (let task of [...merged.tasks]) {
-        let previous = current.tasks.find((e) => e.id === task.id);
+        let previous = prevById.get(task.id);
         if (
           task.recurrence &&
           task.dueAt &&
           task.status === 'done' &&
           previous &&
           previous.status !== 'done' &&
-          !merged.tasks.some((other) => other.recurrenceOf === task.id) &&
+          !recurrenceOf.has(task.id) &&
           merged.tasks.length < 2e3
         ) {
           merged.tasks.push(taskSchema.parse(recurringCopy(task, newId(), newId, now)));
         }
       }
+      let editors = demoData.members[request.id]
+        .filter((e) => e.active && e.role !== 'viewer')
+        .map((e) => e.email);
       for (let task of merged.tasks) {
-        let previous = current.tasks.find((e) => e.id === task.id);
+        let previous = prevById.get(task.id);
         if (previous && (previous.dueAt !== task.dueAt || previous.date !== task.date) && !reason) {
           throw Error('Termin değişikliği için kısa bir gerekçe yazın.');
         }
-        let editors = demoData.members[request.id]
-          .filter((e) => e.active && e.role !== 'viewer')
-          .map((e) => e.email);
         if (
           task.assignees.some((email) => !editors.includes(email) && !previous?.assignees.includes(email))
         ) {
@@ -615,7 +618,7 @@ export function createWorkspaceService({
         }
       }
       for (let task of merged.tasks) {
-        let previousTask = current.tasks.find((e) => e.id === task.id);
+        let previousTask = prevById.get(task.id);
         let stamped = stampTaskMetadata(task, previousTask, actor, now);
         if (stamped.changes.length) {
           demoData.activities.unshift({
