@@ -1,7 +1,7 @@
 // Ölçek değişiklikleri (yük testi, Aralık 2026): iş bazlı kayıt, fark eşitleme, arşiv, alan başına depolama.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -152,47 +152,56 @@ test('arşiv: yetkisiz ayar ve görüntüleyici geri alması reddedilir', () => 
   assert.throws(() => demoPost({ action: 'restore', id: 'design', task: 'x' }), /Görüntüleme rolünde/);
 });
 
-test('depo: alan başına satır; bir alandaki kayıt diğer alanı yazmaz; eski düzen taşınır', () => {
+test('depo: eski düzen yedeklenip tablolara taşınır; kayıt yalnız değişen iş satırını yazar; eski arşiv diskte', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pusula-olcek-'));
   const file = join(dir, 'p.db');
-  // Eski düzen: koleksiyon başına tek belge
+  // İlk düzen: koleksiyon başına tek belge
   const db = new DatabaseSync(file);
   db.exec('CREATE TABLE documents (name TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL)');
   const put = db.prepare('INSERT INTO documents VALUES (?, ?, 0)');
   put.run('workspaces', JSON.stringify([{ id: 'w1', name: 'Bir' }, { id: 'w2', name: 'İki' }]));
-  put.run('states', JSON.stringify({ w1: { tasks: [] }, w2: { tasks: [] } }));
+  put.run('states', JSON.stringify({ w1: { tasks: [{ id: 't1', title: 'A' }, { id: 't2', title: 'B' }] }, w2: { tasks: [{ id: 'u1', title: 'C' }] } }));
   put.run('revisions', JSON.stringify({ w1: 3, w2: 5 }));
-  put.run('activities', JSON.stringify([{ id: 'a1', workspace: 'w1' }, { id: 'a2', workspace: 'w2' }]));
+  put.run('activities', JSON.stringify([{ id: 'a1', workspace: 'w1', task: 't1', created: 2 }, { id: 'a2', workspace: 'w2', task: 'u1', created: 1 }]));
+  put.run('comments', JSON.stringify([{ id: 'c1', workspace: 'w1', task: 't1', created: 3 }]));
   db.close();
   const store = openStore(file);
-  const names = () => store.db.prepare('SELECT name FROM documents ORDER BY name').all().map((r) => r.name);
-  assert.ok(!names().includes('states'));
-  assert.ok(names().includes('states:w1') && names().some((n) => n.startsWith('activities:w2:')));
+  const q = (sql, ...a) => store.db.prepare(sql).all(...a);
+  // Taşıma: önce yedek, sonra tablolar
+  assert.ok(readdirSync(join(dir, 'backups')).some((f) => f.startsWith('tasima-oncesi-pusula-')));
+  assert.equal(q('SELECT COUNT(*) n FROM tasks')[0].n, 3);
+  assert.equal(q('SELECT COUNT(*) n FROM history')[0].n, 3);
+  assert.deepEqual(q("SELECT name FROM documents WHERE name IN ('states','activities','comments')"), []);
+  assert.ok(!JSON.parse(q("SELECT json FROM documents WHERE name = 'states:w1'")[0].json).tasks);
   const data = store.load();
   assert.equal(data.revisions.w2, 5);
-  assert.equal(data.activities.length, 2);
-  // Yalnız w1 yazılır
-  const stamp = (n) => store.db.prepare('SELECT updated FROM documents WHERE name = ?').get(n).updated;
-  const w2Before = stamp('states:w2');
-  data.states.w1.tasks.push({ id: 't' });
-  data.states.w2.tasks.push({ id: 'u' }); // w2 değişti ama w1 için kaydedildi: yazılmamalı
-  store.persist('w1');
-  assert.equal(stamp('states:w2'), w2Before);
-  // Arşiv ayları ayrı satır
+  assert.deepEqual(data.states.w1.tasks.map((t) => t.id), ['t1', 't2']);
+  assert.deepEqual(data.activities.map((a) => a.id), ['a1', 'a2']);
+  // Kayıt: yalnız t1 satırı yazılır; yeni geçmiş kaydı eklenir
+  data.states.w1.tasks[0].title = 'A2';
+  data.states.w1.tasks[1].title = 'B-yazılmadı';
+  data.activities.unshift({ id: 'a3', workspace: 'w1', task: 't1', created: 9 });
+  store.persist('w1', { tasks: { upsert: [data.states.w1.tasks[0]], remove: [] } });
+  const titles = () => Object.fromEntries(q("SELECT id, json FROM tasks WHERE ws = 'w1'").map((r) => [r.id, JSON.parse(r.json).title]));
+  assert.deepEqual(titles(), { t1: 'A2', t2: 'B' });
+  assert.equal(q('SELECT COUNT(*) n FROM history')[0].n, 4);
+  // Arşiv: yeni (bellekte) ve eski (yalnız diskte)
   const recent = new Date(Date.now() - 10 * 864e5).toISOString();
-  data.archives.w1 = [{ id: 'z', archivedAt: recent }];
-  store.persist('w1', { archiveMonths: [recent.slice(0, 7)] });
-  assert.ok(names().includes('archives:w1:' + recent.slice(0, 7)));
-  // Eski ay (2 aydan eski) belleğe alınmaz, gerektiğinde diskten okunur ve oradan çıkarılabilir
-  data.archives.w1.push({ id: 'eski', archivedAt: '2020-01-10T10:00:00.000Z' });
-  store.persist('w1', { archiveMonths: ['2020-01'] });
+  const t2 = { ...data.states.w1.tasks[1], archivedAt: recent };
+  data.states.w1.tasks.splice(1, 1);
+  data.archives.w1 = [t2];
+  store.persist('w1', { tasks: { remove: ['t2'] }, archive: { add: [t2] } });
+  store.db.prepare('INSERT INTO archive (ws, id, archived_at, json) VALUES (?, ?, ?, ?)').run('w1', 'eski', '2020-01-10T10:00:00.000Z', JSON.stringify({ id: 'eski', archivedAt: '2020-01-10T10:00:00.000Z' }));
   store.close();
   const again = openStore(file);
-  assert.deepEqual(again.load().archives.w1.map((t) => t.id), ['z']);
-  assert.deepEqual(again.archive.all('w1').map((t) => t.id).sort(), ['eski', 'z']);
+  const d2 = again.load();
+  assert.deepEqual(d2.states.w1.tasks.map((t) => t.title), ['A2']);
+  assert.deepEqual(d2.archives.w1.map((t) => t.id), ['t2']);
+  assert.deepEqual(again.archive.all('w1').map((t) => t.id).sort(), ['eski', 't2']);
   assert.equal(again.archive.removeOld('w1', 'eski').id, 'eski');
-  assert.deepEqual(again.archive.all('w1').map((t) => t.id), ['z']);
-  assert.equal(again.load().states.w1.tasks.length, 1);
-  assert.equal(again.load().states.w2.tasks.length, 0);
+  assert.deepEqual(again.archive.all('w1').map((t) => t.id), ['t2']);
+  assert.deepEqual(d2.activities.map((a) => a.id), ['a3', 'a1', 'a2']);
+  // Yeniden açılışta taşıma tekrarlanmaz
+  assert.equal(readdirSync(join(dir, 'backups')).filter((f) => f.startsWith('tasima-oncesi-pusula-')).length, 1);
   again.close();
 });

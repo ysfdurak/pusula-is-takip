@@ -96,7 +96,20 @@ Yük testi (Aralık 2026, `docs/YUK_TESTI.md`) eski yapının 250 eşzamanlı ki
 - **Fark eşitleme:** Yenileme değişiklik yoksa ~40 bayt, varsa yalnız değişen işler. Her iş ve bölüm için sunucu son değiştiği `revision`ı tutar (`taskRevs`, `sectionRevs`), silinen/arşivlenen işler için `tombstones`.
 - **İş bazlı kayıt:** `patch` (yukarıda).
 - **Okumada doğrulama yok:** Durum kaydedilirken doğrulanır; okumada yeniden doğrulanmaz.
-- **Depolama:** Her alan ayrı satırlarda (`states:<alan>`, `members:<alan>` ...); yorum ve geçmiş ile arşiv alan ve ay başına (`activities:<alan>:<yıl-ay>`). Bir alandaki kayıt yalnız o alanın satırlarını, geçmişten yalnız bu ayı yazar. Eski düzendeki veritabanı ilk açılışta kendiliğinden bölünür.
+- **Depolama (satır satır):** Her aktif iş `tasks` tablosunda bir satır; arşivdeki her iş `archive` tablosunda bir satır (bellekte yalnız son 45 gün); yorumlar ve iş geçmişi `history` tablosunda (yalnız eklenir). Ekipler, projeler, ayarlar, üyeler ve sürüm sayaçları alan başına küçük belgeler (`documents`: `states:<alan>` işler hariç, `members:<alan>` ...). Bir kayıt yalnız değişen iş satırını, yeni geçmiş kayıtlarını ve değişen küçük belgeleri yazar (1000 kişilik veride ~2 ms).
+- **İş bazlı doğrulama:** `patch` kaydında yalnız değişen işler şemadan geçer (`normalizeTask`) ve yalnız onların yetkisi denetlenir; alan bütünlüğü kuralları (bağımlılık döngüsü, ekip, proje) yine bütün alan üzerinde çalışır.
+
+### Veri taşıma ve geri dönüş
+
+Eski düzendeki (tek belge ya da alan/ay belgeleri) bir veritabanı ilk açılışta kendiliğinden yeni tablolara taşınır:
+1. Önce yedek: `<veri klasörü>/backups/tasima-oncesi-pusula-<tarih>.db` (günlük yedek döngüsü bu dosyayı silmez).
+2. Taşıma tek işlemde yapılır; ardından iş, arşiv ve geçmiş sayıları karşılaştırılır. Tutmazsa sunucu açılmaz ve hata mesajı yedeğin yerini söyler; veritabanı taşıma öncesindeki hâlinde kalır.
+3. Eski sürüme dönmek gerekirse: kabı durdur, `pusula.db`'yi taşıma öncesi yedekle değiştir, eski imajı çalıştır:
+   ```bash
+   sudo docker compose -f docker-compose.ortak.yml stop pusula
+   sudo docker run --rm -v deploy_pusula-data:/data alpine sh -c 'cp /data/backups/tasima-oncesi-pusula-*.db /data/pusula.db && rm -f /data/pusula.db-wal /data/pusula.db-shm'
+   git checkout <eski sürüm> && sudo docker compose -f docker-compose.ortak.yml up -d --build
+   ```
 
 ## Sınırlar
 

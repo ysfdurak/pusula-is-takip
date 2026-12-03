@@ -1,20 +1,27 @@
 // SQLite veri deposu (Node'un yerleşik node:sqlite modülü; ek paket gerekmez).
-// Veri çalışma alanı başına ayrı belgeler olarak tutulur ("states:<alan>", "activities:<alan>" ...).
-// Bir alanda yapılan kayıt yalnızca o alanın belgelerini yazar; diğer alanların verisi yeniden yazılmaz.
-// (Yük testi, Aralık 2026: tek belge düzeninde 1000 kişilik veride her kayıt ~2 sn sürüyor ve sunucuyu durduruyordu.)
+//
+// Düzen (Aralık 2026, yük testi sonrası "satır satır"):
+//   tasks    — her aktif iş bir satır (alan, kimlik). Kayıt yalnız değişen işin satırını yazar.
+//   archive  — arşivdeki her iş bir satır. Bellekte yalnız son 45 gün; eskisi gerektiğinde sorgulanır.
+//   history  — yorumlar ve iş geçmişi (activities); yalnız eklenir, yeni kayıtlar satır olarak yazılır.
+//   documents— küçük belgeler: alan başına ekipler/projeler/ayarlar ("states:<alan>" işler hariç), üyeler,
+//              sürüm sayaçları; bildirim/süre/ek listeleri alan başına.
+// Eskiden bir işin kaydı alanın tüm belgesini (ve geçmişini) yeniden yazıyordu; 1000 kişilik veride kayıt ~100 ms,
+// ilk düzende ~2 sn sürüyordu. Eski düzenler ilk açılışta yedek alınarak kendiliğinden taşınır.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
-// Alan kimliğine göre anahtarlı nesneler: her alan ayrı satır
+// Alan kimliğine göre anahtarlı küçük belgeler: her alan ayrı satır
 const KEYED = ['members', 'states', 'revisions', 'policies', 'taskRevs', 'sectionRevs', 'tombstones', 'versions', 'archiveDays'];
-// Her kaydında "workspace" alanı olan diziler: alan başına ayrı satır
+// Her kaydında "workspace" alanı olan, değişebilen küçük listeler: alan başına ayrı satır
 const PARTITIONED = ['notifications', 'times', 'files'];
-// Yalnız eklenen (değiştirilmeyen) geçmiş kayıtları: alan ve ay başına satır; kayıtta yalnız bu ay yazılır
-const MONTHLY = ['comments', 'activities'];
+// Yalnız eklenen geçmiş: history tablosunda satır
+const HISTORY = ['comments', 'activities'];
 // Küçük, genel belgeler
 const GLOBAL = { workspaces: [], digests: {} };
+const ARCHIVE_RECENT_DAYS = 45;
 
 export function openStore(file) {
   const db = new DatabaseSync(file);
@@ -23,6 +30,11 @@ export function openStore(file) {
     PRAGMA busy_timeout = 5000;
     PRAGMA foreign_keys = ON;
     CREATE TABLE IF NOT EXISTS documents (name TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS tasks (ws TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (ws, id));
+    CREATE TABLE IF NOT EXISTS archive (ws TEXT NOT NULL, id TEXT NOT NULL, archived_at TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (ws, id));
+    CREATE INDEX IF NOT EXISTS archive_time ON archive (ws, archived_at);
+    CREATE TABLE IF NOT EXISTS history (kind TEXT NOT NULL, id TEXT NOT NULL, ws TEXT NOT NULL, task TEXT, created INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (kind, id));
+    CREATE INDEX IF NOT EXISTS history_task ON history (ws, task);
     CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, created INTEGER NOT NULL, expires INTEGER NOT NULL, last_seen INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS login_states (state TEXT PRIMARY KEY, nonce TEXT NOT NULL, verifier TEXT NOT NULL, return_to TEXT, created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS blobs (id TEXT PRIMARY KEY, data BLOB NOT NULL, created INTEGER NOT NULL);
@@ -35,137 +47,204 @@ export function openStore(file) {
 
   const data = {};
   for (const name of KEYED) data[name] = {};
-  for (const name of [...PARTITIONED, ...MONTHLY]) data[name] = [];
-  const createdMonth = (x) => new Date(x.created || 0).toISOString().slice(0, 7);
+  for (const name of [...PARTITIONED, ...HISTORY]) data[name] = [];
   for (const [name, empty] of Object.entries(GLOBAL)) data[name] = structuredClone(empty);
-  // Arşiv: alan ve ay başına ayrı satır ("archives:<alan>:<yıl-ay>"); yalnızca değişen ay yazılır.
-  // Bellekte yalnız son iki ayın arşivi tutulur (rapor özeti son 31 günü kullanır); eski aylar gerektiğinde
-  // (arşiv ekranı, yeniden açma) veritabanından okunur. Arşiv zamanla en büyük veri olur.
-  data.archives = {};
-  const recentMonth = () => new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 7);
-  const oldArchive = new Map(); // alan -> diskteki eski ay adları
+  data.archives = {}; // bellekteki (son 45 gün) arşiv
   const monthOf = (t) => new Date(t.archivedAt || 0).toISOString().slice(0, 7);
-  // Satır adı -> son yazılan JSON'un özeti. (JSON'un kendisini tutmak, verinin bir kopyasını daha bellekte
-  // taşımak demekti: 1000 kişi/3 ay veride ~600 MB.)
+  const recentCutoff = () => new Date(Date.now() - ARCHIVE_RECENT_DAYS * 864e5).toISOString();
+  // Belge adı -> son yazılan JSON'un özeti (JSON'un kendisini tutmak verinin bir kopyasını daha bellekte taşımaktı)
   const written = new Map();
   const sum = (json) => createHash('sha1').update(json).digest('base64');
-  let legacy = false;
-  for (const row of db.prepare('SELECT name, json FROM documents').all()) {
-    const [name, ws] = row.name.split(/:(.*)/s);
-    const isOld = name === 'archives' && ws?.includes(':') && ws.split(':')[1] < recentMonth();
-    const value = isOld ? null : JSON.parse(row.json);
-    if (name === 'archives' && ws !== undefined) {
-      const [space, month] = ws.split(':');
-      if (month < recentMonth()) {
-        if (!oldArchive.has(space)) oldArchive.set(space, new Set());
-        oldArchive.get(space).add(month);
-        written.set(row.name, sum(row.json));
-        continue;
-      }
-      (data.archives[space] ||= []).push(...value);
-    } else if (MONTHLY.includes(name) && ws !== undefined) {
-      data[name].push(...value);
-    } else if (ws !== undefined) {
-      if (KEYED.includes(name)) data[name][ws] = value;
-      else if (PARTITIONED.includes(name)) data[name].push(...value);
-    } else if (name in GLOBAL) {
-      data[name] = value;
-    } else if (KEYED.includes(name) || PARTITIONED.includes(name) || MONTHLY.includes(name)) {
-      // Eski düzen (koleksiyon başına tek belge): okunur, ilk yazımda alan başına bölünür
-      legacy = true;
-      if (KEYED.includes(name)) Object.assign(data[name], value);
-      else data[name].push(...value);
-      continue;
-    } else continue;
-    written.set(row.name, sum(row.json));
-  }
+  // Diske yazılmış geçmiş kayıtları: yeni kayıtlar dizinin başına eklenir, ilk yazılmış kayıtta durulur
+  const saved = new WeakSet();
 
-  const upsert = db.prepare(
+  // ---- Okuma (eski düzenler dahil) ----
+  let migrate = false; // eski düzenden okundu: hepsi yeni tablolara yazılacak
+  const pending = { archives: [] }; // eski düzenden gelen arşiv (eski aylar dahil)
+  for (const row of db.prepare('SELECT name, json FROM documents').all()) {
+    const [name, rest] = row.name.split(/:(.*)/s);
+    if (rest === undefined) {
+      if (name in GLOBAL) {
+        data[name] = JSON.parse(row.json);
+        written.set(row.name, sum(row.json));
+      } else if (KEYED.includes(name) || PARTITIONED.includes(name) || HISTORY.includes(name)) {
+        // İlk düzen: koleksiyon başına tek belge
+        migrate = true;
+        const value = JSON.parse(row.json);
+        if (KEYED.includes(name)) Object.assign(data[name], value);
+        else data[name].push(...value);
+      }
+      continue;
+    }
+    const ws = rest.split(':')[0];
+    if (name === 'archives') {
+      // Ara düzen: arşiv ay başına belge
+      migrate = true;
+      pending.archives.push(...JSON.parse(row.json).map((t) => [ws, t]));
+    } else if (HISTORY.includes(name)) {
+      migrate = true;
+      data[name].push(...JSON.parse(row.json));
+    } else if (KEYED.includes(name)) {
+      data[name][ws] = JSON.parse(row.json);
+      written.set(row.name, sum(row.json));
+    } else if (PARTITIONED.includes(name)) {
+      data[name].push(...JSON.parse(row.json));
+      written.set(row.name, sum(row.json));
+    }
+  }
+  // Ara düzende işler "states" belgesinin içindeydi
+  for (const st of Object.values(data.states)) if (Array.isArray(st.tasks) && st.tasks.length) migrate = true;
+  // İşler (satırlar, ekleniş sırasıyla)
+  for (const row of db.prepare('SELECT ws, json FROM tasks ORDER BY rowid').all()) {
+    const st = (data.states[row.ws] ||= { tasks: [] });
+    (st.tasks ||= []).push(JSON.parse(row.json));
+  }
+  for (const st of Object.values(data.states)) st.tasks ||= [];
+  // Arşivin son 45 günü
+  for (const row of db.prepare('SELECT ws, json FROM archive WHERE archived_at >= ?').all(recentCutoff())) {
+    (data.archives[row.ws] ||= []).push(JSON.parse(row.json));
+  }
+  // Geçmiş: en yeni önce (servis yeni kaydı dizinin başına ekler)
+  for (const row of db.prepare('SELECT kind, json FROM history ORDER BY created DESC').all()) {
+    const item = JSON.parse(row.json);
+    saved.add(item);
+    data[row.kind].push(item);
+  }
+  if (migrate) for (const name of HISTORY) data[name].sort((a, b) => (b.created || 0) - (a.created || 0));
+
+  // ---- Yazma ----
+  const putDoc = db.prepare(
     'INSERT INTO documents (name, json, updated) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET json = excluded.json, updated = excluded.updated',
   );
-  const remove = db.prepare('DELETE FROM documents WHERE name = ?');
+  const delDoc = db.prepare('DELETE FROM documents WHERE name = ?');
+  const putTask = db.prepare('INSERT INTO tasks (ws, id, json) VALUES (?, ?, ?) ON CONFLICT(ws, id) DO UPDATE SET json = excluded.json');
+  const delTask = db.prepare('DELETE FROM tasks WHERE ws = ? AND id = ?');
+  const putArchive = db.prepare('INSERT OR REPLACE INTO archive (ws, id, archived_at, json) VALUES (?, ?, ?, ?)');
+  const delArchive = db.prepare('DELETE FROM archive WHERE ws = ? AND id = ?');
+  const putHistory = db.prepare('INSERT OR IGNORE INTO history (kind, id, ws, task, created, json) VALUES (?, ?, ?, ?, ?, ?)');
+  const delSpace = ['tasks', 'archive', 'history'].map((t) => db.prepare(`DELETE FROM ${t} WHERE ws = ?`));
 
-  function rowsFor(ws, archiveMonths) {
+  // "states" belgesi işler olmadan yazılır
+  const docValue = (name, value) => (name === 'states' ? { ...value, tasks: undefined } : value);
+  function docsFor(ws) {
     const rows = [];
-    const archive = data.archives[ws] || [];
-    const months = archiveMonths ? [...archiveMonths] : [...new Set(archive.map(monthOf))];
-    for (const m of months) rows.push([`archives:${ws}:${m}`, archive.filter((t) => monthOf(t) === m)]);
-    for (const name of KEYED) if (data[name][ws] !== undefined) rows.push([`${name}:${ws}`, data[name][ws]]);
+    for (const name of KEYED) if (data[name][ws] !== undefined) rows.push([`${name}:${ws}`, docValue(name, data[name][ws])]);
     for (const name of PARTITIONED) rows.push([`${name}:${ws}`, data[name].filter((x) => x.workspace === ws)]);
-    for (const name of MONTHLY) {
-      const mine = data[name].filter((x) => x.workspace === ws);
-      // Alan kaydında yalnız bu ay değişir; tam yazımda tüm aylar
-      const only = archiveMonths ? new Date().toISOString().slice(0, 7) : null;
-      const groups = new Map();
-      for (const x of mine) {
-        const m = createdMonth(x);
-        if (only && m !== only) continue;
-        if (!groups.has(m)) groups.set(m, []);
-        groups.get(m).push(x);
-      }
-      if (only && !groups.has(only)) groups.set(only, []);
-      for (const [m, list] of groups) rows.push([`${name}:${ws}:${m}`, list]);
-    }
     return rows;
+  }
+  /** Diske yazılmamış geçmiş kayıtları: yeniler dizinin başında (tamamı: taşıma ve toplu yüklemede) */
+  function unsavedHistory(full = false) {
+    const out = [];
+    for (const name of HISTORY) {
+      for (const item of data[name]) {
+        if (saved.has(item)) {
+          if (full) continue;
+          break;
+        }
+        out.push([name, item]);
+      }
+    }
+    return out;
   }
 
   /**
-   * Değişiklikleri yazar. `ws` verilirse yalnızca o alanın belgeleri (ve küçük genel belgeler) yazılır.
-   * Arşivden yalnızca `archiveMonths` ile bildirilen aylar, geçmişten (yorum/etkinlik) yalnızca bu ay yazılır;
-   * `all: true` (taşıma, kapanış) hepsini karşılaştırıp yazar. Arşiv ve geçmiş büyük olabilir: her kayıtta
-   * baştan yazılırsa (yük testi) girişler bile saniyeler sürüyordu.
+   * Değişiklikleri yazar.
+   * - `ws` verilirse yalnız o alanın küçük belgeleri (ve genel belgeler) karşılaştırılıp yazılır.
+   * - `tasks: { upsert: [iş], remove: [kimlik] }` değişen iş satırları; `archive: { add: [iş], remove: [kimlik] }` arşiv satırları.
+   * - Yeni geçmiş kayıtları (yorum, etkinlik) her çağrıda eklenir.
+   * - `all: true`: tüm alanların işleri ve arşivi baştan yazılır (toplu yükleme, taşıma).
    */
-  function persist(ws, { archiveMonths = [], all = false } = {}) {
-    const rows = Object.keys(GLOBAL).map((name) => [name, data[name]]);
+  function persist(ws, { tasks = null, archive = null, all = false } = {}) {
     const spaces = ws ? [ws] : [...new Set([...data.workspaces.map((w) => w.id), ...Object.keys(data.states)])];
-    for (const id of spaces) rows.push(...rowsFor(id, all ? null : archiveMonths));
+    const docs = Object.keys(GLOBAL).map((name) => [name, data[name]]);
+    for (const id of spaces) docs.push(...docsFor(id));
     const changed = [];
-    for (const [name, value] of rows) {
+    for (const [name, value] of docs) {
       const json = JSON.stringify(value);
       const h = sum(json);
       if (h !== written.get(name)) changed.push([name, json, h]);
     }
-    // Silinen alanların satırları (tam yazımda)
-    const stale = ws || !all ? [] : [...written.keys()].filter((name) => name.includes(':') && !spaces.includes(name.split(':')[1]));
-    if (!changed.length && !stale.length && !(legacy && all)) return;
+    const history = unsavedHistory(all);
+    // Silinen alanlar (tam yazımda)
+    const known = new Set(spaces);
+    const staleDocs = all && !ws ? [...written.keys()].filter((n) => n.includes(':') && !known.has(n.split(':')[1])) : [];
+    const staleSpaces = all && !ws
+      ? db.prepare('SELECT DISTINCT ws FROM tasks UNION SELECT DISTINCT ws FROM archive UNION SELECT DISTINCT ws FROM history').all().map((r) => r.ws).filter((x) => !known.has(x))
+      : [];
+    if (!changed.length && !history.length && !tasks && !archive && !all) return;
     db.exec('BEGIN');
     try {
       const now = Date.now();
-      for (const [name, json] of changed) upsert.run(name, json, now);
-      for (const name of stale) remove.run(name);
-      if (legacy && all && !ws) for (const name of [...KEYED, ...PARTITIONED, ...MONTHLY]) remove.run(name);
+      for (const [name, json] of changed) putDoc.run(name, json, now);
+      for (const name of staleDocs) delDoc.run(name);
+      for (const x of staleSpaces) for (const st of delSpace) st.run(x);
+      if (all) {
+        for (const id of spaces) {
+          delSpace[0].run(id);
+          for (const t of data.states[id]?.tasks || []) putTask.run(id, t.id, JSON.stringify(t));
+          for (const t of data.archives[id] || []) putArchive.run(id, t.id, t.archivedAt || '', JSON.stringify(t));
+        }
+        if (!ws) {
+          for (const [id, t] of pending.archives) putArchive.run(id, t.id, t.archivedAt || '', JSON.stringify(t));
+          pending.archives = [];
+          for (const name of [...KEYED, ...PARTITIONED, ...HISTORY]) delDoc.run(name);
+          for (const n of [...written.keys(), ...db.prepare("SELECT name FROM documents WHERE name LIKE 'archives:%' OR name LIKE 'comments:%' OR name LIKE 'activities:%'").all().map((r) => r.name)]) {
+            if (/^(archives|comments|activities):/.test(n)) delDoc.run(n);
+          }
+        }
+      }
+      if (tasks) {
+        for (const t of tasks.upsert || []) putTask.run(ws, t.id, JSON.stringify(t));
+        for (const id of tasks.remove || []) delTask.run(ws, id);
+      }
+      if (archive) {
+        for (const t of archive.add || []) putArchive.run(ws, t.id, t.archivedAt || '', JSON.stringify(t));
+        for (const id of archive.remove || []) delArchive.run(ws, id);
+      }
+      for (const [kind, item] of history) putHistory.run(kind, item.id, item.workspace, item.task || null, item.created || 0, JSON.stringify(item));
       db.exec('COMMIT');
       for (const [name, , h] of changed) written.set(name, h);
-      for (const name of stale) written.delete(name);
-      if (!ws && all) legacy = false;
+      for (const name of staleDocs) written.delete(name);
+      for (const [, item] of history) saved.add(item);
     } catch (err) {
       db.exec('ROLLBACK');
       throw err;
     }
   }
-  if (legacy) persist(undefined, { all: true });
 
-  /** Arşiv erişimi: bellekteki son aylar + diskteki eski aylar */
-  const readRow = db.prepare('SELECT json FROM documents WHERE name = ?');
+  // ---- Eski düzenden taşıma: önce yedek, sonra tek işlemde yaz, sonra say ----
+  if (migrate) {
+    const backupDir = join(dirname(file), 'backups');
+    mkdirSync(backupDir, { recursive: true });
+    const copy = join(backupDir, `tasima-oncesi-pusula-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
+    db.exec(`VACUUM INTO '${copy.replaceAll("'", "''")}'`);
+    // Arşivin son 45 günü belleğe, gerisi doğrudan tabloya
+    const cutoff = recentCutoff();
+    for (const [ws, t] of pending.archives) if ((t.archivedAt || '') >= cutoff) (data.archives[ws] ||= []).push(t);
+    pending.archives = pending.archives.filter(([, t]) => (t.archivedAt || '') < cutoff);
+    const expectTasks = Object.values(data.states).reduce((a, s) => a + (s.tasks?.length || 0), 0);
+    const expectArchive = Object.values(data.archives).reduce((a, x) => a + x.length, 0) + pending.archives.length;
+    const expectHistory = data.comments.length + data.activities.length;
+    persist(undefined, { all: true });
+    const count = (t) => db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n;
+    const got = { tasks: count('tasks'), archive: count('archive'), history: count('history') };
+    if (got.tasks !== expectTasks || got.archive < expectArchive || got.history < new Set([...data.comments, ...data.activities].map((x) => x.id)).size) {
+      throw Error(`Veri taşıma doğrulanamadı (iş ${got.tasks}/${expectTasks}, arşiv ${got.archive}/${expectArchive}, geçmiş ${got.history}/${expectHistory}). Yedek: ${copy}`);
+    }
+  }
+
+  /** Arşiv erişimi: bellekteki son 45 gün + tablodaki eski kayıtlar */
   const archive = {
-    /** Alanın tüm arşivi (eski aylar diskten okunur) */
+    /** Alanın tüm arşivi */
     all(ws) {
-      const old = [...(oldArchive.get(ws) || [])].flatMap((m) => JSON.parse(readRow.get(`archives:${ws}:${m}`)?.json || '[]'));
-      return [...old, ...(data.archives[ws] || [])];
+      return db.prepare('SELECT json FROM archive WHERE ws = ? AND archived_at < ?').all(ws, recentCutoff()).map((r) => JSON.parse(r.json)).concat(data.archives[ws] || []);
     },
-    /** Eski aylardaki bir işi diskten çıkarır; bulursa işi döner */
+    /** Eski (bellekte olmayan) bir arşiv işini tablodan çıkarır; bulursa işi döner */
     removeOld(ws, id) {
-      for (const m of oldArchive.get(ws) || []) {
-        const name = `archives:${ws}:${m}`;
-        const list = JSON.parse(readRow.get(name)?.json || '[]');
-        const found = list.find((t) => t.id === id);
-        if (!found) continue;
-        const json = JSON.stringify(list.filter((t) => t.id !== id));
-        upsert.run(name, json, Date.now());
-        written.set(name, sum(json));
-        return found;
-      }
-      return null;
+      const row = db.prepare('SELECT json FROM archive WHERE ws = ? AND id = ?').get(ws, id);
+      if (!row) return null;
+      delArchive.run(ws, id);
+      return JSON.parse(row.json);
     },
   };
 

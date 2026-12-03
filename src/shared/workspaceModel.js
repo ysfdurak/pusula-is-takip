@@ -148,17 +148,23 @@ export const EMPTY_STATE = {
   blockers: [],
 };
 
+const taskDefaults = (task) => ({
+  ...task,
+  requireApproval: task.requireApproval ?? true,
+  assignees: task.assignees || (/^\S+@\S+\.\S+$/.test(task.assignee || '') ? [task.assignee.toLowerCase()] : []),
+});
+
 export function normalizeState(state) {
   return workspaceStateSchema.parse({
     ...EMPTY_STATE,
     ...state,
-    tasks: (state.tasks || []).map((task) => ({
-      ...task,
-      requireApproval: task.requireApproval ?? true,
-      assignees:
-        task.assignees || (/^\S+@\S+\.\S+$/.test(task.assignee || '') ? [task.assignee.toLowerCase()] : []),
-    })),
+    tasks: (state.tasks || []).map(taskDefaults),
   });
+}
+
+/** Tek bir işi doğrular (normalizeState'in iş başına yaptığının aynısı) */
+export function normalizeTask(task) {
+  return taskSchema.parse(taskDefaults(task));
 }
 
 export function validateStructure(state) {
@@ -391,7 +397,10 @@ export function visibleStateFor(merged, actor, role) {
   };
 }
 
-export function assertPermittedChanges(current, proposed, actor, role) {
+/**
+ * @param {Set<string>|null} [only] verilirse yalnız bu işlerin yetkisi denetlenir (diğerleri değişmemiş, kayıtlı işlerdir)
+ */
+export function assertPermittedChanges(current, proposed, actor, role, only = null) {
   if (role !== 'owner') {
     for (let teamId of new Set([
       ...current.teams.map((team) => team.id),
@@ -407,7 +416,8 @@ export function assertPermittedChanges(current, proposed, actor, role) {
       }
     }
   }
-  let merged = structuredClone(proposed);
+  // Önerilen durum zaten yeni nesnelerden oluşur (doğrulama çıktısı); derin kopya gerekmez
+  let merged = { ...proposed, tasks: [...proposed.tasks], templates: [...proposed.templates], blockers: [...proposed.blockers] };
   for (let collection of ['tasks', 'templates', 'blockers']) {
     let visible = visibleStateFor(current, actor, role)[collection];
     let visibleIds = new Set(visible.map((e) => e.id));
@@ -420,6 +430,7 @@ export function assertPermittedChanges(current, proposed, actor, role) {
   }
   let currentById = new Map(current.tasks.map((e) => [e.id, e]));
   for (let task of merged.tasks) {
+    if (only && !only.has(task.id) && currentById.get(task.id) === task) continue;
     let previous = currentById.get(task.id);
     if (!(previous && !canAccessTask(previous, current, actor, role))) {
       if (!canAccessTask(task, merged, actor, role)) {
