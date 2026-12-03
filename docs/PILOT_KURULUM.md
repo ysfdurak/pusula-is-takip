@@ -144,3 +144,15 @@ Veri `/data` biriminde kalır. Güncellemeden önce elle yedek alın.
 - Ek dosyalar veritabanında tutulur (dosya başına en fazla 5 MB, iş başına 20 dosya). Virüs taraması yapılmaz; şirketin uç nokta korumasına güvenilir. Dosyalar indirilir, tarayıcıda çalıştırılmaz.
 - Sabah özeti yalnızca hafta içi ve sunucu açıkken gönderilir; sunucu o sabah 12:00'ye kadar açılmazsa o günün özeti atlanır.
 - Bağımsız bir güvenlik incelemesi (sızma testi) yapılmadı. Pilot öncesinde BT'nin değerlendirmesi önerilir.
+
+## Yapay zekâ bağlantısı (MCP) ve dışarıya giden veri
+
+MCP için ayrı bir "MCP'siz sürüm" yoktur: tek paket, bağlantı bir ayarla açılır. Kurum kurulumunda varsayılan **kapalıdır**;
+açma kararı kurumun BT'sinindir (yapay zekâ kullanım politikasına bakın).
+
+| Durum | Nasıl | Dışarıya ne gider |
+|---|---|---|
+| Kapalı (varsayılan) | Ayar yazılmaz | Hiçbir şey. `/mcp` 404 döner; yapay zekâ aracı sunucuya bağlanamaz. |
+| Açık | `MCP_ENABLED=true` (Pusula hesabıyla OAuth girişi; isteğe bağlı `MCP_TOKENS`) | Yalnız kurumun bağladığı yapay zekâ istemcisi (ör. Claude) bir araç çağırdığında, o aracın döndürdüğü kayıtlar o istemciye gider. Sunucu kendiliğinden hiçbir yere veri göndermez. Araç listesi: README → MCP. |
+
+Kapalı kipin testi CI'da koşar (`/mcp` → 404). Portföy demosu (ysfdurak.com) bağlantıyı açık çalıştırır.
