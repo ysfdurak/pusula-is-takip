@@ -83,6 +83,23 @@ basit ve güvenlidir; ama kişi sayısı arttıkça hem trafik hem çakışma ki
 - **Tarayıcı:** 1500 işlik alanda yönetici panosu 12 sn → 1 sn, İş listesi 42 sn → 0,5 sn.
 - **Mobil veri:** Değişiklik yokken yenileme 370 KB → 43 bayt.
 
+### Sunucu ölçülerinde (GitHub Actions, 3 Aralık 2026)
+
+Canlı sunucuya dokunmadan, GitHub'ın makinesinde (4 çekirdek) yük üreteci ile sunucu ayrı çekirdeklerde koştu. Test kabına
+2 GB bellek verildi (VPS: 6 çekirdek, 11 GB; ~9 GB boş). Node tek çekirdek kullandığı için VPS'in çekirdek sayısı sonucu değiştirmez.
+İş akışı: `.github/workflows/yuk-testi.yml` (Actions sekmesinden elle başlatılır).
+
+| Kişi | Açılış %95 | Yenileme %95 | Kaydetme %95 | Hata | Sunucu işlemci | Bellek |
+|---|---|---|---|---|---|---|
+| 100 | 16 ms | 7 ms | 91 ms | 0 | %8 | 0,8 GB |
+| 250 | 17 ms | 46 ms | 125 ms | 0 | %17 | 0,8 GB |
+| 500 | 31 ms | 73 ms | 159 ms | 0 | %30 | 1,0 GB |
+| 1000 | 394 ms | 444 ms | 636 ms | 353 (~%1,3) | %66 | 1,3 GB |
+
+- 500 kişi rahat: tüm işlemlerde %95 yanıt 160 ms'nin altında, hata yok.
+- 1000 kişi kabul edilebilir: %95 yanıt 650 ms'nin altında; hata oranı hedefin (%0,1) üstünde, sıradaki iyileştirmenin konusu.
+- **Bellek dersi:** İlk denemede test sunucusu açılırken çöktü: Node, kabın belleğinin yalnız yarısını yığın olarak kullanır (2 GB kapta ~1 GB) ve 3 aylık veriyi yüklerken bunu aştı. Çözüm: `NODE_OPTIONS=--max-old-space-size` ile yığını kabın %75'ine ayarlamak ve bellekte arşivin yalnız son iki ayını tutmak. Canlı kurulum bu ölçeğe çıkarsa `deploy/docker-compose.ortak.yml` içindeki `mem_limit: 512m` en az `2g` yapılmalı ve aynı ayar eklenmeli.
+
 ## 5. Sıradaki adımlar
 
 1. **Gerçek sunucuda doğrulama** (gece, tek sefer): bu sonuçlar test makinesinde.
