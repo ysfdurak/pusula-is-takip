@@ -83,6 +83,23 @@ basit ve güvenlidir; ama kişi sayısı arttıkça hem trafik hem çakışma ki
 - **Tarayıcı:** 1500 işlik alanda yönetici panosu 12 sn → 1 sn, İş listesi 42 sn → 0,5 sn.
 - **Mobil veri:** Değişiklik yokken yenileme 370 KB → 43 bayt.
 
+### Sunucu ölçülerinde (GitHub Actions, 3 Aralık 2026)
+
+Canlı sunucuya dokunmadan, GitHub'ın makinesinde (4 çekirdek) yük üreteci ile sunucu ayrı çekirdeklerde koştu. Test kabına
+2 GB bellek verildi (VPS: 6 çekirdek, 11 GB; ~9 GB boş). Node tek çekirdek kullandığı için VPS'in çekirdek sayısı sonucu değiştirmez.
+İş akışı: `.github/workflows/yuk-testi.yml` (Actions sekmesinden elle başlatılır).
+
+| Kişi | Açılış %95 | Yenileme %95 | Kaydetme %95 | Hata | Sunucu işlemci | Bellek |
+|---|---|---|---|---|---|---|
+| 100 | 16 ms | 7 ms | 91 ms | 0 | %8 | 0,8 GB |
+| 250 | 17 ms | 46 ms | 125 ms | 0 | %17 | 0,8 GB |
+| 500 | 31 ms | 73 ms | 159 ms | 0 | %30 | 1,0 GB |
+| 1000 | 394 ms | 444 ms | 636 ms | 353 (~%1,3) | %66 | 1,3 GB |
+
+- 500 kişi rahat: tüm işlemlerde %95 yanıt 160 ms'nin altında, hata yok.
+- 1000 kişi kabul edilebilir: %95 yanıt 650 ms'nin altında; hata oranı hedefin (%0,1) üstünde, sıradaki iyileştirmenin konusu.
+- **Bellek dersi:** İlk denemede test sunucusu açılırken çöktü: Node, kabın belleğinin yalnız yarısını yığın olarak kullanır (2 GB kapta ~1 GB) ve 3 aylık veriyi yüklerken bunu aştı. Çözüm: `NODE_OPTIONS=--max-old-space-size` ile yığını kabın %75'ine ayarlamak ve bellekte arşivin yalnız son iki ayını tutmak. Canlı kurulum bu ölçeğe çıkarsa `deploy/docker-compose.ortak.yml` içindeki `mem_limit: 512m` en az `2g` yapılmalı ve aynı ayar eklenmeli.
+
 ## 5. Sıradaki adımlar
 
 1. **Gerçek sunucuda doğrulama** (gece, tek sefer): bu sonuçlar test makinesinde.
@@ -97,6 +114,17 @@ basit ve güvenlidir; ama kişi sayısı arttıkça hem trafik hem çakışma ki
 node tools/yuk-testi/tohum.mjs ./tmp/yuk-3ay 1000 90 4          # 1000 kişi, 90 gün geçmiş, kişi başı 4 iş/gün
 bash tools/yuk-testi/kademeli.sh tmp/yuk-3ay tmp/sonuc "100 250 500 1000" 2m 8m
 ```
+
+### Gerçek sunucuda (VPS)
+
+```bash
+cd ~/pusula-is-takip && git pull
+sudo bash tools/yuk-testi/sunucuda.sh          # ~40 dk; gece önerilir
+```
+
+Canlı Pusula'ya ve verisine dokunmaz: ayrı bir test kabı yalnız `127.0.0.1:18080`'de kendi geçici verisiyle açılır, sanal
+kullanıcılar (k6) aynı sunucuda Docker kabında koşar, bitince test kabı ve veri silinir. Sonuçlar `~/pusula-yuk-sonuc-<tarih>/`
+klasöründe (`ozet.md`). Yaklaşık 1,5 GB geçici disk kullanır. Ayarlar: `KADEMELER="100 250 500" ARTIS=1m SURE=5m BELLEK=2g`.
 
 Test sunucusu `AUTH_MODE=dev` ile çalışır (yalnız yerel adreslerde açılır, üretimde kapalıdır). Her kademede veri tazelenir,
 sunucu yeniden başlatılır ve sunucunun işlemci/bellek kullanımı 5 sn'de bir kaydedilir (`kaynak-<kişi>.txt`).

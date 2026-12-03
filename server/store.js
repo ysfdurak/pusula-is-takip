@@ -39,10 +39,10 @@ export function openStore(file) {
   const createdMonth = (x) => new Date(x.created || 0).toISOString().slice(0, 7);
   for (const [name, empty] of Object.entries(GLOBAL)) data[name] = structuredClone(empty);
   // Arşiv: alan ve ay başına ayrı satır ("archives:<alan>:<yıl-ay>"); yalnızca değişen ay yazılır.
-  // Bellekte yalnız son 3 ayın arşivi tutulur (rapor özeti ve yeni taşınanlar); eski aylar gerektiğinde
+  // Bellekte yalnız son iki ayın arşivi tutulur (rapor özeti son 31 günü kullanır); eski aylar gerektiğinde
   // (arşiv ekranı, yeniden açma) veritabanından okunur. Arşiv zamanla en büyük veri olur.
   data.archives = {};
-  const recentMonth = () => new Date(Date.now() - 92 * 864e5).toISOString().slice(0, 7);
+  const recentMonth = () => new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 7);
   const oldArchive = new Map(); // alan -> diskteki eski ay adları
   const monthOf = (t) => new Date(t.archivedAt || 0).toISOString().slice(0, 7);
   // Satır adı -> son yazılan JSON'un özeti. (JSON'un kendisini tutmak, verinin bir kopyasını daha bellekte

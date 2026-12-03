@@ -183,7 +183,7 @@ test('depo: alan başına satır; bir alandaki kayıt diğer alanı yazmaz; eski
   data.archives.w1 = [{ id: 'z', archivedAt: recent }];
   store.persist('w1', { archiveMonths: [recent.slice(0, 7)] });
   assert.ok(names().includes('archives:w1:' + recent.slice(0, 7)));
-  // Eski ay (3 aydan eski) belleğe alınmaz, gerektiğinde diskten okunur ve oradan çıkarılabilir
+  // Eski ay (2 aydan eski) belleğe alınmaz, gerektiğinde diskten okunur ve oradan çıkarılabilir
   data.archives.w1.push({ id: 'eski', archivedAt: '2020-01-10T10:00:00.000Z' });
   store.persist('w1', { archiveMonths: ['2020-01'] });
   store.close();
