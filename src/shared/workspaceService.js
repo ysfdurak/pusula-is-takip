@@ -2,6 +2,7 @@
 // Verinin nerede saklandığını bilmez (load/persist) ve işlemi yapan kişiyi (actor) parametre olarak alır.
 // Tarayıcı demosu (src/demo/demoServer.js, localStorage) ve pilot sunucusu (server/, SQLite) aynı servisi kullanır.
 import {
+  normalizeTask,
   DEFAULT_NOTIFY_POLICY,
   EMPTY_STATE,
   assertPermittedChanges,
@@ -44,7 +45,8 @@ export function memoryBlobs() {
 /**
  * @param {object} o
  * @param {() => object} o.load          tüm veri (workspaces, members, states, revisions, policies, notifications, comments, activities, times)
- * @param {(workspaceId?: string, opts?: {archiveMonths?: string[]}) => void} o.persist  değişiklikleri kalıcı yap (alan verilirse yalnız o alan)
+ * @param {(workspaceId?: string, opts?: {tasks?: {upsert: object[], remove: string[]}, archive?: {add: object[], remove: string[]}}) => void} o.persist
+ *   değişiklikleri kalıcı yap: alan verilirse yalnız o alan; `tasks`/`archive` yalnız değişen iş satırları
  * @param {(task: object) => string} [o.monthOf]  arşiv satırının ayı (depo bölümlemesi için)
  * @param {() => string} o.newId
  * @param {() => 'demo'|'off'|'live'} [o.mailMode]
@@ -89,6 +91,12 @@ export function createWorkspaceService({
     }
     return st;
   }
+  /** İş bazlı kayıtta yalnız değişen işleri doğrular; diğerleri kayıtlı (doğrulanmış) nesnelerdir */
+  function normalizeChanged(state, ids) {
+    if (state.tasks.length > 2e3) throw Error('Bir çalışma alanında en fazla 2000 aktif iş olabilir.');
+    return { ...state, tasks: state.tasks.map((t) => (ids.has(t.id) ? normalizeTask(t) : t)) };
+  }
+
   /** Her değişiklikte artan sayaç: yenileme isteği "değişiklik var mı?" sorusunu bununla cevaplar */
   function bump(d, ws) {
     d.versions[ws] = (d.versions[ws] || 0) + 1;
@@ -138,23 +146,34 @@ export function createWorkspaceService({
     return moved;
   }
 
-  /** Yeni durumu kaydeder: iş/bölüm sürüm damgaları, silinenler, arşiv; döner: arşive yazılan aylar */
-  function commitState(d, ws, current, next, now) {
+  /**
+   * Yeni durumu kaydeder: iş/bölüm sürüm damgaları, silinenler, arşiv.
+   * `changed` verilirse yalnız o işler değişmiş sayılır (iş bazlı kayıt); verilmezse her iş karşılaştırılır.
+   * Döner: depoya yazılacak satırlar { tasks: {upsert, remove}, archive: {add, remove} }.
+   */
+  function commitState(d, ws, current, next, now, changed = null) {
     const rev = (d.revisions[ws] || 0) + 1;
     const moved = archiveFrom(d, ws, next, now, rev);
     const revs = (d.taskRevs[ws] ||= {});
     const before = new Map(current.tasks.map((t) => [t.id, t]));
     const nextIds = new Set();
+    const upsert = [];
     for (const t of next.tasks) {
       nextIds.add(t.id);
       const c = before.get(t.id);
-      if (!c || JSON.stringify(c) !== JSON.stringify(t)) revs[t.id] = rev;
+      const isChanged = !c || (changed ? changed.has(t.id) : JSON.stringify(c) !== JSON.stringify(t));
+      if (isChanged) {
+        revs[t.id] = rev;
+        upsert.push(t);
+      }
     }
+    const remove = [];
     const tomb = (d.tombstones[ws] ||= { from: 0, list: [] });
     for (const c of current.tasks) {
       if (!nextIds.has(c.id)) {
         tomb.list.push({ id: c.id, rev });
         delete revs[c.id];
+        remove.push(c.id);
       }
     }
     if (tomb.list.length > 3000) {
@@ -163,20 +182,25 @@ export function createWorkspaceService({
       tomb.list = tomb.list.slice(cut);
     }
     const sr = (d.sectionRevs[ws] ||= {});
-    for (const name of SECTIONS) if (JSON.stringify(current[name]) !== JSON.stringify(next[name])) sr[name] = rev;
+    for (const name of SECTIONS) if (current[name] !== next[name] && JSON.stringify(current[name]) !== JSON.stringify(next[name])) sr[name] = rev;
     d.states[ws] = next;
     validated.add(next);
     d.revisions[ws] = rev;
     bump(d, ws);
-    return moved.length ? [monthOf({ archivedAt: new Date(now).toISOString() })] : [];
+    const list = d.archives[ws] || [];
+    return { tasks: { upsert, remove }, archive: { add: list.slice(list.length - moved.length), remove: [] } };
   }
 
   /** Görünür arşiv özetleri: rapor dönemi (son 31 gün) için */
   function archivedRecent(d, ws, actor, role, st, since = -1) {
-    const cutoff = Date.now() - 31 * 864e5;
-    return (d.archives[ws] || [])
-      .filter((t) => t.archivedRev > since && closedTime(t) >= cutoff && canAccessTask(t, st, actor, role))
-      .map(archiveSummary);
+    // Son 31 günde kapananlar alan başına bir kez süzülür; kişiye göre erişim ayrıca önbellekte
+    const recent = cached(d, ws, 'archivedRecent', () => {
+      const cutoff = Date.now() - 31 * 864e5;
+      return (d.archives[ws] || []).filter((t) => closedTime(t) >= cutoff);
+    });
+    const pick = (list) => list.filter((t) => canAccessTask(t, st, actor, role)).map(archiveSummary);
+    if (since >= 0) return pick(recent.filter((t) => t.archivedRev > since));
+    return cached(d, ws, actor + '|archivedRecent', () => pick(recent));
   }
 
   /**
@@ -205,15 +229,15 @@ export function createWorkspaceService({
     if (!current) return [];
     const next = { ...current, tasks: [...current.tasks] };
     const probe = next.tasks.length;
-    const months = commitState(d, ws, current, next, now);
+    const writes = commitState(d, ws, current, next, now, new Set());
     if (next.tasks.length === probe) {
       // Hiçbir şey taşınmadıysa sürüm artışlarını geri al
       d.revisions[ws]--;
       d.versions[ws]--;
       d.states[ws] = current;
-      return [];
+      return null;
     }
-    return months;
+    return writes;
   }
 
   /** Tüm alanlarda arşiv taraması ve eski bildirimlerin temizliği (sunucu saatlik çağırır) */
@@ -221,9 +245,13 @@ export function createWorkspaceService({
     const d = prep(load());
     let total = 0;
     for (const space of d.workspaces) {
-      const before = (d.archives[space.id] || []).length;
-      const months = commitArchive(d, space.id, now);
-      const moved = (d.archives[space.id] || []).length - before;
+      const writes = commitArchive(d, space.id, now);
+      const moved = writes ? writes.archive.add.length : 0;
+      // Bellekteki arşivden 45 günü geçenler bırakılır (veritabanında durur)
+      if (archive && d.archives[space.id]) {
+        const cutoff = new Date(Date.now() - 45 * 864e5).toISOString();
+        d.archives[space.id] = d.archives[space.id].filter((t) => (t.archivedAt || '') >= cutoff);
+      }
       // Bildirimler: okunmuşlar 30 gün, hepsi 90 gün saklanır (iş geçmişi ayrıca "activities"te durur)
       const n0 = d.notifications.length;
       d.notifications = d.notifications.filter(
@@ -231,7 +259,7 @@ export function createWorkspaceService({
       );
       if (moved || d.notifications.length !== n0) {
         bump(d, space.id);
-        persist(space.id, { archiveMonths: months });
+        persist(space.id, writes || {});
       }
       total += moved;
     }
@@ -491,8 +519,8 @@ export function createWorkspaceService({
       }
       demoData.archiveDays[request.id] = request.days;
       // Yeni süreye göre hemen uygula
-      const months = commitArchive(demoData, request.id, now);
-      return done({ ok: true }, { archiveMonths: months });
+      const writes = commitArchive(demoData, request.id, now);
+      return done({ ok: true }, writes || {});
     }
     if (membership.role === 'viewer') {
       throw Error('Görüntüleme rolünde değişiklik yapamazsın.');
@@ -515,14 +543,17 @@ export function createWorkspaceService({
         id: newId(), workspace: request.id, task: restored.id, actor, kind: 'status',
         before: task.status, after: 'todo', created: now,
       });
-      const months = [monthOf(archived), ...commitState(demoData, request.id, current, next, now)];
-      persist(request.id, { archiveMonths: months });
+      const writes = commitState(demoData, request.id, current, next, now, new Set([restored.id]));
+      writes.archive.remove.push(restored.id);
+      persist(request.id, writes);
       const result = { ok: true, revision: demoData.revisions[request.id] };
       if (Number.isInteger(request.since)) result.stateDelta = stateDelta(demoData, request.id, actor, membership.role, request.since, request.v ?? 0);
       return result;
     }
     // İş bazlı kaydetme: yalnız değişen işler gelir, güncel kayda uygulanır
     let fromPatch = false;
+    let patchedIds = null;
+    let patchedSections = false;
     if (request.action === 'patch') {
       const { state, conflicts } = applyPatch(visibleStateFor(current, actor, membership.role), request.patch);
       if (conflicts.length) {
@@ -532,6 +563,8 @@ export function createWorkspaceService({
       }
       request = { ...request, action: 'save', state };
       fromPatch = true;
+      patchedIds = new Set((request.patch?.tasks || []).map((c) => c.id));
+      patchedSections = Object.keys(request.patch?.sections || {}).length > 0;
     }
     let notify = (task, kind, title, body, recipients, meta = {}) => {
       const policy = demoData.policies[request.id];
@@ -567,7 +600,9 @@ export function createWorkspaceService({
       }
       // Önceki işler kimliğe göre bir kez dizinlenir (döngü içinde find: 1500 işte saniyeler sürüyordu)
       const prevById = new Map(current.tasks.map((t) => [t.id, t]));
-      let merged = assertPermittedChanges(current, normalizeState(request.state), actor, membership.role);
+      // İş bazlı kayıtta yalnız değişen işler doğrulanır (diğerleri zaten kayıtlı ve doğrulanmış)
+      const proposed = fromPatch && !patchedSections ? normalizeChanged(request.state, patchedIds) : normalizeState(request.state);
+      let merged = assertPermittedChanges(current, proposed, actor, membership.role, fromPatch ? patchedIds : null);
       let membershipError = validateMembership(merged, current, demoData.members[request.id]);
       if (membershipError) {
         throw Error(membershipError);
@@ -607,6 +642,12 @@ export function createWorkspaceService({
           merged.tasks.push(taskSchema.parse(recurringCopy(task, newId(), newId, now)));
         }
       }
+      // Değişen işler: iş bazlı kayıtta gelenler (+ yeni tekrar kopyaları), tam kayıtta karşılaştırmayla
+      const changedIds = new Set();
+      for (const t of merged.tasks) {
+        const p = prevById.get(t.id);
+        if (!p || (patchedIds ? patchedIds.has(t.id) : JSON.stringify(p) !== JSON.stringify(t))) changedIds.add(t.id);
+      }
       let editors = demoData.members[request.id]
         .filter((e) => e.active && e.role !== 'viewer')
         .map((e) => e.email);
@@ -622,6 +663,7 @@ export function createWorkspaceService({
         }
       }
       for (let task of merged.tasks) {
+        if (!changedIds.has(task.id)) continue;
         let previousTask = prevById.get(task.id);
         let stamped = stampTaskMetadata(task, previousTask, actor, now);
         if (stamped.changes.length) {
@@ -721,7 +763,7 @@ export function createWorkspaceService({
         }
       }
       // Silinen işlerin ek dosyaları da silinir (arşive taşınanlar hariç)
-      const archiveMonths = commitState(demoData, request.id, current, merged, now);
+      const writes = commitState(demoData, request.id, current, merged, now, changedIds);
       // Yalnız kullanıcının sildiği işler (arşive taşınanlar değil)
       const kept = new Set(merged.tasks.map((t) => t.id));
       const archivedIds = new Set((demoData.archives[request.id] || []).map((t) => t.id));
@@ -732,7 +774,7 @@ export function createWorkspaceService({
         }
         demoData.files = demoData.files.filter((f) => f.workspace !== request.id || !deleted.has(f.task));
       }
-      persist(request.id, { archiveMonths });
+      persist(request.id, writes);
       // İş bazlı kayıtta yalnız fark döner (istemci kendi tabanına uygular)
       if (fromPatch && Number.isInteger(request.since)) {
         const delta = stateDelta(demoData, request.id, actor, membership.role, request.since, request.v ?? 0);
