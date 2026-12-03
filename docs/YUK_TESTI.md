@@ -98,7 +98,7 @@ Canlı sunucuya dokunmadan, GitHub'ın makinesinde (4 çekirdek) yük üreteci i
 
 - 500 kişi rahat: tüm işlemlerde %95 yanıt 160 ms'nin altında, hata yok.
 - 1000 kişi kabul edilebilir: %95 yanıt 650 ms'nin altında; hata oranı hedefin (%0,1) üstünde, sıradaki iyileştirmenin konusu.
-- **Bellek dersi:** İlk denemede test sunucusu açılırken çöktü: Node, kabın belleğinin yalnız yarısını yığın olarak kullanır (2 GB kapta ~1 GB) ve 3 aylık veriyi yüklerken bunu aştı. Çözüm: `NODE_OPTIONS=--max-old-space-size` ile yığını kabın %75'ine ayarlamak ve bellekte arşivin yalnız son iki ayını tutmak. Canlı kurulum bu ölçeğe çıkarsa `deploy/docker-compose.ortak.yml` içindeki `mem_limit: 512m` en az `2g` yapılmalı ve aynı ayar eklenmeli.
+- **Bellek dersi:** İlk denemede test sunucusu açılırken çöktü: Node, kabın belleğinin yalnız yarısını yığın olarak kullanır (2 GB kapta ~1 GB) ve 3 aylık veriyi yüklerken bunu aştı. Çözüm: `NODE_OPTIONS=--max-old-space-size` ile yığını kabın %75'ine ayarlamak ve bellekte arşivin yalnız son iki ayını tutmak. Canlı kurulumda `deploy/docker-compose.ortak.yml` bu yüzden `mem_limit: 1g` ve `NODE_OPTIONS=--max-old-space-size=768` (Aralık 2026; önce 512m).
 
 ### Faz 1 sonrası: satır satır depolama (aynı koşullar, 3 Aralık 2026)
 

@@ -12,6 +12,9 @@ services:
     build: ..
     container_name: pusula
     env_file: ../.env
+    environment:
+      # Node yığını varsayılan olarak kabın belleğinin yarısını kullanır; %75'e çıkarılır (yük testi, Aralık 2026)
+      NODE_OPTIONS: --max-old-space-size=768
     volumes:
       - pusula-data:/data
     restart: unless-stopped
@@ -24,7 +27,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    mem_limit: 512m
+    mem_limit: 1g    # 1000 kişi + 3 ay geçmişte yük testi 0,69 GB ölçtü (docs/YUK_TESTI.md); tavan, ayrılmış bellek değil
     pids_limit: 256
     logging:
       driver: json-file
