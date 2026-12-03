@@ -26,14 +26,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '26', cache: npm }
       - name: Ajan için bağımlılıklar (Playwright + Chromium)
-        if: ${{ inputs.ajan != false }}
+        # Dikkat: gece ve PR koşusunda inputs boştur; GitHub ifadesinde null != false YANLIŞ döner (ikisi de 0 sayılır).
+        # Bu yüzden elle çalıştırma dışında ajan her zaman açık.
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.ajan }}
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium >/dev/null
       - name: Yük testi
         env:
           KADEMELER: ${{ inputs.kademeler || (github.event_name == 'schedule' && '1000') || '100 250 500 1000' }}
-          AJAN: ${{ inputs.ajan != false && '1' || '0' }}
+          AJAN: ${{ (github.event_name != 'workflow_dispatch' || inputs.ajan) && '1' || '0' }}
           ARTIS: ${{ inputs.artis || '1m' }}
           SURE: ${{ inputs.sure || '5m' }}
           BELLEK: ${{ inputs.bellek || '2g' }}
