@@ -107,3 +107,20 @@
 /* Büyük yazı / dar ekran: çalışma alanı adı ve ekip kapsamı seçimi kırpılmasın. Seçim kalan genişliği alır;
    ekip kapsamında etiket üstte, seçim alt satırda tam genişlikte. */
 @media (width<=700px){.topbar{flex-wrap:wrap;height:auto;min-height:66px;row-gap:4px}.mobile-brand{flex:1 1 150px}.mobile-brand select{flex:1 1 auto;width:auto;max-width:100%}.team-context label{flex-wrap:wrap}.team-context label select{flex:1 1 100%}}
+
+/* Arşiv ekranı */
+.archive-search { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; background: var(--panel, #fff); }
+.archive-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; outline: none; }
+.archive-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.archive-list > li { border: 1px solid var(--line, #e2e8f0); border-radius: 12px; background: var(--panel, #fff); }
+.archive-row { width: 100%; display: grid; grid-template-columns: minmax(0, 2fr) auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 12px 14px; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; color: inherit; }
+.archive-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archive-list > li.open .archive-row svg { transform: rotate(180deg); }
+.archive-detail { padding: 0 14px 14px; display: grid; gap: 8px; }
+.archive-detail h3 { margin: 6px 0 0; font-size: 0.9rem; }
+.archive-checklist { margin: 0; padding-left: 4px; list-style: none; }
+.archive-comment { margin: 0; font-size: 0.9rem; }
+@media (max-width: 720px) {
+  .archive-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .archive-row > span.muted { grid-column: 1 / -1; }
+}

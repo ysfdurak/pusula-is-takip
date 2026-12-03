@@ -1,8 +1,9 @@
+import { dtf } from '../shared/dtf.js';
 import { teamName } from '../shared/workspaceModel.js';
 
 export function WeekPlan({ state, members, onOpen }) {
   let r = new Date(
-    new Intl.DateTimeFormat('sv-SE', {
+    dtf('sv-SE', {
       timeZone: 'Europe/Istanbul',
     }).format(new Date()) + 'T00:00:00+03:00',
   ).getTime();

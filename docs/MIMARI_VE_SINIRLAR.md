@@ -56,17 +56,25 @@ Sözleşmenin başvuru uygulaması `src/demo/demoServer.js` içindeki `demoGet` 
 | İstek | Yanıt |
 |---|---|
 | `GET /api/workspace` | `{ workspaces: [{id, name, role}], user }`: kullanıcının üyesi olduğu çalışma alanları |
-| `GET /api/workspace?id=<alan>` | `{ state, revision, role, members, times, notifications, policy, mailConfigured, fileCounts, maxFileBytes }` |
-| `GET /api/workspace?id=<alan>&task=<iş>` | Yukarıdakine ek olarak `comments`, `activities` ve `files` (o işin yorumları, geçmişi ve ek listesi) |
+| `GET /api/workspace?id=<alan>` | `{ state, revision, version, role, members, times, notifications, policy, archiveDays, mailConfigured, fileCounts, maxFileBytes }`; `state.archivedRecent`: son 31 günde kapanıp arşive taşınmış işlerin özetleri (rapor için) |
+| `GET /api/workspace?id=<alan>&since=<revision>&v=<version>` | Yenileme. Hiçbir şey değişmediyse `{ unchanged: true, revision, version }` (≈40 bayt). Değiştiyse `state` yerine `stateDelta: { tasks, removed, sections, archived }`: yalnız değişen görünür işler, kaldırılan iş kimlikleri, değişen bölümler, arşive yeni taşınanların özetleri. Fark güvenle çıkarılamıyorsa (ekip tanımı ya da üyelik değişti, çok eski sürüm) tam `state` döner |
+| `GET /api/workspace?id=<alan>&task=<iş>&detail=1` | Yalnız `{ comments, activities, files, fileCounts }` (o işin yorumları, geçmişi ve ekleri). `detail` olmadan eski davranış: tam yanıta ek olarak bu alanlar |
+| `GET /api/workspace?id=<alan>&archive=1&q=&offset=&limit=` | `{ archive: { total, offset, items, days } }`: arşivdeki görünür işler, en yeni kapanan önce (en fazla 200) |
+| `GET /api/workspace?id=<alan>&archived=<iş>` | `{ archivedTask, comments, activities, files }`: arşivdeki işin ayrıntısı (salt okunur) |
 | `GET /api/workspace?id=<alan>&file=<ek>` | `{ file: {id, task, name, type, size, author, created}, data }`: ekin içeriği (base64). İşi göremeyen ekini de alamaz |
 
-`state` çalışma alanının tamamıdır: `tasks`, `teams`, `projects`, `decisions`, `blockers`, `templates`, `workRules`. Kullanıcıya yalnızca görmeye yetkili olduğu işler döndürülmelidir. Arayüz 20 saniyede bir yeniden sorgular.
+`state` çalışma alanının aktif kısmıdır: `tasks`, `teams`, `projects`, `decisions`, `blockers`, `templates`, `workRules`. Kullanıcıya yalnızca görmeye yetkili olduğu işler döndürülür. Arayüz 20 saniyede bir `since`/`v` ile yeniden sorgular ve gelen farkı kendi durumuna uygular (`src/shared/statePatch.js` → `applyDelta`).
+
+`revision` durum (işler, bölümler) her değiştiğinde, `version` alandaki her değişiklikte (yorum, bildirim, üye, ayar dahil) artar.
 
 ### POST `{ action, id, ... }`
 
 | action | Gövde | Kural |
 |---|---|---|
-| `save` | `state`, `revision`, `reason` | `revision` sunucudakiyle aynı değilse **409** ("Kayıt değişti"); arayüz farkları gösterip kullanıcıya yeniden onaylatır. Sunucu durumu doğrular, rol yetkisini uygular, değişen olaylar için bildirim üretir, `revision` artırır. Tekrarlanan bir iş tamamlanınca sıradaki tekrarı sunucu açar (yanıttaki `state` içinde gelir); silinen işlerin ekleri silinir |
+| `patch` | `patch: { tasks: [{id, base, next}], sections: {ad: {base, next}} }`, `revision`, `since`, `v`, `reason` | **Arayüzün kullandığı kayıt.** Yalnız değişen işler, değişmeden önceki hâlleriyle (`base`) gelir. Sunucu her değişikliği güncel kayda uygular: işin güncel hâli `base` ile aynıysa uygulanır; başkası da aynı işi (ya da bölümü) değiştirdiyse **409** ve `conflicts: [iş kimlikleri]`. Farklı işlerle uğraşan kişiler artık birbirini engellemez. Sonrası `save` ile aynı doğrulamadan geçer; yanıt `stateDelta` (since'ten bu yana fark) |
+| `save` | `state`, `revision`, `reason` | Tüm durumu gönderen eski kayıt (MCP komutları ve çakışma ekranı kullanır). `revision` sunucudakiyle aynı değilse **409** ("Kayıt değişti"); arayüz farkları gösterip kullanıcıya yeniden onaylatır. Sunucu durumu doğrular, rol yetkisini uygular, değişen olaylar için bildirim üretir, `revision` artırır. Tekrarlanan bir iş tamamlanınca sıradaki tekrarı sunucu açar; silinen işlerin ekleri silinir |
+| `restore` | `task` | Arşivdeki işi "yapılacak" olarak panoya geri alır (ekip üyesi ve yönetici) |
+| `archive_days` | `days` (7, 30, 90) | Kapanan işlerin kaç gün sonra arşive taşınacağı. Yalnızca `owner`; yeni süre hemen uygulanır |
 | `comment` | `task`, `body`, `requestId` | `requestId` ile tekrar gönderime karşı korumalı |
 | `timer_start` / `timer_stop` / `manual_time` | `task`, (`minutes`, `note`) | Kişi başına tek çalışan sayaç; iş "devam ediyor" olmalı |
 | `member` | `email`, `name`, `department`, `role`, `originalEmail` | Yalnızca `owner` |
@@ -80,6 +88,16 @@ Sözleşmenin başvuru uygulaması `src/demo/demoServer.js` içindeki `demoGet` 
 
 Roller: `owner` (arayüzde "Yönetici"), `editor` ("Ekip üyesi"), `viewer` ("Görüntüleyici"; hiçbir değişiklik yapamaz). Hata yanıtları `{ error: "Türkçe mesaj" }` biçimindedir ve arayüzde aynen gösterilir.
 
+## Arşiv ve ölçek
+
+Yük testi (Aralık 2026, `docs/YUK_TESTI.md`) eski yapının 250 eşzamanlı kişide sınırı aştığını, 500'de çöktüğünü ve kalabalık bir ekibin alan başına 2000 iş sınırına yaklaşık bir haftada ulaşıp alanın açılamaz hâle geldiğini gösterdi. Bunun üzerine:
+
+- **Arşiv:** Kapanan (tamamlanan ya da iptal edilen) işler alanın ayarındaki süre (7/30/90 gün, varsayılan 30) sonunda `archives` koleksiyonuna taşınır. Aktif iş sayısı 1500'ü aşarsa en eski kapanmışlar süre dolmadan da taşınır. Açık bir işin bağlı olduğu (`depends`) kapanmış iş taşınmaz. Taşıma kayıtta, açılışta ve saatlik taramada (`service.sweep`) yapılır. Arşiv silinmez: Arşiv ekranında aranır, ayrıntısı açılır, yeniden açılabilir; son 31 günde kapananlar raporlarda sayılır; dışa aktarmaya eklenir. Bildirimler: okunmuşlar 30, tümü 90 gün tutulur (iş geçmişi `activities`te kalır).
+- **Fark eşitleme:** Yenileme değişiklik yoksa ~40 bayt, varsa yalnız değişen işler. Her iş ve bölüm için sunucu son değiştiği `revision`ı tutar (`taskRevs`, `sectionRevs`), silinen/arşivlenen işler için `tombstones`.
+- **İş bazlı kayıt:** `patch` (yukarıda).
+- **Okumada doğrulama yok:** Durum kaydedilirken doğrulanır; okumada yeniden doğrulanmaz.
+- **Depolama:** Her alan ayrı satırlarda (`states:<alan>`, `members:<alan>` ...); yorum ve geçmiş ile arşiv alan ve ay başına (`activities:<alan>:<yıl-ay>`). Bir alandaki kayıt yalnız o alanın satırlarını, geçmişten yalnız bu ayı yazar. Eski düzendeki veritabanı ilk açılışta kendiliğinden bölünür.
+
 ## Sınırlar
 
 - Tasarım demosunda veriler tek tarayıcıdadır; kullanıcılar arasında paylaşım yoktur. Rol menüsü kimlik doğrulama değildir.
@@ -87,3 +105,5 @@ Roller: `owner` (arayüzde "Yönetici"), `editor` ("Ekip üyesi"), `viewer` ("G�
 - @bahsetme yoktur. Ekler pilot sunucusunda veritabanında tutulur; virüs taraması yapılmaz. Tarayıcı sürümlerinde (demo, önizleme) ek sınırı 1 MB, tarayıcı depolama kotası birkaç MB'tır.
 - CSS `DM Sans` ve `Manrope` yazı tiplerini ister ama CSP font yüklemeyi kapattığı için sistem yazı tipi kullanılır.
 - Duman testi temel akışları doğrular; erişilebilirlik ve güvenlik testinin yerine geçmez.
+- Veri bellekte tutulur ve SQLite'a yazılır; 1000 kişi ve 3 aylık geçmişte süreç yaklaşık 1,5 GB bellek kullanır (çoğu arşiv). Daha büyük ölçekte arşiv ve geçmiş, bellek yerine doğrudan SQLite satırlarından okunmalıdır.
+- Sunucu tek Node sürecidir (tek çekirdek). Ölçüm sonuçları ve sınırlar: `docs/YUK_TESTI.md`.

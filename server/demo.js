@@ -46,7 +46,7 @@ export function createDemoSandboxes({ store, ttlDays = 7, max = 300, log = () =>
     data.revisions[id] = 0;
     data.policies[id] = sample.policies.design;
     for (const key of ['notifications', 'comments', 'activities', 'times']) data[key].push(...scoped(sample[key] || []));
-    store.persist();
+    store.persist(undefined, { all: true });
     store.audit(user.email, 'demo_created', id);
     log(`Demo alanı açıldı: ${user.email}`);
     return id;
@@ -62,7 +62,7 @@ export function createDemoSandboxes({ store, ttlDays = 7, max = 300, log = () =>
     data.workspaces = data.workspaces.filter((w) => !ids.has(w.id));
     for (const key of ['members', 'states', 'revisions', 'policies', 'digests']) for (const id of ids) delete data[key]?.[id];
     for (const key of ['notifications', 'comments', 'activities', 'times', 'files']) data[key] = (data[key] || []).filter((x) => !ids.has(x.workspace));
-    store.persist();
+    store.persist(undefined, { all: true });
     for (const w of expired) {
       const stillMember = Object.values(data.members).some((list) => list.some((m) => m.email === w.demo.owner && m.active));
       if (!stillMember) {

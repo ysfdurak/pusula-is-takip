@@ -1,8 +1,9 @@
 // Sabah özeti: her üyeye kendi işlerinden geciken, bugün termini olan ve bu hafta termini olanlar.
 // Saatler Türkiye saatine göre hesaplanır.
+import { dtf } from './dtf.js';
 import { canAccessTask, normalizeState } from './workspaceModel.js';
 
-const dayKey = (ms) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date(ms));
+const dayKey = (ms) => dtf('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date(ms));
 const dueOf = (task) => task.dueAt || (task.date ? task.date + 'T20:59:59Z' : '');
 
 /** Türkiye saatine göre tarih (YYYY-AA-GG), saat ve hafta günü (0 pazar) */

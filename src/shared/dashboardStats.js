@@ -1,8 +1,9 @@
 // Ekip panosu istatistikleri: geciken, sahipsiz, engelli, onay bekleyen işler, iş yükü, 7 günlük takvim.
 // Saf fonksiyon: veriyi nereden aldığını bilmez. Web arayüzü (Ekip panosu) ve MCP araçları aynı hesabı kullanır.
+import { dtf } from './dtf.js';
 
 const istanbulDayKey = (now) =>
-  new Intl.DateTimeFormat('sv-SE', {
+  dtf('sv-SE', {
     timeZone: 'Europe/Istanbul',
   }).format(new Date(now));
 
@@ -40,7 +41,9 @@ export function buildDashboardStats(
   );
   let p = matchingTasks.filter((task) => task.requireApproval && !task.verified);
   let m = matchingTasks.filter((task) => task.priority === 'urgent' || task.priority === 'high');
-  let filteredTasks = workspace.tasks.filter(
+  // Arşive taşınmış ama rapor dönemine giren işler de sayılır (archivedRecent: sunucudan gelen özetler)
+  let reportTasks = [...workspace.tasks, ...(workspace.archivedRecent || [])];
+  let filteredTasks = reportTasks.filter(
     (task) =>
       task.status === 'done' &&
       task.completedAt &&
@@ -120,7 +123,7 @@ export function buildDashboardStats(
         let r = istanbulDayKey(te - (6 - n) * 864e5);
         return {
           date: r,
-          count: workspace.tasks.filter(
+          count: reportTasks.filter(
             (task) =>
               task.status === 'done' &&
               task.completedAt &&

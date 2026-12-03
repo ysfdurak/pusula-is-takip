@@ -33,11 +33,20 @@ if (config.mcpEnabled) {
 const app = createApp({ config, store, auth, html: readFileSync(config.htmlFile), mailer, log, boardHtml });
 
 app.cleanupDemo(); // açılışta süresi dolmuş demo alanları
+const archiveSweep = () => {
+  try {
+    const moved = app.service.sweep();
+    if (moved) log(`Arşiv: ${moved} kapanmış iş arşive taşındı.`);
+  } catch (err) {
+    log(`Arşiv taraması başarısız: ${err.message}`);
+  }
+};
+archiveSweep(); // açılışta: süresi dolan kapanmış işler arşive
 
 const timers = [
   setInterval(() => app.flushMail(), 30_000),
   setInterval(() => app.sendDigest(), 5 * 60_000),
-  setInterval(() => (store.sessions.purge(), app.purgeOAuth(), app.cleanupDemo(), app.purgeAnalytics()), 3600e3),
+  setInterval(() => (store.sessions.purge(), app.purgeOAuth(), app.cleanupDemo(), app.purgeAnalytics(), archiveSweep()), 3600e3),
   setInterval(() => {
     try {
       log(`Yedek alındı: ${store.backup(config.backupDir, config.backupKeep)}`);
@@ -49,6 +58,9 @@ const timers = [
 timers.forEach((t) => t.unref());
 
 const server = createServer(app.handle);
+// Ters vekil / tarayıcı açık bağlantıyı yeniden kullanırken sunucunun 5 sn'de kapatması POST'ları "bağlantı sıfırlandı" ile düşürebiliyor
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
 server.listen(config.port, config.host, () => {
   log(`Pusula pilot sunucusu: ${config.appUrl} (dinlenen ${config.host}:${config.port}) · giriş: ${config.authMode} · e-posta: ${config.mailMode}`);
   try {
@@ -61,7 +73,7 @@ server.listen(config.port, config.host, () => {
 function shutdown(signal) {
   log(`${signal} alındı, kapanıyor…`);
   server.close(() => {
-    store.persist();
+    store.persist(undefined, { all: true });
     store.close();
     process.exit(0);
   });

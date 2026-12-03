@@ -26,7 +26,7 @@ export function loadPortfolio(store, email, name = '', { refresh = false } = {})
   if (existing) {
     data.states[existing.id] = state;
     data.revisions[existing.id] = (data.revisions[existing.id] || 0) + 1;
-    store.persist();
+    store.persist(undefined, { all: true });
     store.audit(email, 'portfolio_refreshed', existing.id);
     return { id: existing.id, created: false, refreshed: true };
   }
@@ -36,7 +36,7 @@ export function loadPortfolio(store, email, name = '', { refresh = false } = {})
   data.states[id] = state;
   data.revisions[id] = 0;
   data.policies[id] = DEFAULT_NOTIFY_POLICY;
-  store.persist();
+  store.persist(undefined, { all: true });
   store.audit(email, 'portfolio_loaded', id);
   return { id, created: true, refreshed: false };
 }

@@ -192,8 +192,8 @@ const service = createWorkspaceService({
   accessError: 'Bu örnek çalışma alanında erişimin yok.',
 });
 
-export const demoGet = (workspaceId, taskId = '', fileId = '') =>
-  service.get(loadDemoData().actor, workspaceId, taskId, fileId);
+export const demoGet = (workspaceId, taskId = '', fileId = '', opts = {}) =>
+  service.get(loadDemoData().actor, workspaceId, taskId, fileId, opts);
 export const demoPost = (request) => service.post(loadDemoData().actor, request);
 export const pendingMail = (limit) => service.pendingMail(limit);
 export const markMail = (id, mail, detail) => service.markMail(id, mail, detail);

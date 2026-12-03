@@ -89,6 +89,8 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
   const service = createWorkspaceService({
     load: store.load,
     persist: store.persist,
+    monthOf: store.monthOf,
+    archive: store.archive,
     newId: randomUUID,
     mailMode: () => (mailer ? 'live' : 'off'),
     profileFor: (email) => ({ email, name: names.get(email) || email.split('@')[0], department: '' }),
@@ -212,11 +214,16 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
     const memberships = Object.values(store.load().members).flatMap((list) => list.filter((m) => m.email === user.email));
     if (memberships.some((m) => m.oid && user.oid && m.oid !== user.oid)) return false;
     names.set(user.email, user.name);
-    for (const m of memberships) {
-      if (user.oid && !m.oid) m.oid = user.oid;
-      if (user.name && (!m.name || m.name === user.email.split('@')[0])) m.name = user.name;
+    // Yalnız değişen alanlar yazılır (eskiden her girişte tüm veri yazılıyordu)
+    const changed = new Set();
+    for (const [wsId, list] of Object.entries(store.load().members)) {
+      for (const m of list) {
+        if (m.email !== user.email) continue;
+        if (user.oid && !m.oid) (m.oid = user.oid), changed.add(wsId);
+        if (user.name && (!m.name || m.name === user.email.split('@')[0])) (m.name = user.name), changed.add(wsId);
+      }
     }
-    store.persist();
+    for (const wsId of changed) store.persist(wsId);
     return true;
   }
 
@@ -472,7 +479,19 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       try {
         if (req.method === 'GET') {
           // mcpEnabled: arayüz "Bağlı uygulamalar" bağlantısını yalnız MCP kapısı açıkken gösterir.
-          return json(res, 200, { ...service.get(email, url.searchParams.get('id') || '', url.searchParams.get('task') || '', url.searchParams.get('file') || ''), mcpEnabled: !!mcp });
+          const q = url.searchParams;
+          const int = (k) => (q.has(k) && /^\d+$/.test(q.get(k)) ? Number(q.get(k)) : undefined);
+          const opts = {
+            since: int('since'),
+            v: int('v'),
+            archive: q.get('archive') === '1' ? { q: String(q.get('q') || '').slice(0, 100), offset: int('offset') || 0, limit: int('limit') || 50 } : undefined,
+            archived: q.get('archived') || '',
+            detail: q.get('detail') === '1',
+          };
+          const result = service.get(email, q.get('id') || '', q.get('task') || '', q.get('file') || '', opts);
+          // Değişiklik yoksa kısa cevap: ek alan eklenmez
+          if (result.unchanged) return json(res, 200, result);
+          return json(res, 200, { ...result, mcpEnabled: !!mcp });
         }
         if (req.method !== 'POST') return json(res, 405, { error: 'Yöntem desteklenmiyor.' });
         // Başka sitelerden gelen istekleri reddet (CSRF): kaynak bilgisi varsa uygulama adresiyle aynı olmalı.
@@ -495,10 +514,10 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         const activitiesBefore = store.load().activities.length;
         const result = service.post(email, body);
         // Ölçüm: kaydın ürettiği yeni geçmiş kayıtlarının türü (oluşturma, durum, düzenleme, engel); içerik yazılmaz
-        if (body.action === 'save') {
+        if (body.action === 'save' || body.action === 'patch') {
           for (const a of store.load().activities.slice(0, store.load().activities.length - activitiesBefore)) analytics.track(email, 'is:' + a.kind);
         } else if (['comment', 'attach'].includes(body.action)) analytics.track(email, 'is:' + body.action);
-        if (['save', 'member', 'policy', 'create', 'attach', 'detach'].includes(body.action)) {
+        if (['save', 'patch', 'restore', 'archive_days', 'member', 'policy', 'create', 'attach', 'detach'].includes(body.action)) {
           store.audit(email, body.action, body.action === 'member' ? `${body.email} · ${body.role}` : body.action === 'detach' ? body.file : body.reason || body.name || '');
         }
         flushMail();
@@ -511,7 +530,8 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
           return json(res, 400, { error: 'İstek işlenemedi.' });
         }
         const message = err.message;
-        const status = message.includes('Kayıt değişti') ? 409 : /erişimin yok|yetkin(iz)? yok|yalnızca|görüntüleme rolünde|yetki(si)? gerekir|yetkin yok|sana atanmamış/i.test(message) ? 403 : 400;
+        if (message.includes('Kayıt değişti')) return json(res, 409, { error: message, conflicts: err.conflicts || [] });
+        const status = /erişimin yok|yetkin(iz)? yok|yalnızca|görüntüleme rolünde|yetki(si)? gerekir|yetkin yok|sana atanmamış/i.test(message) ? 403 : 400;
         return json(res, status, { error: message });
       }
     }

@@ -1,3 +1,4 @@
+import { dtf } from '../shared/dtf.js';
 import { taskFromTemplate, taskSchema } from '../shared/workspaceModel.js';
 
 // Tamamlama kuralları ortak katmanda: arayüz, sunucu ve MCP aynı kuralı kullanır.
@@ -32,7 +33,7 @@ export function filterFocusTasks(focusPool, workspace, focusSettings, now, i) {
       let s =
         a === null
           ? ''
-          : new Intl.DateTimeFormat('sv-SE', {
+          : dtf('sv-SE', {
               timeZone: 'Europe/Istanbul',
             }).format(new Date(a));
       return (focusSettings.person !== 'all' && !task.assignees.includes(focusSettings.person)) ||
@@ -70,7 +71,7 @@ export const EMPTY_QUICK_DRAFT = {
 };
 
 export const istanbulDay = (e) =>
-  new Intl.DateTimeFormat('sv-SE', {
+  dtf('sv-SE', {
     timeZone: 'Europe/Istanbul',
   }).format(new Date(e));
 

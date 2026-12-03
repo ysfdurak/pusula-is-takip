@@ -1,5 +1,6 @@
 // Ayarlar: tercihler, e-posta, bildirim kuralları, termin kuralları. App.jsx'ten ayrıldı; değerleri AppContext üzerinden alır.
 import {
+  ArchiveIcon,
   BellIcon,
   CalendarDaysIcon,
   CompassIcon,
@@ -13,6 +14,9 @@ import { FeedbackButton } from '../components/FeedbackButton.jsx';
 
 export function SettingsPage() {
   const {
+    archiveDays,
+    navigate,
+    saveArchiveDays,
     busy,
     currentMember,
     demo,
@@ -176,6 +180,35 @@ export function SettingsPage() {
             </label>
           ))}
           <small className="muted">Bu kurallar sonraki gelişmelere uygulanır.</small>
+        </section>
+        <section className="settings-card">
+          <h2>
+            <ArchiveIcon size={19} />
+            {' Arşiv'}
+          </h2>
+          <p>
+            Kapanan işler bu süre sonunda panodan arşive taşınır. Silinmez: raporlarda sayılır, Arşiv ekranında aranır ve
+            gerekirse yeniden açılır.
+          </p>
+          <label className="switch-row">
+            <span>Kapanan işleri arşive taşı</span>
+            <select
+              aria-label="Arşiv süresi"
+              disabled={role !== 'owner' || busy}
+              value={archiveDays}
+              onChange={(event) => saveArchiveDays(Number(event.target.value))}
+            >
+              <option value={7}>7 gün sonra</option>
+              <option value={30}>30 gün sonra</option>
+              <option value={90}>90 gün sonra</option>
+            </select>
+          </label>
+          <small className="muted">
+            Çok kalabalık ekiplerde panoyu hızlı tutmak için en eski kapanmış işler bu süreden önce de arşive alınabilir.
+          </small>
+          <button className="button" onClick={() => navigate('archive')}>
+            Arşivi aç
+          </button>
         </section>
         <section className="settings-card">
           <h2>

@@ -1,13 +1,20 @@
 // SQLite veri deposu (Node'un yerleşik node:sqlite modülü; ek paket gerekmez).
-// Uygulama verisi koleksiyon başına bir JSON belgesi olarak tutulur; her kayıtta yalnızca değişen koleksiyonlar yazılır.
-// Pilot ölçeği (10–50 kişi) için tasarlandı. Büyük ölçekte koleksiyonlar satır bazlı tablolara taşınmalıdır.
+// Veri çalışma alanı başına ayrı belgeler olarak tutulur ("states:<alan>", "activities:<alan>" ...).
+// Bir alanda yapılan kayıt yalnızca o alanın belgelerini yazar; diğer alanların verisi yeniden yazılmaz.
+// (Yük testi, Aralık 2026: tek belge düzeninde 1000 kişilik veride her kayıt ~2 sn sürüyor ve sunucuyu durduruyordu.)
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-const OBJECT_COLLECTIONS = ['members', 'states', 'revisions', 'policies', 'digests'];
-const ARRAY_COLLECTIONS = ['workspaces', 'notifications', 'comments', 'activities', 'times', 'files'];
+// Alan kimliğine göre anahtarlı nesneler: her alan ayrı satır
+const KEYED = ['members', 'states', 'revisions', 'policies', 'taskRevs', 'sectionRevs', 'tombstones', 'versions', 'archiveDays'];
+// Her kaydında "workspace" alanı olan diziler: alan başına ayrı satır
+const PARTITIONED = ['notifications', 'times', 'files'];
+// Yalnız eklenen (değiştirilmeyen) geçmiş kayıtları: alan ve ay başına satır; kayıtta yalnız bu ay yazılır
+const MONTHLY = ['comments', 'activities'];
+// Küçük, genel belgeler
+const GLOBAL = { workspaces: [], digests: {} };
 
 export function openStore(file) {
   const db = new DatabaseSync(file);
@@ -27,35 +34,140 @@ export function openStore(file) {
   }
 
   const data = {};
-  const written = {};
-  const read = db.prepare('SELECT json FROM documents WHERE name = ?');
-  for (const name of [...OBJECT_COLLECTIONS, ...ARRAY_COLLECTIONS]) {
-    const row = read.get(name);
-    data[name] = row ? JSON.parse(row.json) : OBJECT_COLLECTIONS.includes(name) ? {} : [];
-    written[name] = row ? row.json : null;
+  for (const name of KEYED) data[name] = {};
+  for (const name of [...PARTITIONED, ...MONTHLY]) data[name] = [];
+  const createdMonth = (x) => new Date(x.created || 0).toISOString().slice(0, 7);
+  for (const [name, empty] of Object.entries(GLOBAL)) data[name] = structuredClone(empty);
+  // Arşiv: alan ve ay başına ayrı satır ("archives:<alan>:<yıl-ay>"); yalnızca değişen ay yazılır.
+  // Bellekte yalnız son 3 ayın arşivi tutulur (rapor özeti ve yeni taşınanlar); eski aylar gerektiğinde
+  // (arşiv ekranı, yeniden açma) veritabanından okunur. Arşiv zamanla en büyük veri olur.
+  data.archives = {};
+  const recentMonth = () => new Date(Date.now() - 92 * 864e5).toISOString().slice(0, 7);
+  const oldArchive = new Map(); // alan -> diskteki eski ay adları
+  const monthOf = (t) => new Date(t.archivedAt || 0).toISOString().slice(0, 7);
+  // Satır adı -> son yazılan JSON'un özeti. (JSON'un kendisini tutmak, verinin bir kopyasını daha bellekte
+  // taşımak demekti: 1000 kişi/3 ay veride ~600 MB.)
+  const written = new Map();
+  const sum = (json) => createHash('sha1').update(json).digest('base64');
+  let legacy = false;
+  for (const row of db.prepare('SELECT name, json FROM documents').all()) {
+    const [name, ws] = row.name.split(/:(.*)/s);
+    const isOld = name === 'archives' && ws?.includes(':') && ws.split(':')[1] < recentMonth();
+    const value = isOld ? null : JSON.parse(row.json);
+    if (name === 'archives' && ws !== undefined) {
+      const [space, month] = ws.split(':');
+      if (month < recentMonth()) {
+        if (!oldArchive.has(space)) oldArchive.set(space, new Set());
+        oldArchive.get(space).add(month);
+        written.set(row.name, sum(row.json));
+        continue;
+      }
+      (data.archives[space] ||= []).push(...value);
+    } else if (MONTHLY.includes(name) && ws !== undefined) {
+      data[name].push(...value);
+    } else if (ws !== undefined) {
+      if (KEYED.includes(name)) data[name][ws] = value;
+      else if (PARTITIONED.includes(name)) data[name].push(...value);
+    } else if (name in GLOBAL) {
+      data[name] = value;
+    } else if (KEYED.includes(name) || PARTITIONED.includes(name) || MONTHLY.includes(name)) {
+      // Eski düzen (koleksiyon başına tek belge): okunur, ilk yazımda alan başına bölünür
+      legacy = true;
+      if (KEYED.includes(name)) Object.assign(data[name], value);
+      else data[name].push(...value);
+      continue;
+    } else continue;
+    written.set(row.name, sum(row.json));
   }
 
   const upsert = db.prepare(
     'INSERT INTO documents (name, json, updated) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET json = excluded.json, updated = excluded.updated',
   );
-  function persist() {
-    const changed = [];
-    for (const name of Object.keys(written)) {
-      const json = JSON.stringify(data[name]);
-      if (json !== written[name]) changed.push([name, json]);
+  const remove = db.prepare('DELETE FROM documents WHERE name = ?');
+
+  function rowsFor(ws, archiveMonths) {
+    const rows = [];
+    const archive = data.archives[ws] || [];
+    const months = archiveMonths ? [...archiveMonths] : [...new Set(archive.map(monthOf))];
+    for (const m of months) rows.push([`archives:${ws}:${m}`, archive.filter((t) => monthOf(t) === m)]);
+    for (const name of KEYED) if (data[name][ws] !== undefined) rows.push([`${name}:${ws}`, data[name][ws]]);
+    for (const name of PARTITIONED) rows.push([`${name}:${ws}`, data[name].filter((x) => x.workspace === ws)]);
+    for (const name of MONTHLY) {
+      const mine = data[name].filter((x) => x.workspace === ws);
+      // Alan kaydında yalnız bu ay değişir; tam yazımda tüm aylar
+      const only = archiveMonths ? new Date().toISOString().slice(0, 7) : null;
+      const groups = new Map();
+      for (const x of mine) {
+        const m = createdMonth(x);
+        if (only && m !== only) continue;
+        if (!groups.has(m)) groups.set(m, []);
+        groups.get(m).push(x);
+      }
+      if (only && !groups.has(only)) groups.set(only, []);
+      for (const [m, list] of groups) rows.push([`${name}:${ws}:${m}`, list]);
     }
-    if (!changed.length) return;
+    return rows;
+  }
+
+  /**
+   * Değişiklikleri yazar. `ws` verilirse yalnızca o alanın belgeleri (ve küçük genel belgeler) yazılır.
+   * Arşivden yalnızca `archiveMonths` ile bildirilen aylar, geçmişten (yorum/etkinlik) yalnızca bu ay yazılır;
+   * `all: true` (taşıma, kapanış) hepsini karşılaştırıp yazar. Arşiv ve geçmiş büyük olabilir: her kayıtta
+   * baştan yazılırsa (yük testi) girişler bile saniyeler sürüyordu.
+   */
+  function persist(ws, { archiveMonths = [], all = false } = {}) {
+    const rows = Object.keys(GLOBAL).map((name) => [name, data[name]]);
+    const spaces = ws ? [ws] : [...new Set([...data.workspaces.map((w) => w.id), ...Object.keys(data.states)])];
+    for (const id of spaces) rows.push(...rowsFor(id, all ? null : archiveMonths));
+    const changed = [];
+    for (const [name, value] of rows) {
+      const json = JSON.stringify(value);
+      const h = sum(json);
+      if (h !== written.get(name)) changed.push([name, json, h]);
+    }
+    // Silinen alanların satırları (tam yazımda)
+    const stale = ws || !all ? [] : [...written.keys()].filter((name) => name.includes(':') && !spaces.includes(name.split(':')[1]));
+    if (!changed.length && !stale.length && !(legacy && all)) return;
     db.exec('BEGIN');
     try {
       const now = Date.now();
       for (const [name, json] of changed) upsert.run(name, json, now);
+      for (const name of stale) remove.run(name);
+      if (legacy && all && !ws) for (const name of [...KEYED, ...PARTITIONED, ...MONTHLY]) remove.run(name);
       db.exec('COMMIT');
-      for (const [name, json] of changed) written[name] = json;
+      for (const [name, , h] of changed) written.set(name, h);
+      for (const name of stale) written.delete(name);
+      if (!ws && all) legacy = false;
     } catch (err) {
       db.exec('ROLLBACK');
       throw err;
     }
   }
+  if (legacy) persist(undefined, { all: true });
+
+  /** Arşiv erişimi: bellekteki son aylar + diskteki eski aylar */
+  const readRow = db.prepare('SELECT json FROM documents WHERE name = ?');
+  const archive = {
+    /** Alanın tüm arşivi (eski aylar diskten okunur) */
+    all(ws) {
+      const old = [...(oldArchive.get(ws) || [])].flatMap((m) => JSON.parse(readRow.get(`archives:${ws}:${m}`)?.json || '[]'));
+      return [...old, ...(data.archives[ws] || [])];
+    },
+    /** Eski aylardaki bir işi diskten çıkarır; bulursa işi döner */
+    removeOld(ws, id) {
+      for (const m of oldArchive.get(ws) || []) {
+        const name = `archives:${ws}:${m}`;
+        const list = JSON.parse(readRow.get(name)?.json || '[]');
+        const found = list.find((t) => t.id === id);
+        if (!found) continue;
+        const json = JSON.stringify(list.filter((t) => t.id !== id));
+        upsert.run(name, json, Date.now());
+        written.set(name, sum(json));
+        return found;
+      }
+      return null;
+    },
+  };
 
   // Ek dosya içerikleri ayrı tabloda, ikili (BLOB) olarak tutulur
   const blobs = {
@@ -134,5 +246,5 @@ export function openStore(file) {
     return target;
   }
 
-  return { load: () => data, persist, blobs, sessions, loginStates, audit, backup, close: () => db.close(), db };
+  return { load: () => data, persist, monthOf, archive, blobs, sessions, loginStates, audit, backup, close: () => db.close(), db };
 }
