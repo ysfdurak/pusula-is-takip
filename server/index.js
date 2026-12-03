@@ -33,11 +33,20 @@ if (config.mcpEnabled) {
 const app = createApp({ config, store, auth, html: readFileSync(config.htmlFile), mailer, log, boardHtml });
 
 app.cleanupDemo(); // açılışta süresi dolmuş demo alanları
+const archiveSweep = () => {
+  try {
+    const moved = app.service.sweep();
+    if (moved) log(`Arşiv: ${moved} kapanmış iş arşive taşındı.`);
+  } catch (err) {
+    log(`Arşiv taraması başarısız: ${err.message}`);
+  }
+};
+archiveSweep(); // açılışta: süresi dolan kapanmış işler arşive
 
 const timers = [
   setInterval(() => app.flushMail(), 30_000),
   setInterval(() => app.sendDigest(), 5 * 60_000),
-  setInterval(() => (store.sessions.purge(), app.purgeOAuth(), app.cleanupDemo(), app.purgeAnalytics()), 3600e3),
+  setInterval(() => (store.sessions.purge(), app.purgeOAuth(), app.cleanupDemo(), app.purgeAnalytics(), archiveSweep()), 3600e3),
   setInterval(() => {
     try {
       log(`Yedek alındı: ${store.backup(config.backupDir, config.backupKeep)}`);

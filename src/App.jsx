@@ -5,11 +5,13 @@ import { TeamPage } from './screens/TeamPage.jsx';
 import { NotificationsPage } from './screens/NotificationsPage.jsx';
 import { SettingsPage } from './screens/SettingsPage.jsx';
 import { RecordsPage } from './screens/RecordsPage.jsx';
+import { ArchivePage } from './screens/ArchivePage.jsx';
 import { TaskDrawer } from './screens/TaskDrawer.jsx';
 import { ModalHost } from './screens/ModalHost.jsx';
 import { AppContext } from './AppContext.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArchiveIcon,
   ArrowUpRightIcon,
   BellIcon,
   CheckIcon,
@@ -45,6 +47,7 @@ import {
 } from './demo/demoServer.js';
 import { FeedbackButton } from './components/FeedbackButton.jsx';
 import { applyConflictChoices, buildConflictReport } from './lib/conflicts.js';
+import { applyDelta, makePatch } from './shared/statePatch.js';
 import { buildDashboardStats, dueTime } from './lib/dashboardStats.js';
 import { formatDateTime, fromDateTimeInput, newId, toDateTimeInput, todayKey } from './lib/format.js';
 import { prepareUpload } from './lib/upload.js';
@@ -74,6 +77,8 @@ export function App({ demo = false, preview = false }) {
   let [role, setRole] = useState('viewer');
   let [user, setUser] = useState('');
   let [revision, setRevision] = useState(0);
+  let [version, setVersion] = useState(0);
+  let [archiveDays, setArchiveDays] = useState(30);
   let [timeEntries, setTimeEntries] = useState([]);
   let [notifications, setNotifications] = useState([]);
   let [notifyPolicy, setNotifyPolicy] = useState(DEFAULT_NOTIFY_POLICY);
@@ -132,6 +137,8 @@ export function App({ demo = false, preview = false }) {
   syncGuard.current = {
     space: workspaceId,
     revision,
+    version,
+    state: workspace,
     protected: !!(busy || modal || openTaskId || commentDraft || bulkMode),
   };
   let quickDrafts = useRef({});
@@ -192,6 +199,12 @@ export function App({ demo = false, preview = false }) {
         {
           ...workspace,
           tasks: workspace.tasks.filter(
+            (task) =>
+              inTeamScope(task) &&
+              (page !== 'mine' || task.assignees.includes(user)) &&
+              (dashboardProject === 'all' || task.project === dashboardProject),
+          ),
+          archivedRecent: (workspace.archivedRecent || []).filter(
             (task) =>
               inTeamScope(task) &&
               (page !== 'mine' || task.assignees.includes(user)) &&
@@ -324,9 +337,9 @@ export function App({ demo = false, preview = false }) {
   let myNotifications = notifications.filter((notification) => notification.recipient === user);
   let unreadCount = myNotifications.filter((notification) => !notification.read_at).length;
   const [mcpEnabled, setMcpEnabled] = useState(false);
-  async function fetchWorkspace(t, n = '', f = '') {
+  async function fetchWorkspace(t, n = '', f = '', o = {}) {
     if (demo) {
-      return demoGet(t, n, f);
+      return demoGet(t, n, f, o);
     }
     let task = await fetch(
       '/api/workspace' +
@@ -334,7 +347,11 @@ export function App({ demo = false, preview = false }) {
           ? '?id=' +
             encodeURIComponent(t) +
             (n ? '&task=' + encodeURIComponent(n) : '') +
-            (f ? '&file=' + encodeURIComponent(f) : '')
+            (f ? '&file=' + encodeURIComponent(f) : '') +
+            (o.detail ? '&detail=1' : '') +
+            (Number.isInteger(o.since) ? '&since=' + o.since + '&v=' + o.v : '') +
+            (o.archive ? '&archive=1&q=' + encodeURIComponent(o.archive.q || '') + '&offset=' + (o.archive.offset || 0) + '&limit=' + (o.archive.limit || 50) : '') +
+            (o.archived ? '&archived=' + encodeURIComponent(o.archived) : '')
           : ''),
     );
     let i = await task.json();
@@ -361,6 +378,8 @@ export function App({ demo = false, preview = false }) {
       setWorkspaceId(t);
       setWorkspace(nextWorkspace.state);
       setRevision(nextWorkspace.revision);
+      setVersion(nextWorkspace.version ?? 0);
+      setArchiveDays(nextWorkspace.archiveDays || 30);
       setRole(nextWorkspace.role);
       setMembers(nextWorkspace.members);
       setTimeEntries(nextWorkspace.times || []);
@@ -406,13 +425,19 @@ export function App({ demo = false, preview = false }) {
   async function saveState(e, r = '') {
     let space;
     try {
+      // İş bazlı kayıt: yalnız değişen işler gider; sunucu farkı döner
       space = await postAction({
-        action: 'save',
+        action: 'patch',
         id: workspaceId,
         revision,
-        state: e,
+        since: revision,
+        v: version,
+        patch: makePatch(workspace, e),
         reason: r,
       });
+      if (space.stateDelta) {
+        space = { ...space, state: applyDelta(workspace, space.stateDelta) };
+      }
     } catch (err) {
       if (err.status !== 409) {
         throw err;
@@ -449,6 +474,7 @@ export function App({ demo = false, preview = false }) {
     setRemoteChanged(false);
     setWorkspace(space.state);
     setRevision(space.revision);
+    if (space.version !== undefined) setVersion(space.version);
     setLastSync(Date.now());
     return space.state;
   }
@@ -499,7 +525,7 @@ export function App({ demo = false, preview = false }) {
     let n = ++detailsRequestSeq.current;
     setDetailsLoading(true);
     try {
-      let nextWorkspace = await fetchWorkspace(t, e);
+      let nextWorkspace = await fetchWorkspace(t, e, '', { detail: true });
       if (detailsRequestSeq.current === n) {
         setComments(nextWorkspace.comments || []);
         setActivities(nextWorkspace.activities || []);
@@ -763,16 +789,24 @@ export function App({ demo = false, preview = false }) {
       n = true;
       let space = syncGuard.current;
       try {
-        let nextWorkspace = await fetchWorkspace(workspaceId);
+        // Yalnız değişiklik sorulur: değişmediyse kısa cevap, değiştiyse yalnız fark gelir
+        let nextWorkspace = await fetchWorkspace(workspaceId, '', '', { since: space.revision, v: space.version });
         if (t || syncGuard.current.space !== workspaceId || syncGuard.current.revision !== space.revision) {
           return;
         }
         setOffline(false);
+        if (nextWorkspace.unchanged) {
+          setLastSync(Date.now());
+          return;
+        }
         if (syncGuard.current.protected) {
           if (nextWorkspace.revision !== syncGuard.current.revision) {
             setRemoteChanged(true);
           }
         } else {
+          if (nextWorkspace.stateDelta) {
+            nextWorkspace = { ...nextWorkspace, state: applyDelta(space.state, nextWorkspace.stateDelta) };
+          }
           applySnapshot(nextWorkspace, workspaceId);
         }
       } catch {
@@ -1403,7 +1437,30 @@ export function App({ demo = false, preview = false }) {
       setBusy(false);
     }
   }
-  function exportRecords() {
+  async function saveArchiveDays(days) {
+    setBusy(true);
+    try {
+      await postAction({ action: 'archive_days', id: workspaceId, days });
+      await refresh();
+      setToast('Arşiv süresi ' + days + ' gün olarak kaydedildi');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function exportRecords() {
+    // Arşivdeki işler de dışa aktarılır (özet olarak)
+    let archived = [];
+    if (!demo) {
+      try {
+        for (let offset = 0; offset < 50000; offset += 200) {
+          let r = await fetchWorkspace(workspaceId, '', '', { archive: { offset, limit: 200 } });
+          archived = archived.concat(r.archive.items);
+          if (archived.length >= r.archive.total || !r.archive.items.length) break;
+        }
+      } catch {}
+    }
     let e = URL.createObjectURL(
       new Blob(
         [
@@ -1412,6 +1469,7 @@ export function App({ demo = false, preview = false }) {
               workspace: workspaces.find((space) => space.id === workspaceId)?.name,
               exportedAt: new Date().toISOString(),
               ...workspace,
+              archived,
             },
             null,
             2,
@@ -1566,6 +1624,9 @@ export function App({ demo = false, preview = false }) {
     </span>
   );
   const appContext = {
+    archiveDays,
+    saveArchiveDays,
+    fetchWorkspace,
     trackEvent,
     preview,
     attachFiles,
@@ -1788,6 +1849,7 @@ export function App({ demo = false, preview = false }) {
                   ['projects', 'Projeler', LayersIcon],
                   ['decisions', 'Kararlar', GitBranchIcon],
                   ['blockers', 'Engeller', FlagIcon],
+                  ['archive', 'Arşiv', ArchiveIcon],
                 ].map(([e, t, CN]) => (
                   <button className={page === e ? 'active' : ''} onClick={() => navigate(e)} key={e}>
                     <CN size={16} />
@@ -1987,6 +2049,7 @@ export function App({ demo = false, preview = false }) {
                   ['projects', 'Projeler'],
                   ['decisions', 'Kararlar'],
                   ['blockers', 'Engeller'],
+                  ['archive', 'Arşiv'],
                   ['settings', 'Ayarlar'],
                 ].map(([e, t]) => (
                   <button onClick={() => navigate(e)} key={e}>
@@ -2108,6 +2171,7 @@ export function App({ demo = false, preview = false }) {
                   {page === 'team' && <TeamPage />}
                   {page === 'notifications' && <NotificationsPage />}
                   {page === 'settings' && <SettingsPage />}
+                  {page === 'archive' && <ArchivePage />}
                   {['projects', 'decisions', 'blockers'].includes(page) && <RecordsPage />}
                 </>
               ) : (

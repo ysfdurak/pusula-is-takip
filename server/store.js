@@ -1,13 +1,18 @@
 // SQLite veri deposu (Node'un yerleşik node:sqlite modülü; ek paket gerekmez).
-// Uygulama verisi koleksiyon başına bir JSON belgesi olarak tutulur; her kayıtta yalnızca değişen koleksiyonlar yazılır.
-// Pilot ölçeği (10–50 kişi) için tasarlandı. Büyük ölçekte koleksiyonlar satır bazlı tablolara taşınmalıdır.
+// Veri çalışma alanı başına ayrı belgeler olarak tutulur ("states:<alan>", "activities:<alan>" ...).
+// Bir alanda yapılan kayıt yalnızca o alanın belgelerini yazar; diğer alanların verisi yeniden yazılmaz.
+// (Yük testi, Aralık 2026: tek belge düzeninde 1000 kişilik veride her kayıt ~2 sn sürüyor ve sunucuyu durduruyordu.)
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-const OBJECT_COLLECTIONS = ['members', 'states', 'revisions', 'policies', 'digests'];
-const ARRAY_COLLECTIONS = ['workspaces', 'notifications', 'comments', 'activities', 'times', 'files'];
+// Alan kimliğine göre anahtarlı nesneler: her alan ayrı satır
+const KEYED = ['members', 'states', 'revisions', 'policies', 'taskRevs', 'sectionRevs', 'tombstones', 'versions', 'archiveDays'];
+// Her kaydında "workspace" alanı olan diziler: alan başına ayrı satır
+const PARTITIONED = ['notifications', 'comments', 'activities', 'times', 'files'];
+// Küçük, genel belgeler
+const GLOBAL = { workspaces: [], digests: {} };
 
 export function openStore(file) {
   const db = new DatabaseSync(file);
@@ -27,35 +32,82 @@ export function openStore(file) {
   }
 
   const data = {};
-  const written = {};
-  const read = db.prepare('SELECT json FROM documents WHERE name = ?');
-  for (const name of [...OBJECT_COLLECTIONS, ...ARRAY_COLLECTIONS]) {
-    const row = read.get(name);
-    data[name] = row ? JSON.parse(row.json) : OBJECT_COLLECTIONS.includes(name) ? {} : [];
-    written[name] = row ? row.json : null;
+  for (const name of KEYED) data[name] = {};
+  for (const name of PARTITIONED) data[name] = [];
+  for (const [name, empty] of Object.entries(GLOBAL)) data[name] = structuredClone(empty);
+  // Arşiv: alan ve ay başına ayrı satır ("archives:<alan>:<yıl-ay>"); yalnızca değişen ay yazılır
+  data.archives = {};
+  const monthOf = (t) => new Date(t.archivedAt || 0).toISOString().slice(0, 7);
+  const written = new Map(); // satır adı -> son yazılan JSON
+  let legacy = false;
+  for (const row of db.prepare('SELECT name, json FROM documents').all()) {
+    const [name, ws] = row.name.split(/:(.*)/s);
+    const value = JSON.parse(row.json);
+    if (name === 'archives' && ws !== undefined) {
+      const space = ws.split(':')[0];
+      (data.archives[space] ||= []).push(...value);
+    } else if (ws !== undefined) {
+      if (KEYED.includes(name)) data[name][ws] = value;
+      else if (PARTITIONED.includes(name)) data[name].push(...value);
+    } else if (name in GLOBAL) {
+      data[name] = value;
+    } else if (KEYED.includes(name) || PARTITIONED.includes(name)) {
+      // Eski düzen (koleksiyon başına tek belge): okunur, ilk yazımda alan başına bölünür
+      legacy = true;
+      if (KEYED.includes(name)) Object.assign(data[name], value);
+      else data[name].push(...value);
+      continue;
+    } else continue;
+    written.set(row.name, row.json);
   }
 
   const upsert = db.prepare(
     'INSERT INTO documents (name, json, updated) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET json = excluded.json, updated = excluded.updated',
   );
-  function persist() {
+  const remove = db.prepare('DELETE FROM documents WHERE name = ?');
+
+  function rowsFor(ws, archiveMonths) {
+    const rows = [];
+    const archive = data.archives[ws] || [];
+    const months = archiveMonths ? [...archiveMonths] : [...new Set(archive.map(monthOf))];
+    for (const m of months) rows.push([`archives:${ws}:${m}`, archive.filter((t) => monthOf(t) === m)]);
+    for (const name of KEYED) if (data[name][ws] !== undefined) rows.push([`${name}:${ws}`, data[name][ws]]);
+    for (const name of PARTITIONED) rows.push([`${name}:${ws}`, data[name].filter((x) => x.workspace === ws)]);
+    return rows;
+  }
+
+  /**
+   * Değişiklikleri yazar. `ws` verilirse yalnızca o alanın belgeleri (ve küçük genel belgeler) yazılır;
+   * arşivden yalnızca `archiveMonths` ile bildirilen aylar yazılır (arşiv büyük olabilir).
+   */
+  function persist(ws, { archiveMonths = [] } = {}) {
+    const rows = Object.keys(GLOBAL).map((name) => [name, data[name]]);
+    const spaces = ws ? [ws] : [...new Set([...data.workspaces.map((w) => w.id), ...Object.keys(data.states)])];
+    for (const id of spaces) rows.push(...rowsFor(id, ws ? archiveMonths : null));
     const changed = [];
-    for (const name of Object.keys(written)) {
-      const json = JSON.stringify(data[name]);
-      if (json !== written[name]) changed.push([name, json]);
+    for (const [name, value] of rows) {
+      const json = JSON.stringify(value);
+      if (json !== written.get(name)) changed.push([name, json]);
     }
-    if (!changed.length) return;
+    // Silinen alanların satırları (tam yazımda)
+    const stale = ws ? [] : [...written.keys()].filter((name) => name.includes(':') && !spaces.includes(name.split(':')[1]));
+    if (!changed.length && !stale.length && !legacy) return;
     db.exec('BEGIN');
     try {
       const now = Date.now();
       for (const [name, json] of changed) upsert.run(name, json, now);
+      for (const name of stale) remove.run(name);
+      if (legacy && !ws) for (const name of [...KEYED, ...PARTITIONED]) remove.run(name);
       db.exec('COMMIT');
-      for (const [name, json] of changed) written[name] = json;
+      for (const [name, json] of changed) written.set(name, json);
+      for (const name of stale) written.delete(name);
+      if (!ws) legacy = false;
     } catch (err) {
       db.exec('ROLLBACK');
       throw err;
     }
   }
+  if (legacy) persist();
 
   // Ek dosya içerikleri ayrı tabloda, ikili (BLOB) olarak tutulur
   const blobs = {
@@ -134,5 +186,5 @@ export function openStore(file) {
     return target;
   }
 
-  return { load: () => data, persist, blobs, sessions, loginStates, audit, backup, close: () => db.close(), db };
+  return { load: () => data, persist, monthOf, blobs, sessions, loginStates, audit, backup, close: () => db.close(), db };
 }
