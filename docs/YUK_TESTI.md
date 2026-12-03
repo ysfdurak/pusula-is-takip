@@ -100,11 +100,29 @@ Canlı sunucuya dokunmadan, GitHub'ın makinesinde (4 çekirdek) yük üreteci i
 - 1000 kişi kabul edilebilir: %95 yanıt 650 ms'nin altında; hata oranı hedefin (%0,1) üstünde, sıradaki iyileştirmenin konusu.
 - **Bellek dersi:** İlk denemede test sunucusu açılırken çöktü: Node, kabın belleğinin yalnız yarısını yığın olarak kullanır (2 GB kapta ~1 GB) ve 3 aylık veriyi yüklerken bunu aştı. Çözüm: `NODE_OPTIONS=--max-old-space-size` ile yığını kabın %75'ine ayarlamak ve bellekte arşivin yalnız son iki ayını tutmak. Canlı kurulum bu ölçeğe çıkarsa `deploy/docker-compose.ortak.yml` içindeki `mem_limit: 512m` en az `2g` yapılmalı ve aynı ayar eklenmeli.
 
+### Faz 1 sonrası: satır satır depolama (aynı koşullar, 3 Aralık 2026)
+
+| Kişi | Açılış %95 | Yenileme %95 | Kaydetme %95 | Hata | Sunucu işlemci | Bellek |
+|---|---|---|---|---|---|---|
+| 100 | 14 ms | 4 ms | 41 ms | 0 | %5 | 0,75 GB |
+| 250 | 16 ms | 11 ms | 68 ms | 0 | %10 | 0,81 GB |
+| 500 | 17 ms | 14 ms | 42 ms | 0 | %19 | 0,91 GB |
+| 1000 | 55 ms | 189 ms | 195 ms | **0** | %36 | 1,03 GB |
+
+**1000 kişi hedefi karşılandı:** hata sıfır, tüm işlemlerde %95 yanıt 200 ms'nin altında, sunucu işlemcisinin üçte biri boşta değil
+kullanılıyor (%36). Tek kaydın maliyeti 104 ms → 12 ms.
+
+**Ne değişti, neden işe yaradı (ders):** Kaydın %55'i yazmaya, kalanı her kayıtta *bütün* işlerin yeniden doğrulanmasına
+gidiyordu. Profil (`node --cpu-prof`) bunu sayıyla gösterdi. Çözüm: veritabanında her iş bir satır (yalnız değişen satır yazılır)
+ve iş bazlı kayıtta yalnız değişen işin doğrulanması. "Bütün belgeyi oku-değiştir-yaz" küçük ölçekte basittir; ölçekte her işlemin
+maliyeti veri büyüdükçe büyür. Satır düzeninde maliyet değişen veriyle orantılıdır.
+
 ## 5. Sıradaki adımlar
 
 1. **Gerçek sunucuda doğrulama** (gece, tek sefer): bu sonuçlar test makinesinde.
-2. **1000 kişi için:** kayıt maliyeti hâlâ ~100 ms (alanın durum satırı her kayıtta yeniden yazılıyor). İşleri ayrı satırlara bölmek ve doğrulamayı yalnız değişen işe uygulamak bunu ~10 ms'ye indirir. Alternatif: Node'u birden çok süreçle çalıştırmak (alanlar süreçlere dağıtılır).
-3. **Bellek:** iş geçmişi (activities) bellekte büyümeye devam eder (yılda ~1 milyon kayıt). Arşiv gibi eski aylar diskte tutulmalı.
+2. ~~1000 kişi için kayıt maliyeti~~ → Faz 1 ile çözüldü (yukarıda).
+3. **Faz 2 — bellek:** yorum ve iş geçmişi diskte (`history` tablosu) ama açılışta hâlâ belleğe yükleniyor (yılda ~1 milyon kayıt). İş açıldığında sorgulanacak hâle getirilmeli.
+4. **Faz 3 — arşiv bir görünüm ayarı:** kapanan işler aynı tabloda işaretle kalsın; taşıma ve 2000 sınırı kalksın.
 4. **Testi tekrarla:** her büyük sürümde ve ortak sunucuya yeni proje eklendiğinde.
 
 ## 6. Testi koşmak
