@@ -122,7 +122,8 @@ maliyeti veri büyüdükçe büyür. Satır düzeninde maliyet değişen veriyle
 1. **Gerçek sunucuda doğrulama** (gece, tek sefer): bu sonuçlar test makinesinde.
 2. ~~1000 kişi için kayıt maliyeti~~ → Faz 1 ile çözüldü (yukarıda).
 3. ~~Faz 2 — bellek~~ → yorum ve iş geçmişi artık belleğe yüklenmiyor, iş açıldığında sorgulanıyor (~2 ms). 3 aylık veride yığın 567 MB → 386 MB; geçmiş büyüdükçe bellek artık büyümez.
-4. **Faz 3 — arşiv bir görünüm ayarı:** kapanan işler aynı tabloda işaretle kalsın; taşıma ve 2000 sınırı kalksın.
+4. ~~Faz 3 — arşiv belleği~~ → bellekte yalnız son 45 günün özetleri; tam arşiv kayıtları tabloda. Yığın 386 MB → 189 MB (ilk ölçümde 1,3 GB idi).
+5. Arşiv ekranında arama ve sayfalamayı SQL'e taşımak (arşiv yıllar içinde çok büyürse).
 4. **Testi tekrarla:** her büyük sürümde ve ortak sunucuya yeni proje eklendiğinde.
 
 ## 6. Testi koşmak

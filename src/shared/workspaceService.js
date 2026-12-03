@@ -81,6 +81,7 @@ export function createWorkspaceService({
       };
   // Arşiv erişimi: sunucuda eski aylar diskte (server/store.js), tarayıcı demosunda hepsi bellekte
   const archiveAll = (d, ws) => (archive ? archive.all(ws) : d.archives[ws] || []);
+  const archiveGet = (d, ws, id) => (archive ? archive.get(ws, id) : (d.archives[ws] || []).find((t) => t.id === id));
   // ---- Ölçek yardımcıları (yük testi, Aralık 2026) ----
   // Kayıtta doğrulanan durum okumada yeniden doğrulanmaz (her okumada ~15 ms işlemci harcıyordu).
   const validated = new WeakSet();
@@ -127,6 +128,10 @@ export function createWorkspaceService({
   const CLOSED = ['done', 'cancelled'];
   const ACTIVE_LIMIT = 1500; // 2000 sınırına ulaşmadan en eski kapanmış işler arşive taşınır
   const closedTime = (t) => Date.parse(t.closedAt || t.completedAt || t.createdAt || 0) || 0;
+  /** Bellekte tutulan arşiv kaydı: rapor ve erişim denetimi için gereken alanlar */
+  const archiveMemory = (t) => ({
+    ...archiveSummary(t), archivedRev: t.archivedRev, createdBy: t.createdBy, coordinator: t.coordinator, watchers: t.watchers,
+  });
   /** Rapor ve liste için arşiv özeti (tam kayıt yerine) */
   const archiveSummary = (t) => ({
     id: t.id, title: t.title, status: t.status, teamId: t.teamId, relatedTeamIds: t.relatedTeamIds, assignees: t.assignees,
@@ -152,8 +157,11 @@ export function createWorkspaceService({
     const ids = new Set(moved.map((t) => t.id));
     state.tasks = state.tasks.filter((t) => !ids.has(t.id));
     const list = (d.archives[ws] ||= []);
-    for (const t of moved) list.push({ ...t, archivedAt: new Date(now).toISOString(), archivedRev: rev });
-    return moved;
+    const at = new Date(now).toISOString();
+    const full = moved.map((t) => ({ ...t, archivedAt: at, archivedRev: rev }));
+    // Sunucuda bellekte yalnız özet tutulur (tam kayıt veritabanında); tarayıcı demosunda tam kayıt
+    for (const t of full) list.push(archive ? archiveMemory(t) : t);
+    return full;
   }
 
   /**
@@ -197,8 +205,7 @@ export function createWorkspaceService({
     validated.add(next);
     d.revisions[ws] = rev;
     bump(d, ws);
-    const list = d.archives[ws] || [];
-    return { tasks: { upsert, remove }, archive: { add: list.slice(list.length - moved.length), remove: [] } };
+    return { tasks: { upsert, remove }, archive: { add: moved, remove: [] } };
   }
 
   /** Görünür arşiv özetleri: rapor dönemi (son 31 gün) için */
@@ -390,7 +397,7 @@ export function createWorkspaceService({
 
   /** Arşivdeki bir işin ayrıntısı (salt okunur): iş, yorumlar, geçmiş, dosyalar */
   function archivedDetail(d, ws, actor, role, st, id) {
-    const task = archiveAll(d, ws).find((t) => t.id === id);
+    const task = archiveGet(d, ws, id);
     if (!task || !canAccessTask(task, st, actor, role)) throw Error('Bu işe erişimin yok.');
     const of = (list) => list.filter((x) => x.workspace === ws && x.task === id).sort((a, b) => b.created - a.created);
     return structuredClone({ archivedTask: task, comments: hist.forTask(d, ws, id, 'comments'), activities: hist.forTask(d, ws, id, 'activities'), files: of(d.files) });
@@ -537,7 +544,8 @@ export function createWorkspaceService({
     }
     if (request.action === 'restore') {
       const list = demoData.archives[request.id] || [];
-      const archived = list.find((t) => t.id === request.task) || archiveAll(demoData, request.id).find((t) => t.id === request.task);
+      // Tam kayıt: sunucuda veritabanından, demoda bellekten
+      const archived = archive ? archive.get(request.id, request.task) : list.find((t) => t.id === request.task);
       if (!archived || !canAccessTask(archived, current, actor, membership.role)) {
         throw Error('Bu işe erişimin yok.');
       }
@@ -546,8 +554,7 @@ export function createWorkspaceService({
       }
       const { archivedAt, archivedRev, ...task } = archived;
       const restored = taskSchema.parse({ ...task, status: 'todo', closedAt: '', completedAt: '', verified: false });
-      if (list.includes(archived)) demoData.archives[request.id] = list.filter((t) => t !== archived);
-      else archive?.removeOld(request.id, archived.id);
+      demoData.archives[request.id] = list.filter((t) => t.id !== archived.id);
       const next = { ...current, tasks: [...current.tasks, restored] };
       demoData.activities.unshift({
         id: newId(), workspace: request.id, task: restored.id, actor, kind: 'status',

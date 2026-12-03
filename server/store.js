@@ -22,6 +22,11 @@ const HISTORY = ['comments', 'activities'];
 // Küçük, genel belgeler
 const GLOBAL = { workspaces: [], digests: {} };
 const ARCHIVE_RECENT_DAYS = 45;
+// Bellekteki arşiv kaydı (servisin archiveMemory'si ile aynı alanlar): rapor ve erişim denetimi için
+const MEMORY_FIELDS = ['id', 'title', 'status', 'teamId', 'relatedTeamIds', 'assignees', 'project', 'priority', 'dueAt', 'date', 'originalDueAt',
+  'completedAt', 'closedAt', 'createdAt', 'archivedAt', 'archivedRev', 'createdBy', 'coordinator', 'watchers'];
+const archiveMemory = (t) => Object.fromEntries(MEMORY_FIELDS.map((k) => [k, t[k]]));
+const isSummary = (t) => !('description' in t);
 
 export function openStore(file) {
   const db = new DatabaseSync(file);
@@ -101,9 +106,9 @@ export function openStore(file) {
     (st.tasks ||= []).push(JSON.parse(row.json));
   }
   for (const st of Object.values(data.states)) st.tasks ||= [];
-  // Arşivin son 45 günü
+  // Arşivin son 45 günü: bellekte yalnız özet (tam kayıt tabloda)
   for (const row of db.prepare('SELECT ws, json FROM archive WHERE archived_at >= ?').all(recentCutoff())) {
-    (data.archives[row.ws] ||= []).push(JSON.parse(row.json));
+    (data.archives[row.ws] ||= []).push(archiveMemory(JSON.parse(row.json)));
   }
   // Geçmiş (yorum, etkinlik) belleğe yüklenmez: iş açıldığında sorgulanır (history.forTask).
   // Bellekteki diziler yalnız henüz yazılmamış yeni kayıtları tutar; her yazımdan sonra boşaltılır.
@@ -179,7 +184,10 @@ export function openStore(file) {
         for (const id of spaces) {
           delSpace[0].run(id);
           for (const t of data.states[id]?.tasks || []) putTask.run(id, t.id, JSON.stringify(t));
-          for (const t of data.archives[id] || []) putArchive.run(id, t.id, t.archivedAt || '', JSON.stringify(t));
+          // Bellekte özet olanlar zaten tabloda; tam kayıt olanlar (toplu yükleme) yazılır ve özetlenir
+          const list = data.archives[id] || [];
+          for (const t of list) if (!isSummary(t)) putArchive.run(id, t.id, t.archivedAt || '', JSON.stringify(t));
+          if (list.some((t) => !isSummary(t))) data.archives[id] = list.map((t) => (isSummary(t) ? t : archiveMemory(t)));
         }
         if (!ws) {
           for (const [id, t] of pending.archives) putArchive.run(id, t.id, t.archivedAt || '', JSON.stringify(t));
@@ -222,6 +230,7 @@ export function openStore(file) {
     db.exec(`VACUUM INTO '${copy.replaceAll("'", "''")}'`);
     // Arşivin son 45 günü belleğe, gerisi doğrudan tabloya
     const cutoff = recentCutoff();
+    // Arşivin hepsi tabloya; son 45 günü özet olarak belleğe (persist özetler)
     for (const [ws, t] of pending.archives) if ((t.archivedAt || '') >= cutoff) (data.archives[ws] ||= []).push(t);
     pending.archives = pending.archives.filter(([, t]) => (t.archivedAt || '') < cutoff);
     const expectTasks = Object.values(data.states).reduce((a, s) => a + (s.tasks?.length || 0), 0);
@@ -258,9 +267,14 @@ export function openStore(file) {
 
   /** Arşiv erişimi: bellekteki son 45 gün + tablodaki eski kayıtlar */
   const archive = {
-    /** Alanın tüm arşivi */
+    /** Alanın tüm arşivi (tam kayıtlar, tablodan) */
     all(ws) {
-      return db.prepare('SELECT json FROM archive WHERE ws = ? AND archived_at < ?').all(ws, recentCutoff()).map((r) => JSON.parse(r.json)).concat(data.archives[ws] || []);
+      return db.prepare('SELECT json FROM archive WHERE ws = ?').all(ws).map((r) => JSON.parse(r.json));
+    },
+    /** Arşivdeki bir işin tam kaydı */
+    get(ws, id) {
+      const row = db.prepare('SELECT json FROM archive WHERE ws = ? AND id = ?').get(ws, id);
+      return row ? JSON.parse(row.json) : null;
     },
     /** Eski (bellekte olmayan) bir arşiv işini tablodan çıkarır; bulursa işi döner */
     removeOld(ws, id) {

@@ -96,7 +96,7 @@ Yük testi (Aralık 2026, `docs/YUK_TESTI.md`) eski yapının 250 eşzamanlı ki
 - **Fark eşitleme:** Yenileme değişiklik yoksa ~40 bayt, varsa yalnız değişen işler. Her iş ve bölüm için sunucu son değiştiği `revision`ı tutar (`taskRevs`, `sectionRevs`), silinen/arşivlenen işler için `tombstones`.
 - **İş bazlı kayıt:** `patch` (yukarıda).
 - **Okumada doğrulama yok:** Durum kaydedilirken doğrulanır; okumada yeniden doğrulanmaz.
-- **Depolama (satır satır):** Her aktif iş `tasks` tablosunda bir satır; arşivdeki her iş `archive` tablosunda bir satır (bellekte yalnız son 45 gün); yorumlar ve iş geçmişi `history` tablosunda (yalnız eklenir; belleğe yüklenmez, iş açıldığında sorgulanır — Faz 2). Ekipler, projeler, ayarlar, üyeler ve sürüm sayaçları alan başına küçük belgeler (`documents`: `states:<alan>` işler hariç, `members:<alan>` ...). Bir kayıt yalnız değişen iş satırını, yeni geçmiş kayıtlarını ve değişen küçük belgeleri yazar (1000 kişilik veride ~2 ms).
+- **Depolama (satır satır):** Her aktif iş `tasks` tablosunda bir satır; arşivdeki her iş `archive` tablosunda bir satır (bellekte yalnız son 45 günün rapor/erişim özeti, tam kayıt tabloda — Faz 3); yorumlar ve iş geçmişi `history` tablosunda (yalnız eklenir; belleğe yüklenmez, iş açıldığında sorgulanır — Faz 2). Ekipler, projeler, ayarlar, üyeler ve sürüm sayaçları alan başına küçük belgeler (`documents`: `states:<alan>` işler hariç, `members:<alan>` ...). Bir kayıt yalnız değişen iş satırını, yeni geçmiş kayıtlarını ve değişen küçük belgeleri yazar (1000 kişilik veride ~2 ms).
 - **İş bazlı doğrulama:** `patch` kaydında yalnız değişen işler şemadan geçer (`normalizeTask`) ve yalnız onların yetkisi denetlenir; alan bütünlüğü kuralları (bağımlılık döngüsü, ekip, proje) yine bütün alan üzerinde çalışır.
 
 ### Veri taşıma ve geri dönüş
@@ -118,5 +118,6 @@ Eski düzendeki (tek belge ya da alan/ay belgeleri) bir veritabanı ilk açılı
 - @bahsetme yoktur. Ekler pilot sunucusunda veritabanında tutulur; virüs taraması yapılmaz. Tarayıcı sürümlerinde (demo, önizleme) ek sınırı 1 MB, tarayıcı depolama kotası birkaç MB'tır.
 - CSS `DM Sans` ve `Manrope` yazı tiplerini ister ama CSP font yüklemeyi kapattığı için sistem yazı tipi kullanılır.
 - Duman testi temel akışları doğrular; erişilebilirlik ve güvenlik testinin yerine geçmez.
-- Aktif işler ve son 45 günün arşivi bellekte tutulur; yorum ve iş geçmişi yalnız veritabanında. 1000 kişi ve 3 aylık geçmişte yığın ~0,4 GB.
+- Bellekte yalnız aktif işler ve son 45 günün arşiv özetleri; yorum, iş geçmişi ve tam arşiv kayıtları veritabanında. 1000 kişi ve 3 aylık geçmişte yığın ~0,2 GB.
+- Arşiv ekranı alanın tüm arşivini tablodan okuyup süzer (en büyük alanda 18 bin kayıt ~0,2 sn). Arşiv çok büyürse arama ve sayfalama SQL'e taşınmalı.
 - Sunucu tek Node sürecidir (tek çekirdek). Ölçüm sonuçları ve sınırlar: `docs/YUK_TESTI.md`.
