@@ -73,7 +73,7 @@ server.listen(config.port, config.host, () => {
 function shutdown(signal) {
   log(`${signal} alındı, kapanıyor…`);
   server.close(() => {
-    store.persist();
+    store.persist(undefined, { all: true });
     store.close();
     process.exit(0);
   });

@@ -96,37 +96,39 @@ export function openStore(file) {
   }
 
   /**
-   * Değişiklikleri yazar. `ws` verilirse yalnızca o alanın belgeleri (ve küçük genel belgeler) yazılır;
-   * arşivden yalnızca `archiveMonths` ile bildirilen aylar yazılır (arşiv büyük olabilir).
+   * Değişiklikleri yazar. `ws` verilirse yalnızca o alanın belgeleri (ve küçük genel belgeler) yazılır.
+   * Arşivden yalnızca `archiveMonths` ile bildirilen aylar, geçmişten (yorum/etkinlik) yalnızca bu ay yazılır;
+   * `all: true` (taşıma, kapanış) hepsini karşılaştırıp yazar. Arşiv ve geçmiş büyük olabilir: her kayıtta
+   * baştan yazılırsa (yük testi) girişler bile saniyeler sürüyordu.
    */
-  function persist(ws, { archiveMonths = [] } = {}) {
+  function persist(ws, { archiveMonths = [], all = false } = {}) {
     const rows = Object.keys(GLOBAL).map((name) => [name, data[name]]);
     const spaces = ws ? [ws] : [...new Set([...data.workspaces.map((w) => w.id), ...Object.keys(data.states)])];
-    for (const id of spaces) rows.push(...rowsFor(id, ws ? archiveMonths : null));
+    for (const id of spaces) rows.push(...rowsFor(id, all ? null : archiveMonths));
     const changed = [];
     for (const [name, value] of rows) {
       const json = JSON.stringify(value);
       if (json !== written.get(name)) changed.push([name, json]);
     }
     // Silinen alanların satırları (tam yazımda)
-    const stale = ws ? [] : [...written.keys()].filter((name) => name.includes(':') && !spaces.includes(name.split(':')[1]));
-    if (!changed.length && !stale.length && !legacy) return;
+    const stale = ws || !all ? [] : [...written.keys()].filter((name) => name.includes(':') && !spaces.includes(name.split(':')[1]));
+    if (!changed.length && !stale.length && !(legacy && all)) return;
     db.exec('BEGIN');
     try {
       const now = Date.now();
       for (const [name, json] of changed) upsert.run(name, json, now);
       for (const name of stale) remove.run(name);
-      if (legacy && !ws) for (const name of [...KEYED, ...PARTITIONED, ...MONTHLY]) remove.run(name);
+      if (legacy && all && !ws) for (const name of [...KEYED, ...PARTITIONED, ...MONTHLY]) remove.run(name);
       db.exec('COMMIT');
       for (const [name, json] of changed) written.set(name, json);
       for (const name of stale) written.delete(name);
-      if (!ws) legacy = false;
+      if (!ws && all) legacy = false;
     } catch (err) {
       db.exec('ROLLBACK');
       throw err;
     }
   }
-  if (legacy) persist();
+  if (legacy) persist(undefined, { all: true });
 
   // Ek dosya içerikleri ayrı tabloda, ikili (BLOB) olarak tutulur
   const blobs = {

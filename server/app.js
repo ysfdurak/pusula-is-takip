@@ -213,11 +213,16 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
     const memberships = Object.values(store.load().members).flatMap((list) => list.filter((m) => m.email === user.email));
     if (memberships.some((m) => m.oid && user.oid && m.oid !== user.oid)) return false;
     names.set(user.email, user.name);
-    for (const m of memberships) {
-      if (user.oid && !m.oid) m.oid = user.oid;
-      if (user.name && (!m.name || m.name === user.email.split('@')[0])) m.name = user.name;
+    // Yalnız değişen alanlar yazılır (eskiden her girişte tüm veri yazılıyordu)
+    const changed = new Set();
+    for (const [wsId, list] of Object.entries(store.load().members)) {
+      for (const m of list) {
+        if (m.email !== user.email) continue;
+        if (user.oid && !m.oid) (m.oid = user.oid), changed.add(wsId);
+        if (user.name && (!m.name || m.name === user.email.split('@')[0])) (m.name = user.name), changed.add(wsId);
+      }
     }
-    store.persist();
+    for (const wsId of changed) store.persist(wsId);
     return true;
   }
 

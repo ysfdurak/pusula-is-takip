@@ -7,8 +7,8 @@ mkdir -p "$CIKTI"
 for N in $KADEMELER; do
   pkill -f "server/index.js"; sleep 2
   rm -rf ./tmp/yuk-calisma && cp -r "$TOHUM" ./tmp/yuk-calisma
-  AUTH_MODE=dev DATA_DIR=./tmp/yuk-calisma PORT=8080 node --disable-warning=ExperimentalWarning server/index.js > "$CIKTI/sunucu-$N.log" 2>&1 &
-  sleep 6
+  AUTH_MODE=dev DATA_DIR=./tmp/yuk-calisma PORT=8080 nohup node --disable-warning=ExperimentalWarning server/index.js > "$CIKTI/sunucu-$N.log" 2>&1 &
+  sleep 15
   PID=$(pgrep -f "server/index.js" | head -1)
   ( while kill -0 "$PID" 2>/dev/null; do ps -o %cpu=,rss= -p "$PID" >> "$CIKTI/kaynak-$N.txt"; sleep 5; done ) &
   k6 run -q -e KISI="$N" -e ARTIS="$ARTIS" -e SURE="$SURE" -e VERI="$PWD/$TOHUM/kullanicilar.json" \
