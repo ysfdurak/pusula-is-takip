@@ -90,6 +90,7 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
     load: store.load,
     persist: store.persist,
     monthOf: store.monthOf,
+    archive: store.archive,
     newId: randomUUID,
     mailMode: () => (mailer ? 'live' : 'off'),
     profileFor: (email) => ({ email, name: names.get(email) || email.split('@')[0], department: '' }),

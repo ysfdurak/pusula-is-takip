@@ -65,7 +65,10 @@ export function createWorkspaceService({
   blobs = memoryBlobs(),
   maxFileBytes = 5 * 1024 * 1024,
   monthOf = (t) => new Date(t.archivedAt || 0).toISOString().slice(0, 7),
+  archive = null,
 }) {
+  // Arşiv erişimi: sunucuda eski aylar diskte (server/store.js), tarayıcı demosunda hepsi bellekte
+  const archiveAll = (d, ws) => (archive ? archive.all(ws) : d.archives[ws] || []);
   // ---- Ölçek yardımcıları (yük testi, Aralık 2026) ----
   // Kayıtta doğrulanan durum okumada yeniden doğrulanmaz (her okumada ~15 ms işlemci harcıyordu).
   const validated = new WeakSet();
@@ -338,7 +341,7 @@ export function createWorkspaceService({
   /** Arşiv listesi: en yeni kapananlar önce, arama ve sayfalama ile */
   function archiveList(d, ws, actor, role, st, { q = '', offset = 0, limit = 50 } = {}) {
     const needle = String(q).trim().toLocaleLowerCase('tr');
-    const items = (d.archives[ws] || [])
+    const items = archiveAll(d, ws)
       .filter((t) => canAccessTask(t, st, actor, role))
       .filter((t) => !needle || t.title.toLocaleLowerCase('tr').includes(needle) || (t.description || '').toLocaleLowerCase('tr').includes(needle))
       .sort((a, b) => closedTime(b) - closedTime(a));
@@ -349,7 +352,7 @@ export function createWorkspaceService({
 
   /** Arşivdeki bir işin ayrıntısı (salt okunur): iş, yorumlar, geçmiş, dosyalar */
   function archivedDetail(d, ws, actor, role, st, id) {
-    const task = (d.archives[ws] || []).find((t) => t.id === id);
+    const task = archiveAll(d, ws).find((t) => t.id === id);
     if (!task || !canAccessTask(task, st, actor, role)) throw Error('Bu işe erişimin yok.');
     const of = (list) => list.filter((x) => x.workspace === ws && x.task === id).sort((a, b) => b.created - a.created);
     return structuredClone({ archivedTask: task, comments: of(d.comments), activities: of(d.activities), files: of(d.files) });
@@ -496,7 +499,7 @@ export function createWorkspaceService({
     }
     if (request.action === 'restore') {
       const list = demoData.archives[request.id] || [];
-      const archived = list.find((t) => t.id === request.task);
+      const archived = list.find((t) => t.id === request.task) || archiveAll(demoData, request.id).find((t) => t.id === request.task);
       if (!archived || !canAccessTask(archived, current, actor, membership.role)) {
         throw Error('Bu işe erişimin yok.');
       }
@@ -505,7 +508,8 @@ export function createWorkspaceService({
       }
       const { archivedAt, archivedRev, ...task } = archived;
       const restored = taskSchema.parse({ ...task, status: 'todo', closedAt: '', completedAt: '', verified: false });
-      demoData.archives[request.id] = list.filter((t) => t !== archived);
+      if (list.includes(archived)) demoData.archives[request.id] = list.filter((t) => t !== archived);
+      else archive?.removeOld(request.id, archived.id);
       const next = { ...current, tasks: [...current.tasks, restored] };
       demoData.activities.unshift({
         id: newId(), workspace: request.id, task: restored.id, actor, kind: 'status',
@@ -717,12 +721,17 @@ export function createWorkspaceService({
         }
       }
       // Silinen işlerin ek dosyaları da silinir (arşive taşınanlar hariç)
-      let remaining = new Set([...merged.tasks, ...(demoData.archives[request.id] || [])].map((task) => task.id));
       const archiveMonths = commitState(demoData, request.id, current, merged, now);
-      for (let file of demoData.files.filter((f) => f.workspace === request.id && !remaining.has(f.task))) {
-        blobs.remove(file.id);
+      // Yalnız kullanıcının sildiği işler (arşive taşınanlar değil)
+      const kept = new Set(merged.tasks.map((t) => t.id));
+      const archivedIds = new Set((demoData.archives[request.id] || []).map((t) => t.id));
+      const deleted = new Set(current.tasks.filter((t) => !kept.has(t.id) && !archivedIds.has(t.id)).map((t) => t.id));
+      if (deleted.size) {
+        for (let file of demoData.files.filter((f) => f.workspace === request.id && deleted.has(f.task))) {
+          blobs.remove(file.id);
+        }
+        demoData.files = demoData.files.filter((f) => f.workspace !== request.id || !deleted.has(f.task));
       }
-      demoData.files = demoData.files.filter((f) => f.workspace !== request.id || remaining.has(f.task));
       persist(request.id, { archiveMonths });
       // İş bazlı kayıtta yalnız fark döner (istemci kendi tabanına uygular)
       if (fromPatch && Number.isInteger(request.since)) {

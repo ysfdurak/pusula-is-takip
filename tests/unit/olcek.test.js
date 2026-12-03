@@ -179,12 +179,19 @@ test('depo: alan başına satır; bir alandaki kayıt diğer alanı yazmaz; eski
   store.persist('w1');
   assert.equal(stamp('states:w2'), w2Before);
   // Arşiv ayları ayrı satır
-  data.archives.w1 = [{ id: 'z', archivedAt: '2026-11-15T10:00:00.000Z' }];
-  store.persist('w1', { archiveMonths: ['2026-11'] });
-  assert.ok(names().includes('archives:w1:2026-11'));
+  const recent = new Date(Date.now() - 10 * 864e5).toISOString();
+  data.archives.w1 = [{ id: 'z', archivedAt: recent }];
+  store.persist('w1', { archiveMonths: [recent.slice(0, 7)] });
+  assert.ok(names().includes('archives:w1:' + recent.slice(0, 7)));
+  // Eski ay (3 aydan eski) belleğe alınmaz, gerektiğinde diskten okunur ve oradan çıkarılabilir
+  data.archives.w1.push({ id: 'eski', archivedAt: '2020-01-10T10:00:00.000Z' });
+  store.persist('w1', { archiveMonths: ['2020-01'] });
   store.close();
   const again = openStore(file);
-  assert.equal(again.load().archives.w1[0].id, 'z');
+  assert.deepEqual(again.load().archives.w1.map((t) => t.id), ['z']);
+  assert.deepEqual(again.archive.all('w1').map((t) => t.id).sort(), ['eski', 'z']);
+  assert.equal(again.archive.removeOld('w1', 'eski').id, 'eski');
+  assert.deepEqual(again.archive.all('w1').map((t) => t.id), ['z']);
   assert.equal(again.load().states.w1.tasks.length, 1);
   assert.equal(again.load().states.w2.tasks.length, 0);
   again.close();

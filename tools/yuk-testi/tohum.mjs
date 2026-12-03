@@ -87,7 +87,8 @@ while (kalan > 0) {
     arsiv.push(...kapananlar.slice(1500 - acik.length));
     aktif = [...acik, ...kapananlar.slice(0, 1500 - acik.length)];
   }
-  data.archives[id] = arsiv.map((t) => ({ ...t, archivedAt: iso(now), archivedRev: 0 }));
+  // Arşive taşınma anı: kapanıştan 30 gün sonra (ya da sınır nedeniyle daha erken; en geç bugün)
+  data.archives[id] = arsiv.map((t) => ({ ...t, archivedAt: iso(Math.min(now, Date.parse(t.closedAt) + 30 * DAY)), archivedRev: 0 }));
   data.workspaces.push({ id, name: `Alan ${w + 1} (${boyut} kişi)` });
   data.members[id] = kisiler.map((k) => ({ email: k.email, name: k.ad, department: k.ekip, role: k.rol, active: 1, mail_enabled: 0, notify_self: 0 }));
   data.states[id] = { ...structuredClone(EMPTY_STATE), teams: ekipler, tasks: aktif };
@@ -102,7 +103,7 @@ while (kalan > 0) {
   w++;
 }
 const t0 = Date.now();
-store.persist();
+store.persist(undefined, { all: true });
 const boyut = (x) => (JSON.stringify(x).length / 1e6).toFixed(1) + ' MB';
 writeFileSync(join(dir, 'kullanicilar.json'), JSON.stringify(kullanicilar));
 console.log(JSON.stringify({ alan: w, kisi: kullanicilar.length, is: Object.values(data.states).reduce((a, x) => a + x.tasks.length, 0),

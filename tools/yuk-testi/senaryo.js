@@ -59,9 +59,12 @@ function anlik(alan) {
   const res = istek('GET', `/api/workspace?id=${alan}`, null, 'acilis');
   if (res.status !== 200) return null;
   const s = res.json();
-  elde = { state: s.state, revision: s.revision, version: s.version };
-  return s;
+  // Yük üretecinin belleği için yalnız kişinin kendi işleri tutulur (gerçek arayüz tümünü tutar; sunucu yükü aynıdır)
+  elde = { state: { tasks: benimkiler(s.state.tasks) }, revision: s.revision, version: s.version };
+  return true;
 }
+const benimkiler = (tasks) => tasks.filter((t) => t.assignees.includes(KIM));
+let KIM = '';
 
 // Arayüzdeki applyDelta'nın sadeleştirilmiş eşi
 function farkiUygula(d) {
@@ -73,7 +76,7 @@ function farkiUygula(d) {
     if (yeni.has(t.id)) { tasks.push(yeni.get(t.id)); yeni.delete(t.id); } else tasks.push(t);
   }
   for (const t of yeni.values()) tasks.push(t);
-  elde.state = Object.assign({}, elde.state, d.sections || {}, { tasks });
+  elde.state = { tasks: benimkiler(tasks) };
 }
 
 function yenile(k) {
@@ -86,7 +89,7 @@ function yenile(k) {
   const s = res.json();
   if (s.unchanged) return;
   if (s.stateDelta) farkiUygula(s.stateDelta);
-  else if (s.state) elde.state = s.state;
+  else if (s.state) elde.state = { tasks: benimkiler(s.state.tasks) };
   elde.revision = s.revision;
   elde.version = s.version;
 }
@@ -118,7 +121,7 @@ function durumDegistir(k) {
     if (res.status === 200) {
       const r = res.json();
       if (r.stateDelta) farkiUygula(r.stateDelta);
-      else if (r.state) elde.state = r.state;
+      else if (r.state) elde.state = { tasks: benimkiler(r.state.tasks) };
       elde.revision = r.revision;
       if (r.version !== undefined) elde.version = r.version;
     }
@@ -129,7 +132,7 @@ function durumDegistir(k) {
 
 function isAc(k) {
   const benim = elde.state.tasks.filter((t) => t.assignees.includes(k.email));
-  const t = sec(benim.length ? benim : elde.state.tasks);
+  const t = sec(benim);
   if (t) istek('GET', `/api/workspace?id=${k.alan}&task=${t.id}${YENI ? '&detail=1' : ''}`, null, 'is-ac', false);
   return t;
 }
@@ -156,6 +159,7 @@ export default function () {
   check(g, { 'giriş': (r) => r.status === 200 });
   istek('GET', '/api/workspace', null, 'alanlar', false);
   elde = null;
+  KIM = k.email;
   const snap = anlik(k.alan);
   if (!snap) { sleep(20); return; } // açılmadıysa kullanıcı bir süre sonra yeniden dener
   bekle(3, 8); // ekranı okur
