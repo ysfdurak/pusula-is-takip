@@ -57,6 +57,7 @@ export function openStore(file) {
   const sum = (json) => createHash('sha1').update(json).digest('base64');
   // Diske yazılmış geçmiş kayıtları: yeni kayıtlar dizinin başına eklenir, ilk yazılmış kayıtta durulur
   const saved = new WeakSet();
+  let writtenActivities = []; // son yazımlarda eklenen etkinlik türleri (ölçüm için)
 
   // ---- Okuma (eski düzenler dahil) ----
   let migrate = false; // eski düzenden okundu: hepsi yeni tablolara yazılacak
@@ -104,12 +105,8 @@ export function openStore(file) {
   for (const row of db.prepare('SELECT ws, json FROM archive WHERE archived_at >= ?').all(recentCutoff())) {
     (data.archives[row.ws] ||= []).push(JSON.parse(row.json));
   }
-  // Geçmiş: en yeni önce (servis yeni kaydı dizinin başına ekler)
-  for (const row of db.prepare('SELECT kind, json FROM history ORDER BY created DESC').all()) {
-    const item = JSON.parse(row.json);
-    saved.add(item);
-    data[row.kind].push(item);
-  }
+  // Geçmiş (yorum, etkinlik) belleğe yüklenmez: iş açıldığında sorgulanır (history.forTask).
+  // Bellekteki diziler yalnız henüz yazılmamış yeni kayıtları tutar; her yazımdan sonra boşaltılır.
   if (migrate) for (const name of HISTORY) data[name].sort((a, b) => (b.created || 0) - (a.created || 0));
 
   // ---- Yazma ----
@@ -205,7 +202,12 @@ export function openStore(file) {
       db.exec('COMMIT');
       for (const [name, , h] of changed) written.set(name, h);
       for (const name of staleDocs) written.delete(name);
-      for (const [, item] of history) saved.add(item);
+      for (const [kind, item] of history) {
+        saved.add(item);
+        if (kind === 'activities') writtenActivities.push(item.kind);
+      }
+      // Yazılan geçmiş bellekten çıkarılır
+      for (const name of HISTORY) if (data[name].length) data[name] = data[name].filter((x) => !saved.has(x));
     } catch (err) {
       db.exec('ROLLBACK');
       throw err;
@@ -232,6 +234,27 @@ export function openStore(file) {
       throw Error(`Veri taşıma doğrulanamadı (iş ${got.tasks}/${expectTasks}, arşiv ${got.archive}/${expectArchive}, geçmiş ${got.history}/${expectHistory}). Yedek: ${copy}`);
     }
   }
+
+  /** Geçmiş erişimi: tablodaki kayıtlar + henüz yazılmamış yeniler */
+  const historyQuery = db.prepare('SELECT json FROM history WHERE kind = ? AND ws = ? AND task = ? ORDER BY created DESC');
+  const historyHas = db.prepare('SELECT 1 FROM history WHERE kind = ? AND id = ?');
+  const history = {
+    /** Bir işin yorumları ya da geçmişi, en yeni önce */
+    forTask(ws, task, kind) {
+      const fresh = data[kind].filter((x) => x.workspace === ws && x.task === task);
+      const rows = historyQuery.all(kind, ws, task).map((r) => JSON.parse(r.json));
+      return [...fresh, ...rows].sort((a, b) => (b.created || 0) - (a.created || 0));
+    },
+    has(kind, id) {
+      return data[kind].some((x) => x.id === id) || !!historyHas.get(kind, id);
+    },
+    /** Son yazımlarda eklenen etkinlik türlerini verir ve sıfırlar */
+    takeActivityKinds() {
+      const out = writtenActivities;
+      writtenActivities = [];
+      return out;
+    },
+  };
 
   /** Arşiv erişimi: bellekteki son 45 gün + tablodaki eski kayıtlar */
   const archive = {
@@ -325,5 +348,5 @@ export function openStore(file) {
     return target;
   }
 
-  return { load: () => data, persist, monthOf, archive, blobs, sessions, loginStates, audit, backup, close: () => db.close(), db };
+  return { load: () => data, persist, monthOf, archive, history, blobs, sessions, loginStates, audit, backup, close: () => db.close(), db };
 }

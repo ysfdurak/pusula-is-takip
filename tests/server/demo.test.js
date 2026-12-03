@@ -116,7 +116,9 @@ test('süre dolunca alan, verisi ve oturumu silinir; sınır dolunca yeni alan a
   const { login, cookieOf, api, app, store } = await start({ DEMO_MAX_SANDBOXES: '1' });
   const ayse = cookieOf(await login(AYSE));
   const id = (await (await api(ayse)).json()).workspaces[0].id;
-  assert.ok(store.load().comments.some((c) => c.workspace === id));
+  // Yorumlar veritabanında (history tablosu), bellekte değil
+  const historyCount = () => store.db.prepare('SELECT COUNT(*) AS n FROM history WHERE ws = ?').get(id).n;
+  assert.ok(historyCount() > 0);
   const full = await login(CAN);
   assert.equal(full.status, 503);
   assert.match(await full.text(), /Demo şu an dolu/);
@@ -126,6 +128,7 @@ test('süre dolunca alan, verisi ve oturumu silinir; sınır dolunca yeni alan a
   assert.ok(!data.workspaces.some((w) => w.id === id));
   assert.ok(!data.states[id] && !data.members[id]);
   assert.ok(!['notifications', 'comments', 'activities', 'times'].some((k) => data[k].some((x) => x.workspace === id)));
+  assert.equal(historyCount(), 0);
   assert.equal((await api(ayse)).status, 401, 'oturum kapandı');
   // Yeniden giren yeni alan alır
   assert.equal((await login(AYSE)).status, 200);

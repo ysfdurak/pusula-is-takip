@@ -176,7 +176,10 @@ test('depo: eski düzen yedeklenip tablolara taşınır; kayıt yalnız değişe
   const data = store.load();
   assert.equal(data.revisions.w2, 5);
   assert.deepEqual(data.states.w1.tasks.map((t) => t.id), ['t1', 't2']);
-  assert.deepEqual(data.activities.map((a) => a.id), ['a1', 'a2']);
+  // Geçmiş belleğe yüklenmez; iş açıldığında sorgulanır
+  assert.deepEqual(data.activities, []);
+  assert.deepEqual(store.history.forTask('w1', 't1', 'activities').map((a) => a.id), ['a1']);
+  assert.ok(store.history.has('comments', 'c1'));
   // Kayıt: yalnız t1 satırı yazılır; yeni geçmiş kaydı eklenir
   data.states.w1.tasks[0].title = 'A2';
   data.states.w1.tasks[1].title = 'B-yazılmadı';
@@ -200,7 +203,8 @@ test('depo: eski düzen yedeklenip tablolara taşınır; kayıt yalnız değişe
   assert.deepEqual(again.archive.all('w1').map((t) => t.id).sort(), ['eski', 't2']);
   assert.equal(again.archive.removeOld('w1', 'eski').id, 'eski');
   assert.deepEqual(again.archive.all('w1').map((t) => t.id), ['t2']);
-  assert.deepEqual(d2.activities.map((a) => a.id), ['a3', 'a1', 'a2']);
+  assert.deepEqual(again.history.forTask('w1', 't1', 'activities').map((a) => a.id), ['a3', 'a1']);
+  assert.deepEqual(d2.activities, []);
   // Yeniden açılışta taşıma tekrarlanmaz
   assert.equal(readdirSync(join(dir, 'backups')).filter((f) => f.startsWith('tasima-oncesi-pusula-')).length, 1);
   again.close();

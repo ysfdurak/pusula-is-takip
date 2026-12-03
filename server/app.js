@@ -91,6 +91,7 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
     persist: store.persist,
     monthOf: store.monthOf,
     archive: store.archive,
+    history: store.history,
     newId: randomUUID,
     mailMode: () => (mailer ? 'live' : 'off'),
     profileFor: (email) => ({ email, name: names.get(email) || email.split('@')[0], department: '' }),
@@ -511,11 +512,11 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         }
         const demoError = body.action === 'member' ? demo?.memberError(body.id, body.email) : null;
         if (demoError) return json(res, 400, { error: demoError });
-        const activitiesBefore = store.load().activities.length;
+        store.history.takeActivityKinds();
         const result = service.post(email, body);
         // Ölçüm: kaydın ürettiği yeni geçmiş kayıtlarının türü (oluşturma, durum, düzenleme, engel); içerik yazılmaz
         if (body.action === 'save' || body.action === 'patch') {
-          for (const a of store.load().activities.slice(0, store.load().activities.length - activitiesBefore)) analytics.track(email, 'is:' + a.kind);
+          for (const kind of store.history.takeActivityKinds()) analytics.track(email, 'is:' + kind);
         } else if (['comment', 'attach'].includes(body.action)) analytics.track(email, 'is:' + body.action);
         if (['save', 'patch', 'restore', 'archive_days', 'member', 'policy', 'create', 'attach', 'detach'].includes(body.action)) {
           store.audit(email, body.action, body.action === 'member' ? `${body.email} · ${body.role}` : body.action === 'detach' ? body.file : body.reason || body.name || '');

@@ -44,9 +44,11 @@ export function memoryBlobs() {
 
 /**
  * @param {object} o
- * @param {() => object} o.load          tüm veri (workspaces, members, states, revisions, policies, notifications, comments, activities, times)
+ * @param {() => object} o.load          tüm veri (workspaces, members, states, revisions, policies, notifications, comments, activities
+ *   — sunucuda comments/activities yalnız henüz yazılmamış yeni kayıtları tutar; okuma `history` ile), times)
  * @param {(workspaceId?: string, opts?: {tasks?: {upsert: object[], remove: string[]}, archive?: {add: object[], remove: string[]}}) => void} o.persist
  *   değişiklikleri kalıcı yap: alan verilirse yalnız o alan; `tasks`/`archive` yalnız değişen iş satırları
+ * @param {{forTask: Function, has: Function}} [o.history]  yorum/geçmiş sorgusu (sunucu: veritabanı)
  * @param {(task: object) => string} [o.monthOf]  arşiv satırının ayı (depo bölümlemesi için)
  * @param {() => string} o.newId
  * @param {() => 'demo'|'off'|'live'} [o.mailMode]
@@ -68,7 +70,15 @@ export function createWorkspaceService({
   maxFileBytes = 5 * 1024 * 1024,
   monthOf = (t) => new Date(t.archivedAt || 0).toISOString().slice(0, 7),
   archive = null,
+  history = null,
 }) {
+  // Geçmiş erişimi: sunucuda veritabanından (server/store.js), tarayıcı demosunda bellekteki dizilerden
+  const hist = history
+    ? { forTask: (d, ws, task, kind) => history.forTask(ws, task, kind), has: (d, kind, id) => history.has(kind, id) }
+    : {
+        forTask: (d, ws, task, kind) => d[kind].filter((x) => x.workspace === ws && x.task === task).sort((a, b) => b.created - a.created),
+        has: (d, kind, id) => d[kind].some((x) => x.id === id),
+      };
   // Arşiv erişimi: sunucuda eski aylar diskte (server/store.js), tarayıcı demosunda hepsi bellekte
   const archiveAll = (d, ws) => (archive ? archive.all(ws) : d.archives[ws] || []);
   // ---- Ölçek yardımcıları (yük testi, Aralık 2026) ----
@@ -327,8 +337,8 @@ export function createWorkspaceService({
     // İş ayrıntısı: yalnız yorum, geçmiş ve dosyalar (tüm alan yeniden gönderilmez)
     if (taskId && opts.detail) {
       return structuredClone({
-        comments: forTask(demoData.comments),
-        activities: forTask(demoData.activities),
+        comments: hist.forTask(demoData, workspaceId, taskId, 'comments'),
+        activities: hist.forTask(demoData, workspaceId, taskId, 'activities'),
         files: forTask(demoData.files),
         fileCounts: Object.fromEntries(Object.entries(demoData.files.filter((f) => f.workspace === workspaceId && taskIds.has(f.task)).reduce((acc, f) => ((acc[f.task] = (acc[f.task] || 0) + 1), acc), {}))),
       });
@@ -353,8 +363,8 @@ export function createWorkspaceService({
             (role === 'owner' || notification.recipient === actor),
         )
         .slice(0, 100),
-      comments: forTask(demoData.comments),
-      activities: forTask(demoData.activities),
+      comments: taskId ? hist.forTask(demoData, workspaceId, taskId, 'comments') : [],
+      activities: taskId ? hist.forTask(demoData, workspaceId, taskId, 'activities') : [],
       files: taskId ? wsFiles.filter((f) => f.task === taskId).sort((a, b) => b.created - a.created) : [],
       fileCounts: cached(demoData, workspaceId, actor + '|fileCounts', () =>
         wsFiles.filter((f) => taskIds.has(f.task)).reduce((acc, f) => ((acc[f.task] = (acc[f.task] || 0) + 1), acc), {}),
@@ -383,7 +393,7 @@ export function createWorkspaceService({
     const task = archiveAll(d, ws).find((t) => t.id === id);
     if (!task || !canAccessTask(task, st, actor, role)) throw Error('Bu işe erişimin yok.');
     const of = (list) => list.filter((x) => x.workspace === ws && x.task === id).sort((a, b) => b.created - a.created);
-    return structuredClone({ archivedTask: task, comments: of(d.comments), activities: of(d.activities), files: of(d.files) });
+    return structuredClone({ archivedTask: task, comments: hist.forTask(d, ws, id, 'comments'), activities: hist.forTask(d, ws, id, 'activities'), files: of(d.files) });
   }
 
   function post(actor, request) {
@@ -801,7 +811,7 @@ export function createWorkspaceService({
       if (request.body.length > 5000 || String(request.requestId || '').length > 100) {
         throw Error('Yorum çok uzun (en fazla 5.000 karakter).');
       }
-      if (!demoData.comments.some((comment) => comment.id === request.requestId)) {
+      if (!hist.has(demoData, 'comments', request.requestId)) {
         demoData.comments.unshift({
           id: request.requestId,
           workspace: request.id,
@@ -810,8 +820,9 @@ export function createWorkspaceService({
           body: request.body,
           created: now,
         });
-        const previousCommenters = demoData.comments
-          .filter((c) => c.workspace === request.id && c.task === targetTask.id && c.id !== request.requestId)
+        const previousCommenters = hist
+          .forTask(demoData, request.id, targetTask.id, 'comments')
+          .filter((c) => c.id !== request.requestId)
           .map((c) => c.author);
         notify(
           targetTask,
