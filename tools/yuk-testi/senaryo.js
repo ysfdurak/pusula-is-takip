@@ -37,12 +37,14 @@ const cakisma = new Counter('cakisma'); // "Kayıt değişti": başkası aynı a
 const hata = new Counter('hata'); // 5xx, zaman aşımı ya da beklenmeyen ret
 const kayitSuresi = new Trend('kayit_toplam_ms', true); // kullanıcının gördüğü: tazele + kaydet (+ çakışmada tekrar)
 
-const json = { 'Content-Type': 'application/json', Origin: HEDEF };
+// ORIGIN: uygulamanın kendi adresi (APP_URL). Ortak yük testi k6'yı kabın IP'sine doğrudan gönderir (HEDEF), ama
+// sunucu POST'ta kaynağın APP_URL olmasını ister; ikisi ayrı verilir. Verilmezse HEDEF kullanılır (eski davranış).
+const json = { 'Content-Type': 'application/json', Origin: __ENV.ORIGIN || HEDEF };
 const bekle = (a, b) => sleep(a + Math.random() * (b - a));
 const sec = (x) => x[Math.floor(Math.random() * x.length)];
 
-function istek(yontem, yol, govde, islem, okuGovde = true) {
-  const p = { tags: { islem }, headers: govde ? json : undefined, responseType: okuGovde ? 'text' : 'none', timeout: '30s' };
+function istek(yontem, yol, govde, islem, okuGovde = true, ek = {}) {
+  const p = Object.assign({ tags: { islem }, headers: govde ? json : undefined, responseType: okuGovde ? 'text' : 'none', timeout: '30s' }, ek);
   const res = yontem === 'GET' ? http.get(HEDEF + yol, p) : http.post(HEDEF + yol, JSON.stringify(govde), p);
   if (res.status === 0 || res.status >= 500 || (res.status >= 400 && res.status !== 409)) {
     hata.add(1, { islem, durum: String(res.status) });
@@ -155,8 +157,9 @@ export default function () {
   const jar = http.cookieJar();
   jar.clear(HEDEF);
   // Giriş (test sunucusu AUTH_MODE=dev: yalnız localhost'ta açılır, üretimde kapalı)
-  const g = istek('GET', `/auth/dev?email=${encodeURIComponent(k.email)}`, null, 'giris', false);
-  check(g, { 'giriş': (r) => r.status === 200 });
+  // Yönlendirme izlenmez: hedef APP_URL'ye (yayımlanan porta) gider; çerez zaten bu yanıtta gelir
+  const g = istek('GET', `/auth/dev?email=${encodeURIComponent(k.email)}`, null, 'giris', false, { redirects: 0 });
+  check(g, { 'giriş': (r) => r.status === 200 || r.status === 302 });
   istek('GET', '/api/workspace', null, 'alanlar', false);
   elde = null;
   KIM = k.email;
