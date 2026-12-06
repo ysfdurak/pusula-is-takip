@@ -52,6 +52,7 @@ import { applyDelta, makePatch } from './shared/statePatch.js';
 import { buildDashboardStats, dueTime } from './lib/dashboardStats.js';
 import { formatDateTime, fromDateTimeInput, newId, toDateTimeInput, todayKey } from './lib/format.js';
 import { prepareUpload } from './lib/upload.js';
+import { matchMember, minutesDescription, takePendingMinutes } from './lib/minutesImport.js';
 import { formatBytes } from './components/TaskAttachments.jsx';
 import { NAV_ITEMS, ROLE_LABELS, TASK_STATUS_LABELS } from './lib/labels.js';
 import {
@@ -954,6 +955,22 @@ export function App({ demo = false, preview = false }) {
       setBusy(false);
     }
   }
+  // Toplantı tutanağından gelen aksiyonlar: yükleme bitince onay penceresi açılır.
+  let minutesChecked = useRef(false);
+  useEffect(() => {
+    if (loading || minutesChecked.current || !workspace.tasks) return;
+    minutesChecked.current = true;
+    let pending = takePendingMinutes();
+    if (!pending) return;
+    if (!canWrite) {
+      setError('Tutanaktaki aksiyonları iş olarak açmak için düzenleme yetkisi gerekir.');
+      return;
+    }
+    openModal('minutes', {
+      ...pending,
+      items: pending.items.map((item) => ({ ...item, assignee: matchMember(item.owner, assignableMembers) })),
+    });
+  }, [loading, workspace, canWrite]);
   async function createQuickTask(e) {
     if (busy || !canWrite) {
       throw Error('Şu anda iş eklenemiyor.');
@@ -1092,7 +1109,34 @@ export function App({ demo = false, preview = false }) {
     let r = (e) => String(form.get(e) || '');
     let { type: i, item: member } = modal;
     try {
-      if (i === 'resetDemo' && preview) {
+      if (i === 'minutes') {
+        let created = member.items
+          .map((item, k) => ({ item, k }))
+          .filter(({ k }) => form.get('sec-' + k) === 'on')
+          .map(({ item, k }) => {
+            let assignee = r('atama-' + k);
+            let task = buildQuickTask(
+              { title: r('baslik-' + k) || item.title, assignment: assignee || 'none', date: r('termin-' + k) },
+              workspace,
+              assignableMembers.map((m) => m.email),
+              user,
+              '',
+              newId(),
+              newId,
+              Date.now(),
+            );
+            task.description = minutesDescription(member, item);
+            task.teamId = teamScope === 'all' ? '' : teamScope;
+            return task;
+          });
+        if (!created.length) {
+          throw Error('Açılacak en az bir aksiyon seç.');
+        }
+        await saveState({ ...workspace, tasks: [...workspace.tasks, ...created] });
+        await refresh();
+        navigate('tasks');
+        setToast(created.length + ' aksiyon iş olarak açıldı');
+      } else if (i === 'resetDemo' && preview) {
         resetDemoData();
         window.location.reload();
         return;

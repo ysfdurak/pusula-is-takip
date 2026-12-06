@@ -79,7 +79,9 @@ export function ModalHost() {
           <div>
             <span className="eyebrow">{modal.type === 'task' ? 'İŞİ NETLEŞTİR' : 'PUSULA'}</span>
             <h2 id="modal-title">
-              {modal.type === 'task'
+              {modal.type === 'minutes'
+                ? 'Tutanaktan iş aç'
+                : modal.type === 'task'
                 ? workspace.tasks.some((task) => task.id === modal.item.id)
                   ? 'İşi düzenle'
                   : 'Yeni iş oluştur'
@@ -148,6 +150,47 @@ export function ModalHost() {
               <p className="form-sync-note">
                 Ekipte yeni değişiklik var. Formun korunuyor; kaydederken güncel değerlerle karşılaştırılacak.
               </p>
+            )}
+            {modal.type === 'minutes' && (
+              <div className="minutes-import">
+                <p className="form-intro">
+                  {(modal.item.meeting || 'Toplantı tutanağı') +
+                    (modal.item.meetingDate ? ' (' + modal.item.meetingDate.split('-').reverse().join('.') + ')' : '') +
+                    ' tutanağından ' +
+                    modal.item.items.length +
+                    ' aksiyon geldi. Açmak istediklerini seç; sorumluyu ekipten biriyle eşleştir. Eşleşmeyenler atanmamış iş olarak açılır, tutanaktaki ad işin tarifine yazılır.'}
+                </p>
+                {modal.item.items.map((item, k) => (
+                  <fieldset className="minutes-row" key={k}>
+                    <legend className="sr-only">{'Aksiyon ' + (k + 1)}</legend>
+                    <label className="check-label">
+                      <input type="checkbox" name={'sec-' + k} defaultChecked={!item.done} />
+                      {item.done ? ' Tamamlanmış olarak işaretli (yine de aç)' : ' Bu aksiyonu iş olarak aç'}
+                    </label>
+                    <label className="form-label">
+                      İş
+                      <input name={'baslik-' + k} defaultValue={item.title} maxLength={200} />
+                    </label>
+                    <div className="form-two">
+                      <label className="form-label">
+                        {'Sorumlu' + (item.owner ? ' (tutanakta: ' + item.owner + ')' : '')}
+                        <select name={'atama-' + k} defaultValue={item.assignee || ''}>
+                          <option value="">Atanmamış</option>
+                          {assignableMembers.map((m) => (
+                            <option value={m.email} key={m.email}>
+                              {m.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="form-label">
+                        Termin
+                        <input type="date" name={'termin-' + k} defaultValue={item.date} />
+                      </label>
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
             )}
             {modal.type === 'group' && (
               <TeamEditor
@@ -1215,7 +1258,9 @@ export function ModalHost() {
                 {busy ? <LoaderCircleIcon size={16} className="spin" /> : <CheckIcon size={16} />}{' '}
                 {busy
                   ? 'Kaydediliyor…'
-                  : modal.type === 'complete'
+                  : modal.type === 'minutes'
+                    ? 'Seçilenleri iş olarak aç'
+                    : modal.type === 'complete'
                     ? 'Tamamla'
                     : modal.type === 'resetDemo'
                       ? preview

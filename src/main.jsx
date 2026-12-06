@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.jsx';
 import { PreviewSetup } from './components/PreviewSetup.jsx';
 import { configurePreview, previewNeedsSetup } from './demo/demoServer.js';
+import { stashMinutesFromLocation } from './lib/minutesImport.js';
 
 // Derleme modları:
 //   (varsayılan)   tasarım demosu: örnek verilerle, tarayıcı içi örnek sunucu
@@ -13,6 +14,8 @@ const mode = import.meta.env.MODE;
 const demo = mode !== 'pilot';
 const preview = mode === 'preview';
 if (preview) configurePreview();
+// Tutanaktan gelen aksiyonlar (#tutanak=…) giriş yönlendirmesinde kaybolmasın diye oturuma alınır.
+stashMinutesFromLocation();
 
 function Root() {
   const [ready, setReady] = useState(!previewNeedsSetup());

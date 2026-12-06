@@ -133,3 +133,5 @@
   .topbar-actions .icon-button::after { content: ''; position: absolute; inset: -7px; }
   .mobile-brand select { min-height: 44px; }
 }
+
+.minutes-row{border:1px solid var(--line);border-radius:8px;margin:0 0 14px;padding:14px 14px 0}.minutes-row .check-label{margin-bottom:12px}
