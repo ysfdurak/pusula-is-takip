@@ -6,7 +6,7 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 | Alan | Değer |
 |---|---|
 | **Sürüm** | 0.7.1 |
-| **Son doğrulama** | 2026-12-01 · GitHub proje denetim kaydı (GH-001…038) gözden geçirmesi, CI yeşil |
+| **Son doğrulama** | 2026-12-06 · Tutanaktan iş aç (`#tutanak=`): 118 test geçti (6 yeni), demo derlemesinde tarayıcı testi (390/1350 px) temiz |
 | **Test** | `npm test` + statik denetim (JWKS imza doğrulama, yetki matrisi) |
 | **Demo** | https://pusula.ysfdurak.com/ |
 | **Yayın** | VPS, Docker Compose + Caddy (ters vekil); elle `docker compose up -d`; tanıtım GitHub Pages |

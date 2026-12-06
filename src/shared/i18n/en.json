@@ -1179,5 +1179,18 @@
  "Bağlantı yok, değişiklik kaydedilmedi. Bağlantı gelince tekrar dene; yazdığın metin silinmedi.": "No connection, the change was not saved. Try again when you're back online; what you typed is still there.",
  "Sunucudan beklenmeyen bir yanıt geldi. Değişiklik kaydedilmemiş olabilir; biraz sonra sayfayı yenileyip kontrol et.": "The server sent an unexpected response. The change may not have been saved; refresh the page in a moment and check.",
  "Takvimde olmayan bir gün: {0}. Ayın gün sayısını kontrol et.": "That day does not exist: {0}. Check how many days the month has.",
- "Termin yılı {0} ile {1} arasında olmalı (yazılan: {2}).": "The due year must be between {0} and {1} (entered: {2})."
+ "Termin yılı {0} ile {1} arasında olmalı (yazılan: {2}).": "The due year must be between {0} and {1} (entered: {2}).",
+ "Tutanaktaki aksiyonları iş olarak açmak için düzenleme yetkisi gerekir.": "You need edit rights to open the meeting actions as tasks.",
+ "Açılacak en az bir aksiyon seç.": "Select at least one action to open.",
+ " aksiyon iş olarak açıldı": " actions opened as tasks",
+ "Toplantı tutanağından açıldı": "Opened from meeting minutes",
+ "Tutanaktaki sorumlu: ": "Owner in the minutes: ",
+ "Tutanaktan iş aç": "Open tasks from minutes",
+ "Toplantı tutanağı": "Meeting minutes",
+ " tutanağından ": " minutes: ",
+ " aksiyon geldi. Açmak istediklerini seç; sorumluyu ekipten biriyle eşleştir. Eşleşmeyenler atanmamış iş olarak açılır, tutanaktaki ad işin tarifine yazılır.": " actions received. Choose the ones to open and match each owner to a team member. Unmatched ones open unassigned; the name from the minutes goes into the task description.",
+ "Aksiyon ": "Action ",
+ " Tamamlanmış olarak işaretli (yine de aç)": " Marked as done (open anyway)",
+ " Bu aksiyonu iş olarak aç": " Open this action as a task",
+ "Seçilenleri iş olarak aç": "Open selected as tasks"
 }
