@@ -11,6 +11,9 @@ import { AppBridge, PostMessageTransport, getToolUiResourceUri } from '@modelcon
 const $log = document.getElementById('log');
 const log = (text) => $log.prepend(Object.assign(document.createElement('div'), { textContent: text }));
 
+// ?lang=en: Claude İngilizce açılmış gibi (yerel ayar en-US ve araç çağrısında dil: 'en').
+const LANG = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'tr';
+
 async function main() {
   const token = document.getElementById('token').value.trim();
   const client = new Client({ name: 'pusula-deneme-host', version: '1.0.0' });
@@ -33,7 +36,7 @@ async function main() {
     client,
     { name: 'pusula-deneme-host', version: '1.0.0' },
     { serverTools: {}, updateModelContext: { text: {} }, message: { text: {} } },
-    { hostContext: { theme: 'light', locale: 'tr-TR', timeZone: 'Europe/Istanbul', platform: 'web' } },
+    { hostContext: { theme: 'light', locale: LANG === 'en' ? 'en-US' : 'tr-TR', timeZone: 'Europe/Istanbul', platform: 'web' } },
   );
   bridge.onmessage = async ({ content }) => {
     log('Arayüz sohbete mesaj gönderdi → ' + content.map((c) => c.text).join(' '));
@@ -47,8 +50,9 @@ async function main() {
     if (height) iframe.style.height = Math.min(height, 900) + 'px';
   };
   bridge.oninitialized = async () => {
-    const result = await client.callTool({ name: 'panom', arguments: {} });
-    await bridge.sendToolInput({ arguments: {} });
+    const args = LANG === 'en' ? { dil: 'en' } : {};
+    const result = await client.callTool({ name: 'panom', arguments: args });
+    await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     log('panom aracı çağrıldı → ' + (result.content?.[0]?.text || '').split('\n')[0]);
   };
