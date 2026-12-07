@@ -27,6 +27,8 @@ Telefon kamerasıyla okutun; uygulama tarayıcıda açılır, kurulum gerekmez. 
 ![Benim panom](docs/img/benim-panom.png)
 
 
+**Proje dokümanı:** kararlar, alternatifler, ders biçiminde kod turu (tek çekirdek, iş bazlı kayıt, OAuth, yük testi, iki dil), sorun giderme ve alıştırmalar: [docs/PROJE.md](docs/PROJE.md).
+
 **Projeyi anlatırken:** Mülakatta sorulabilecek 10 soru, kısa cevaplar ve verilen kararlar (sorun → karar → bedel): [docs/MULAKAT.md](docs/MULAKAT.md).
 
 ## Ne çözer?

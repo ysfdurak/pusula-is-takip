@@ -36,7 +36,7 @@ Sözlüğe eklenmeyen metin İngilizce arayüzde Türkçe görünür; bir şey b
 - **Metne göre karar veren kod yazma.** Örn. `err.message.includes('Kayıt değişti')` İngilizcede çalışmaz, çünkü o dizgi de çevrilir. Durum kodu, kimlik ya da iki dili de tanıyan bir düzenli ifade kullan (`/Kayıt değişti|The record changed/`).
 - Sözlükteki metin bir `aria-label` ise, onu arayan `querySelector` dizgisinin de çevirisi olmalı (ör. `[aria-label="Hızlı iş adı"]`).
 - Kişi adları ve kullanıcının yazdığı içerik çevrilmez.
-- MCP araçlarının yanıtları ve Claude içindeki pano (MCP App) şimdilik Türkçe; e-postalar da Türkçe.
+- MCP araçlarının yanıtları ve Claude içindeki pano (MCP App) 7 Aralık 2026'dan beri `dil` girdisiyle (ya da bağlantı adresindeki `?lang=en` ile) İngilizce de olabilir; ayrıntı [CHANGELOG.md](../CHANGELOG.md). E-postalar Türkçe.
 
 ## Test
 
