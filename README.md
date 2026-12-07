@@ -107,6 +107,7 @@ Pilot sunucusu hazır: Microsoft hesabıyla giriş, SQLite veritabanı, Outlook 
 
 - [Demo senaryoları](docs/DEMO_SENARYOLARI.md)
 - [MCP kapısı ve Claude bağlantısı](docs/MCP.md)
+- MCP dizinleri: resmî MCP Registry kaydı `server.json` (`io.github.ysfdurak/pusula`), yayın `.github/workflows/mcp-kayit.yml` ile elle (Actions → MCP Registry kaydı → Run workflow); Glama ve PulseMCP kaydı bu listeden kendiliğinden alır.
 - [Sunucu kurulumu: VPS, Google girişi, Claude](docs/SUNUCU_KURULUMU.md)
 - [İngilizce arayüz ve çeviri](docs/CEVIRI.md)
 - [Mimari, API sözleşmesi ve sınırlar](docs/MIMARI_VE_SINIRLAR.md)

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ysfdurak/pusula",
+  "title": "Pusula – Team Task Tracker",
+  "description": "Team task tracker: overdue work, blockers, workload; create and update tasks. Turkish UI.",
+  "version": "0.7.1",
+  "websiteUrl": "https://pusula.ysfdurak.com/?lang=en",
+  "repository": {
+    "url": "https://github.com/ysfdurak/pusula-is-takip",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://pusula.ysfdurak.com/mcp"
+    }
+  ]
+}
