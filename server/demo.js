@@ -40,7 +40,7 @@ export function createDemoSandboxes({ store, ttlDays = 7, max = 300, log = () =>
     const swap = (value) => JSON.parse(JSON.stringify(value).replaceAll(OWNER.email, user.email).replaceAll(OWNER.name, name));
     const scoped = (list) => swap(list.filter((x) => x.workspace === 'design')).map((x) => ({ ...x, id: `${id}-${x.id}`, workspace: id }));
 
-    data.workspaces.push({ id, name: dataset === 'portfoy' ? sample.workspaces[0].name : `Demo · ${name}`, demo: { owner: user.email, created: now } });
+    data.workspaces.push({ id, name: dataset === 'portfoy' ? sample.workspaces[0].name : `Demo · ${name}`, demo: { owner: user.email, created: now, lang: lang === 'en' ? 'en' : 'tr' } });
     data.members[id] = swap(sample.members.design).map((m) => ({ ...m, active: 1, mail_enabled: 0, oid: m.email === user.email ? user.oid || '' : '' }));
     data.states[id] = swap(sample.states.design);
     data.revisions[id] = 0;

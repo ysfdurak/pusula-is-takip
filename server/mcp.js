@@ -13,6 +13,8 @@ import { z } from 'zod';
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from '@modelcontextprotocol/ext-apps/server';
 import { createTaskCommands } from '../src/shared/taskCommands.js';
 import { summaryText } from '../src/shared/board.js';
+import { EN } from './i18n.js';
+import { translateText, translateDeep } from '../src/shared/i18n/translate.js';
 
 /** "Benim panom" MCP App'inin adresi: araç bu adresi gösterir, host sayfayı buradan okur. */
 export const BOARD_URI = 'ui://pusula/panom.html';
@@ -22,6 +24,12 @@ export const BOARD_URI = 'ui://pusula/panom.html';
 const ws = z.string().optional().describe('Workspace ID. Leave empty if the user has only one workspace.');
 const taskId = z.string().describe('Task ID ("id" in the result of isleri_listele or gundemim).');
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('Date as YYYY-MM-DD (e.g. 2026-11-20); end of day, Turkey time.');
+// Yanıt dili: araç girdisindeki `dil`, yoksa bağlantının varsayılanı (?lang=en ya da İngilizce açılmış demo alanı), yoksa Türkçe.
+const lang = z.enum(['tr', 'en']).optional().describe('Language of messages and labels in the result: "en" for English, "tr" for Turkish. Use "en" when the user writes in English. Task titles and comments stay as they were entered.');
+// Çevrilmeyen alanlar: kimlikler, e-postalar ve makine değerleri (durum, öncelik kodları).
+const KEEP = new Set(['id', 'isId', 'maddeId', 'email', 'sorumlu', 'sorumlular', 'durum', 'oncelik', 'workspace', 'calismaAlani', 'kullanici', 'kind', 'status', 'rol', 'role']);
+const toLang = (dil, value) => (dil === 'en' ? translateDeep(EN, value, KEEP) : value);
+const msgLang = (dil, text) => (dil === 'en' ? translateText(EN, text) : text);
 const people = z.array(z.string()).describe('Assignee e-mail addresses. Use "ben" for the user themself. An empty list removes all assignees.');
 
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
@@ -127,16 +135,18 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
   const commands = createTaskCommands(service, { newId });
 
   /** Her istek için yeni sunucu: kimlik isteğe bağlıdır, istekler arasında durum tutulmaz (stateless). */
-  function buildServer(actor) {
+  function buildServer(actor, defaultLang = 'tr') {
+    const dilOf = (args) => args?.dil || defaultLang;
     const server = new McpServer(
       { name: 'pusula', version: '0.8.0' },
-      { instructions: 'Pusula is a team and task tracker (Turkish interface; task data and error messages are in Turkish). Dates use Turkey time. Users only see and change tasks they have permission for. If an action is refused, pass the error message to the user as it is. Reply in the user\'s language.' },
+      { instructions: 'Pusula is a team and task tracker. Every tool takes an optional "dil" argument: pass "en" when the user writes in English so that labels, summaries and error messages come back in English (task titles and comments stay as entered). Field names in results are Turkish (e.g. baslik = title, termin = due date, sorumlular = assignees, geciken = overdue). Dates use Turkey time. Users only see and change tasks they have permission for. If an action is refused, pass the error message to the user as it is. Reply in the user\'s language.' },
     );
     for (const [name, title, description, inputSchema, annotations, run] of TOOLS) {
       // SDK 2: girdi şeması ham alan nesnesi değil, z.object(...) olmalı.
-      server.registerTool(name, { title, description, inputSchema: z.object(inputSchema), annotations }, async (args) => {
+      server.registerTool(name, { title, description, inputSchema: z.object({ ...inputSchema, dil: lang }), annotations }, async (args) => {
+        const dil = dilOf(args);
         try {
-          const result = run(commands, actor, args);
+          const result = toLang(dil, run(commands, actor, args));
           onTool(actor, name);
           if (!annotations.readOnlyHint) {
             audit(actor, 'mcp:' + name, args.isId || args.baslik || '');
@@ -146,15 +156,15 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
         } catch (err) {
           // İş kuralı hataları (Error) kullanıcıya gösterilir; beklenmeyenler gösterilmez (web kapısıyla aynı kural).
           if (err instanceof Error && err.constructor === Error) {
-            return { isError: true, content: [{ type: 'text', text: err.message }] };
+            return { isError: true, content: [{ type: 'text', text: msgLang(dil, err.message) }] };
           }
           log(`MCP hatası (${name}): ${err?.stack || err}`);
-          return { isError: true, content: [{ type: 'text', text: 'İstek işlenemedi.' }] };
+          return { isError: true, content: [{ type: 'text', text: msgLang(dil, 'İstek işlenemedi.') }] };
         }
       });
     }
-    registerBoard(server, actor);
-    registerExtras(server, actor);
+    registerBoard(server, actor, dilOf);
+    registerExtras(server, actor, dilOf);
     return server;
   }
 
@@ -163,7 +173,7 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
    * Arayüzü destekleyen istemcide (Claude) etkileşimli pano açılır; desteklemeyende aynı veri metin olarak döner.
    * Veri `gundemim` ile aynı komuttan (myAgenda → agendaFor) gelir: sabah özeti, web ve Claude aynı sayıyı gösterir.
    */
-  function registerBoard(server, actor) {
+  function registerBoard(server, actor, dilOf) {
     registerAppTool(
       server,
       'panom',
@@ -171,19 +181,21 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
         title: 'Show my board',
         description:
           'Shows the user\'s Pusula board interactively: overdue tasks and tasks due today and this week; for team managers, team tasks waiting for an assignee. The user can start and complete tasks from the board. Use it for requests like "show my board" or "let\'s look at my tasks"; if only information is needed, gundemim is enough.',
-        inputSchema: z.object({ calismaAlani: ws }),
+        inputSchema: z.object({ calismaAlani: ws, dil: lang }),
         annotations: READ,
         _meta: { ui: { resourceUri: BOARD_URI } },
       },
       async (args) => {
+        const dil = dilOf(args);
         try {
           const calismaAlani = commands.resolveWorkspace(actor, args.calismaAlani);
-          const data = { calismaAlani, kullanici: actor, ...commands.myAgenda(actor, { calismaAlani }) };
+          const data = toLang(dil, { calismaAlani, kullanici: actor, ...commands.myAgenda(actor, { calismaAlani }) });
+          if (dil === 'en') data.dil = 'en';
           return { structuredContent: data, content: [{ type: 'text', text: summaryText(data) }] };
         } catch (err) {
-          if (err instanceof Error && err.constructor === Error) return { isError: true, content: [{ type: 'text', text: err.message }] };
+          if (err instanceof Error && err.constructor === Error) return { isError: true, content: [{ type: 'text', text: msgLang(dil, err.message) }] };
           log(`MCP hatası (panom): ${err?.stack || err}`);
-          return { isError: true, content: [{ type: 'text', text: 'İstek işlenemedi.' }] };
+          return { isError: true, content: [{ type: 'text', text: msgLang(dil, 'İstek işlenemedi.') }] };
         }
       },
     );
@@ -203,14 +215,15 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
   }
 
   /** Geri bildirim (herkes) ve kullanım özeti (yalnızca yönetici). */
-  function registerExtras(server, actor) {
-    const reply = (fn) => {
+  function registerExtras(server, actor, dilOf) {
+    const reply = (fn, args) => {
+      const dil = dilOf(args);
       try {
-        return { content: [{ type: 'text', text: JSON.stringify(fn(), null, 2) }] };
+        return { content: [{ type: 'text', text: JSON.stringify(toLang(dil, fn()), null, 2) }] };
       } catch (err) {
-        if (err instanceof Error && err.constructor === Error) return { isError: true, content: [{ type: 'text', text: err.message }] };
+        if (err instanceof Error && err.constructor === Error) return { isError: true, content: [{ type: 'text', text: msgLang(dil, err.message) }] };
         log(`MCP hatası: ${err?.stack || err}`);
-        return { isError: true, content: [{ type: 'text', text: 'İstek işlenemedi.' }] };
+        return { isError: true, content: [{ type: 'text', text: msgLang(dil, 'İstek işlenemedi.') }] };
       }
     };
     if (feedback) {
@@ -224,10 +237,11 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
             metin: z.string().max(2000).describe("The user's own words"),
             puan: z.number().int().min(1).max(5).optional().describe('Rating 1-5, if the user gave one'),
             iletisim: z.boolean().optional().describe('true if the user wants a reply by e-mail'),
+            dil: lang,
           }),
           annotations: WRITE,
         },
-        async (args) => reply(() => (onTool(actor, 'geri_bildirim_gonder'), feedback(actor, { message: args.metin, rating: args.puan, contact: args.iletisim === true, screen: 'claude' }))),
+        async (args) => reply(() => (onTool(actor, 'geri_bildirim_gonder'), feedback(actor, { message: args.metin, rating: args.puan, contact: args.iletisim === true, screen: 'claude' })), args),
       );
     }
     if (stats && isAdmin(actor)) {
@@ -237,17 +251,18 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
           title: 'Usage statistics (admin)',
           description:
             'Pusula administrators only: usage summary of the visitor demo workspaces: how many people tried it, how many came back, which features they used on the web and through Claude, the funnel and feedback (rating and text).',
-          inputSchema: z.object({}),
+          inputSchema: z.object({ dil: lang }),
           annotations: READ,
         },
-        async () => reply(() => stats()),
+        async (args) => reply(() => stats(), args),
       );
     }
   }
 
   /** /mcp isteğini işler. `actor` kimliği doğrulanmış kullanıcının e-postasıdır. */
-  async function handle(req, res, actor, body) {
-    const server = buildServer(actor);
+  /** `defaultLang`: araç girdisinde `dil` yoksa kullanılan yanıt dili. */
+  async function handle(req, res, actor, body, defaultLang = 'tr') {
+    const server = buildServer(actor, defaultLang);
     const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => {
       transport.close();

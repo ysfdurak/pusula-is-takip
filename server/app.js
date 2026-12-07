@@ -616,7 +616,10 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         // Bağlı uygulamalar sayfası için son kullanım ve araç adı (argümanlar yazılmaz).
         const grant = oauth?.verifyAccessToken(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''))?.grantId;
         if (grant) for (const m of Array.isArray(body) ? body : [body]) oauth.recordUse(grant, m?.method === 'tools/call' ? m.params?.name : null);
-        return await mcp.handle(req, res, email, body);
+        // Yanıt dili: bağlantı adresindeki ?lang=, yoksa demo alanının açıldığı dil (araç girdisindeki `dil` her ikisini de geçer).
+        const q = url.searchParams.get('lang');
+        const mcpLang = q === 'en' || q === 'tr' ? q : demo?.sandboxOf(email)?.demo?.lang || 'tr';
+        return await mcp.handle(req, res, email, body, mcpLang);
       } catch (err) {
         if (err.status) return json(res, err.status, { error: err.message });
         throw err;
@@ -624,7 +627,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     }
 
     // Arayüz (tek dosya)
-    if (req.method === 'GET' && (path === '/' || path === '/index.html')) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && (path === '/' || path === '/index.html')) {
       // Tek dosyalık derleme betiği satır içinde taşır ('unsafe-inline'); dış adrese bağlantı ve çerçevelenme kapalı.
       headers(res, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'", 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' });
       return sayfaGonder(req, res, sayfa);

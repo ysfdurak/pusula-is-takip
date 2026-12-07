@@ -5,14 +5,16 @@
 import { readFileSync } from 'node:fs';
 import { translateText, translateDeep } from '../src/shared/i18n/translate.js';
 
-const EN = JSON.parse(readFileSync(new URL('../src/shared/i18n/en.json', import.meta.url), 'utf8'));
+export const EN = JSON.parse(readFileSync(new URL('../src/shared/i18n/en.json', import.meta.url), 'utf8'));
 export const LANG_COOKIE = 'pusula_dil';
 
 export function langOf(req, url) {
   const q = url?.searchParams.get('lang');
   if (q === 'tr' || q === 'en') return q;
   const m = String(req.headers.cookie || '').match(/(?:^|;\s*)pusula_dil=(tr|en)/);
-  return m ? m[1] : 'tr';
+  if (m) return m[1];
+  // Seçim yoksa tarayıcının ilk dili: İngilizceyse İngilizce (ör. Claude bağlantısında açılan giriş sayfası), değilse Türkçe.
+  return /^\s*en\b/i.test(String(req.headers['accept-language'] || '')) ? 'en' : 'tr';
 }
 
 export const tx = (lang, s) => (lang === 'en' ? translateText(EN, s) : s);
