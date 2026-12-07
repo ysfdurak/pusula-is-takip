@@ -72,6 +72,13 @@ test('araç listesi ve yetki: üye olmayan anahtar sahibi reddedilir', async () 
   assert.deepEqual(tools.map((t) => t.name).sort(), [...MCP_TOOL_NAMES, ...ADMIN_TOOL_NAMES].sort());
   assert.equal(tools.find((t) => t.name === 'gundemim').annotations.readOnlyHint, true);
   assert.equal(tools.find((t) => t.name === 'is_olustur').annotations.readOnlyHint, false);
+  // Claude bağlayıcı dizini şartı: her aracın başlığı ve okuma/yazma ek açıklaması olmalı.
+  for (const t of tools) {
+    assert.ok(t.title && /^[\x20-\x7E–]+$/.test(t.title), `${t.name}: İngilizce başlık yok`);
+    assert.equal(typeof t.annotations?.readOnlyHint, 'boolean', `${t.name}: readOnlyHint yok`);
+    assert.equal(typeof t.annotations?.destructiveHint, 'boolean', `${t.name}: destructiveHint yok`);
+  }
+  assert.equal(tools.find((t) => t.name === 'sorumlu_ata').annotations.destructiveHint, true);
   // Ece'nin anahtarı var ama henüz Pusula üyesi değil
   await assert.rejects(connect(base, ECE_KEY), /403|erişimin/);
 });

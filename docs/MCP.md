@@ -132,3 +132,7 @@ Otomatik tarayıcı testi aynı host'u kullanır: `npm run test:mcp-app` (kurall
 - `server/oauth.js`: OAuth yetkilendirme sunucusu (keşif, kayıt, izin ekranı, anahtar, bağlı uygulamalar).
 - `src/shared/taskCommands.js`: komutlar. Yeni bir araç eklemek için önce buraya komut, sonra `server/mcp.js`'ye tanım eklenir.
 - Testler: `tests/unit/taskCommands.test.js`, `tests/unit/mcpBoard.test.js`, `tests/server/mcp.test.js` (gerçek sunucu + resmi MCP istemcisi), `tests/server/oauth.test.js` (resmi istemcinin OAuth akışı ve saldırı denemeleri), `tests/e2e/mcpApp.mjs` (tarayıcıda pano).
+
+## Dil
+
+Araç adları ve girdi alanları Türkçe (`gundemim`, `calismaAlani`); başlıklar, açıklamalar ve sunucu talimatı İngilizce. Claude Türkçe soruda da İngilizce açıklamayla doğru aracı seçer; görev verisi ve hata iletileri Türkçe döner, Claude kullanıcının dilinde cevap verir. Bağlayıcı dizini şartı gereği her aracın `title`, `readOnlyHint` ve `destructiveHint` değeri vardır (`tests/server/mcp.test.js` denetler).

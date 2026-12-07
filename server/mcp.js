@@ -17,69 +17,75 @@ import { summaryText } from '../src/shared/board.js';
 /** "Benim panom" MCP App'inin adresi: araç bu adresi gösterir, host sayfayı buradan okur. */
 export const BOARD_URI = 'ui://pusula/panom.html';
 
-const ws = z.string().optional().describe('Çalışma alanı kimliği. Kullanıcının tek çalışma alanı varsa boş bırak.');
-const taskId = z.string().describe('İşin kimliği (isleri_listele veya gundemim sonucundaki "id").');
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('Tarih, YYYY-AA-GG (ör. 2026-11-20). Türkiye saatiyle gün sonu kabul edilir.');
-const people = z.array(z.string()).describe('Sorumluların e-posta adresleri. Kullanıcının kendisi için "ben" yazılabilir. Boş liste sorumluyu kaldırır.');
+// Araç adları ve alan adları Türkçe kalır (mevcut bağlantılar bozulmasın); başlık ve açıklamalar İngilizce:
+// MCP dizinleri ve Claude bağlayıcı dizini İngilizce okunur, Claude Türkçe soruda da İngilizce açıklamayla doğru aracı seçer.
+const ws = z.string().optional().describe('Workspace ID. Leave empty if the user has only one workspace.');
+const taskId = z.string().describe('Task ID ("id" in the result of isleri_listele or gundemim).');
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('Date as YYYY-MM-DD (e.g. 2026-11-20); end of day, Turkey time.');
+const people = z.array(z.string()).describe('Assignee e-mail addresses. Use "ben" for the user themself. An empty list removes all assignees.');
 
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+// Mevcut değeri silip yerine yenisini yazan araç (ör. sorumluları tümüyle değiştirmek).
+const OVERWRITE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
 
 /**
- * Araç tanımları: ad, açıklama (Claude aracı buna bakarak seçer), girdi şeması ve hangi komutu çağırdığı.
+ * Araç tanımları: ad, başlık, açıklama (Claude aracı buna bakarak seçer), girdi şeması, ek açıklamalar ve hangi komutu çağırdığı.
  * Açıklamalar bilerek ayrıntılı: kötü açıklama, Claude'un yanlış aracı seçmesinin en sık nedenidir.
  */
 const TOOLS = [
-  ['calisma_alanlarim', 'Kullanıcının üyesi olduğu Pusula çalışma alanlarını, rolünü (owner = yönetici, editor = ekip üyesi, viewer = görüntüleyici), ekip ve proje adlarını listeler. Hangi alanı ya da ekibi kullanacağını bilemezsen önce bunu çağır.', {}, READ,
+  ['calisma_alanlarim', 'List my workspaces', 'Lists the Pusula workspaces the user belongs to, with their role (owner = manager, editor = team member, viewer = read-only), team names and project names. Call this first when you are not sure which workspace or team to use.', {}, READ,
     (c, actor) => c.listWorkspaces(actor)],
-  ['gundemim', 'Kullanıcının kendi gündemi: geciken işleri, bugün ve bu hafta termini olanlar; ekip yöneticisiyse ekibinde sorumlu bekleyen işler. "Bugün ne yapmalıyım", "gecikenlerim" gibi sorular için.', { calismaAlani: ws }, READ,
+  ['gundemim', 'My agenda', "The user's own agenda: overdue tasks and tasks due today and this week; for team managers, also team tasks waiting for an assignee. Use for questions like \"what should I do today\" or \"what is overdue\".", { calismaAlani: ws }, READ,
     (c, actor, a) => c.myAgenda(actor, a)],
-  ['isleri_listele', 'İşleri filtreleyerek listeler. Termine göre sıralı en fazla 200 iş döner; "toplam" tüm eşleşen sayısıdır.', {
+  ['isleri_listele', 'List tasks', 'Lists tasks with filters, sorted by due date. Returns at most 200 tasks; "toplam" is the total number of matches.', {
     calismaAlani: ws,
-    durum: z.enum(['acik', 'todo', 'doing', 'done', 'cancelled']).optional().describe('acik = tamamlanmamış ve iptal edilmemiş tüm işler'),
-    sorumlu: z.string().optional().describe('Sorumlunun e-postası ya da kullanıcının kendisi için "ben"'),
-    ekip: z.string().optional().describe('Ekip adı ya da kimliği'),
-    proje: z.string().optional().describe('Proje adı ya da kimliği'),
-    geciken: z.boolean().optional().describe('true ise yalnızca termini geçmiş açık işler'),
+    durum: z.enum(['acik', 'todo', 'doing', 'done', 'cancelled']).optional().describe('acik = every task that is neither done nor cancelled'),
+    sorumlu: z.string().optional().describe('Assignee e-mail, or "ben" for the user themself'),
+    ekip: z.string().optional().describe('Team name or ID'),
+    proje: z.string().optional().describe('Project name or ID'),
+    geciken: z.boolean().optional().describe('If true, only open tasks past their due date'),
     limit: z.number().int().min(1).max(200).optional(),
   }, READ, (c, actor, a) => c.listTasks(actor, a)],
-  ['is_detayi', 'Bir işin ayrıntısı: açıklama, kabul ölçütü, kontrol listesi (madde kimlikleriyle), son yorumlar ve tamamlanmak için eksik kalanlar.', { calismaAlani: ws, isId: taskId }, READ,
+  ['is_detayi', 'Get task details', 'Details of one task: description, acceptance criteria, checklist (with item IDs), recent comments and what is still missing before it can be completed.', { calismaAlani: ws, isId: taskId }, READ,
     (c, actor, a) => c.taskDetail(actor, a)],
-  ['ekip_durumu', 'Ekip panosundaki tablo: açık, geciken, sorumlu bekleyen, engelli ve onay bekleyen işler; zamanında tamamlama oranları; kişi başı iş yükü; önümüzdeki 7 günün terminleri. Yönetici özetleri için.', {
-    calismaAlani: ws, ekip: z.string().optional().describe('Ekip adı ya da kimliği; boşsa görünen tüm işler'),
+  ['ekip_durumu', 'Team status', 'The team dashboard: open, overdue, unassigned, blocked and awaiting-approval tasks; on-time completion rates; workload per person; due dates in the next 7 days. For manager summaries.', {
+    calismaAlani: ws, ekip: z.string().optional().describe('Team name or ID; empty means every task the user can see'),
   }, READ, (c, actor, a) => c.teamStatus(actor, a)],
-  ['engelleri_listele', 'Açık bir engel ya da bitmemiş ön koşul yüzünden duran işleri, engelleri ve çözüm sorumlularını listeler.', { calismaAlani: ws }, READ,
+  ['engelleri_listele', 'List blocked tasks', 'Lists tasks stopped by an open blocker or an unfinished prerequisite, with the blockers and who is responsible for clearing them.', { calismaAlani: ws }, READ,
     (c, actor, a) => c.listBlockers(actor, a)],
-  ['proje_durumu', 'Projelerin sağlığı: ilerleme yüzdesi, açık/geciken/engelli iş sayısı ve durum (late = gecikmede, risk = riskli, ontrack = yolunda, done = bitti).', { calismaAlani: ws }, READ,
+  ['proje_durumu', 'Project status', 'Project health: percent complete, number of open, overdue and blocked tasks, and status (late, risk, ontrack, done).', { calismaAlani: ws }, READ,
     (c, actor, a) => c.projectStatus(actor, a)],
-  ['is_olustur', 'Yeni iş açar. Sorumlu verilmezse iş sahipsiz kalır (ekip verilirse ekip havuzuna düşer). Sorumlulara atama bildirimi gider.', {
+  ['is_olustur', 'Create a task', 'Creates a new task. Without assignees the task stays unassigned (or goes to the team pool if a team is given). Assignees are notified.', {
     calismaAlani: ws,
-    baslik: z.string().min(1).max(4000),
-    aciklama: z.string().max(4000).optional(),
-    ekip: z.string().optional().describe('Ekip adı ya da kimliği (calisma_alanlarim sonucunda)'),
+    baslik: z.string().min(1).max(4000).describe('Task title'),
+    aciklama: z.string().max(4000).optional().describe('Description'),
+    ekip: z.string().optional().describe('Team name or ID (from calisma_alanlarim)'),
     sorumlular: people.optional(),
     termin: day.optional(),
     oncelik: z.enum(['low', 'normal', 'high', 'urgent']).optional(),
-    proje: z.string().optional().describe('Proje adı ya da kimliği (calisma_alanlarim sonucunda)'),
+    proje: z.string().optional().describe('Project name or ID (from calisma_alanlarim)'),
   }, WRITE, (c, actor, a) => c.createTask(actor, a)],
-  ['durum_degistir', 'İşin durumunu değiştirir: todo (yapılacak), doing (devam ediyor), done (tamamlandı), cancelled (iptal). "done" için tüm tamamlama koşulları sağlanmış olmalı; değilse eksikler hata olarak döner, kullanıcıya bunları söyle.', {
+  ['durum_degistir', 'Change task status', 'Changes the status of a task: todo, doing, done or cancelled. "done" requires every completion condition to be met; otherwise the missing items come back as an error, so tell the user what they are.', {
     calismaAlani: ws, isId: taskId, durum: z.enum(['todo', 'doing', 'done', 'cancelled']),
   }, WRITE, (c, actor, a) => c.changeStatus(actor, a)],
-  ['sorumlu_ata', 'İşin sorumlularını verilen listeyle DEĞİŞTİRİR (ekleme değil). Mevcut sorumluları korumak için onları da listeye yaz.', {
+  ['sorumlu_ata', 'Set assignees', 'REPLACES the assignees of a task with the given list (it does not add). To keep current assignees, include them in the list.', {
     calismaAlani: ws, isId: taskId, sorumlular: people,
-  }, WRITE, (c, actor, a) => c.assignTask(actor, a)],
-  ['termin_degistir', 'İşin terminini değiştirir. Gerekçe zorunludur ve iş geçmişine yazılır; ilk termin korunur. Gerekçeyi kullanıcıdan al, kendin uydurma.', {
-    calismaAlani: ws, isId: taskId, termin: day, gerekce: z.string().min(1).max(1000),
+  }, OVERWRITE, (c, actor, a) => c.assignTask(actor, a)],
+  ['termin_degistir', 'Change due date', 'Changes the due date of a task. A reason is required and written to the task history; the original due date is kept. Ask the user for the reason; never invent one.', {
+    calismaAlani: ws, isId: taskId, termin: day, gerekce: z.string().min(1).max(1000).describe('Reason for the change, in the user\'s words'),
   }, WRITE, (c, actor, a) => c.changeDue(actor, a)],
-  ['kontrol_maddesi_isaretle', 'İşin kontrol listesindeki bir maddeyi tamamlandı ya da tamamlanmadı olarak işaretler. Madde kimliği is_detayi sonucundadır.', {
-    calismaAlani: ws, isId: taskId, maddeId: z.string(), tamam: z.boolean(),
+  ['kontrol_maddesi_isaretle', 'Tick a checklist item', 'Marks an item on the task checklist as done or not done. The item ID is in the result of is_detayi.', {
+    calismaAlani: ws, isId: taskId, maddeId: z.string().describe('Checklist item ID'), tamam: z.boolean().describe('true = done'),
   }, WRITE, (c, actor, a) => c.toggleChecklistItem(actor, a)],
-  ['yorum_ekle', 'İşe yorum ekler. İşin ilgililerine bildirim gider.', {
-    calismaAlani: ws, isId: taskId, metin: z.string().min(1).max(5000),
+  ['yorum_ekle', 'Add a comment', 'Adds a comment to a task. People involved in the task are notified.', {
+    calismaAlani: ws, isId: taskId, metin: z.string().min(1).max(5000).describe('Comment text'),
   }, WRITE, (c, actor, a) => c.addComment(actor, a)],
 ];
 
 export const MCP_TOOL_NAMES = [...TOOLS.map(([name]) => name), 'panom', 'geri_bildirim_gonder'];
+/** Araç başlıkları (dizin ve testler için) */
+export const MCP_TOOL_TITLES = Object.fromEntries(TOOLS.map(([name, title]) => [name, title]));
 
 /** Bağlı uygulamalar sayfası için: aracın Türkçe adı ve okuma mı yazma mı olduğu. */
 export const MCP_TOOL_KINDS = {
@@ -124,11 +130,11 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
   function buildServer(actor) {
     const server = new McpServer(
       { name: 'pusula', version: '0.8.0' },
-      { instructions: 'Pusula, Türkçe bir iş ve ekip takip sistemidir. Tarihler Türkiye saatine göredir. Kullanıcı yalnızca yetkisi olan işleri görür ve değiştirebilir. Bir işlem reddedilirse hata mesajını kullanıcıya olduğu gibi aktar.' },
+      { instructions: 'Pusula is a team and task tracker (Turkish interface; task data and error messages are in Turkish). Dates use Turkey time. Users only see and change tasks they have permission for. If an action is refused, pass the error message to the user as it is. Reply in the user\'s language.' },
     );
-    for (const [name, description, inputSchema, annotations, run] of TOOLS) {
+    for (const [name, title, description, inputSchema, annotations, run] of TOOLS) {
       // SDK 2: girdi şeması ham alan nesnesi değil, z.object(...) olmalı.
-      server.registerTool(name, { description, inputSchema: z.object(inputSchema), annotations }, async (args) => {
+      server.registerTool(name, { title, description, inputSchema: z.object(inputSchema), annotations }, async (args) => {
         try {
           const result = run(commands, actor, args);
           onTool(actor, name);
@@ -162,9 +168,9 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
       server,
       'panom',
       {
-        title: 'Benim panom',
+        title: 'Show my board',
         description:
-          'Kullanıcının Pusula panosunu etkileşimli olarak gösterir: geciken, bugün ve bu hafta termini olan işler; ekip yöneticisiyse sorumlu bekleyen ekip işleri. Kullanıcı işleri panodan başlatıp tamamlayabilir. "Panomu göster", "işlerime bakalım" gibi istekler için bunu kullan; yalnızca bilgi gerekiyorsa gundemim yeterlidir.',
+          'Shows the user\'s Pusula board interactively: overdue tasks and tasks due today and this week; for team managers, team tasks waiting for an assignee. The user can start and complete tasks from the board. Use it for requests like "show my board" or "let\'s look at my tasks"; if only information is needed, gundemim is enough.',
         inputSchema: z.object({ calismaAlani: ws }),
         annotations: READ,
         _meta: { ui: { resourceUri: BOARD_URI } },
@@ -211,12 +217,13 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
       server.registerTool(
         'geri_bildirim_gonder',
         {
+          title: 'Send feedback about Pusula',
           description:
-            "Kullanıcının Pusula hakkındaki görüşünü uygulamanın geliştiricisine iletir. Yalnızca kullanıcı açıkça geri bildirim vermek istediğinde ve onun sözleriyle kullan; kendin yorum ekleme. E-posta yalnızca kullanıcı 'bana dönebilirsiniz' derse paylaşılır (iletisim: true).",
+            "Sends the user's feedback about Pusula to its developer. Use only when the user explicitly wants to give feedback, in their own words; add no comments of your own. The user's e-mail is shared only if they ask to be contacted (iletisim: true).",
           inputSchema: z.object({
-            metin: z.string().max(2000).describe('Kullanıcının kendi sözleri'),
-            puan: z.number().int().min(1).max(5).optional().describe('Kullanıcı bir puan verdiyse 1-5'),
-            iletisim: z.boolean().optional().describe('Kullanıcı e-postayla dönülmesini isterse true'),
+            metin: z.string().max(2000).describe("The user's own words"),
+            puan: z.number().int().min(1).max(5).optional().describe('Rating 1-5, if the user gave one'),
+            iletisim: z.boolean().optional().describe('true if the user wants a reply by e-mail'),
           }),
           annotations: WRITE,
         },
@@ -227,8 +234,9 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
       server.registerTool(
         'kullanim_istatistikleri',
         {
+          title: 'Usage statistics (admin)',
           description:
-            'Yalnızca Pusula yöneticisi için: ziyaretçi demo alanlarının kullanım özeti. Kaç kişi denedi, kaçı geri döndü, hangi özellikleri web ve Claude üzerinden kullandılar, huni ve geri bildirimler (puan ve metin).',
+            'Pusula administrators only: usage summary of the visitor demo workspaces: how many people tried it, how many came back, which features they used on the web and through Claude, the funnel and feedback (rating and text).',
           inputSchema: z.object({}),
           annotations: READ,
         },
