@@ -30,7 +30,7 @@ Projenin merkez belgesi. Ayrıntılı belgeler `docs/` altında; burada tekrar e
 | **Canlı** | https://pusula.ysfdurak.com/ (Google ile giriş, ziyaretçiye örnek verili demo alanı; İngilizce: `?lang=en`) |
 | **Depo** | https://github.com/ysfdurak/pusula-is-takip |
 | **Sürüm** | 0.7.1 + yayınlanmamış MCP/ölçek değişiklikleri (bkz. CHANGELOG) |
-| **Boyut** | ~7.800 satır (arayüz kabuğu, sunucu, ortak çekirdek); 20 bileşen; 122 birim/sunucu testi + tarayıcı testleri |
+| **Boyut** | ~7.800 satır (arayüz kabuğu, sunucu, ortak çekirdek); 20 bileşen; 119 birim/sunucu testi + tarayıcı testleri |
 | **Durum** | Portföyde canlı; 1000 eş zamanlı kişi yük testinden hatasız geçti; gerçek ekiple pilot yok |
 
 ## 2. Sorun ve senin kararların
@@ -216,7 +216,7 @@ Gizli değerler (OAuth istemci sırrı, oturum anahtarı) `.env`'de, depoda yok.
 
 | Katman | Komut |
 |---|---|
-| Birim + sunucu | `npm test` (122 test: kurallar, yetki matrisi, MCP, OAuth, demo, ölçüm, sayfa, SEO) |
+| Birim + sunucu | `npm test` (119 test: kurallar, yetki matrisi, MCP, OAuth, demo, ölçüm, sayfa, SEO) |
 | Statik | `python tests/check_static.py` (JWKS imza doğrulama, yetki matrisi) |
 | Tarayıcı | `tests/e2e/` duman, pilot, önizleme, MCP App |
 | Kullanıcı gibi ajan | `npm run test:ajan` (6 persona; kritik/yüksek bulguda 1 ile çıkar) |
