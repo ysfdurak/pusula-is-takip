@@ -30,7 +30,7 @@ Google ile giriş (parola tutulmaz), PKCE, kayıtlı dönüş adresi, kullanılm
 Soluk yazılar en az 4,6:1 karşıtlığa çekildi; axe denetimi demo alanında 0 ihlal; telefonda ana sekmeler 48 px. Büyük yazıda seçimler kırpılmasın diye üst çubuk gerektiğinde iki satıra iniyor.
 
 **10. Neyi farklı yapardın?**
-MCP araçlarını ve e-postaları da baştan iki dilli yapardım; şu an web İngilizce, MCP ve e-postalar Türkçe.
+MCP araçlarını ve e-postaları da baştan iki dilli yapardım. Web Kasım'da, MCP yanıtları ve Claude içindeki pano 7 Aralık 2026'da İngilizce oldu; e-postalar hâlâ Türkçe.
 
 
 ## Bu projede verdiğim kararlar (sorun → karar → bedel)
