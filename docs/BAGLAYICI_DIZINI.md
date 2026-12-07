@@ -69,7 +69,7 @@ Aşağıdaki metinler formdaki alanlara olduğu gibi yapıştırılmak için İn
 
 ## 8. Test & launch (inceleyici için)
 
-> Open Claude → Settings → Connectors → Add custom connector, URL `https://pusula.ysfdurak.com/mcp?lang=en` (English results; without `?lang=en` they follow the browser language). Click Connect and sign in with any Google account. On first sign-in Pusula creates a demo workspace for that account with a fictional warehouse team, projects and dozens of tasks (overdue, blocked, awaiting approval), so every tool returns data. Try: "What should I do today?", "Show the team status", "Which tasks are blocked?", "Show my board", "Create a task 'Recount aisle C' due next Friday", "Mark it as doing", "Add a comment: started". The demo workspace and the connection are deleted after 7 days. No separate credentials are needed.
+> Open Claude → Settings → Connectors → Add custom connector, URL `https://pusula.ysfdurak.com/mcp?lang=en` (English results; Claude also asks for English when you write in English). Click Connect and sign in with any Google account. On first sign-in Pusula creates a demo workspace for that account with a fictional warehouse team, projects and dozens of tasks (overdue, blocked, awaiting approval), so every tool returns data. Try: "What should I do today?", "Show the team status", "Which tasks are blocked?", "Show my board", "Create a task 'Recount aisle C' due next Friday", "Mark it as doing", "Add a comment: started". The demo workspace and the connection are deleted after 7 days. No separate credentials are needed.
 
 ## 9–10
 

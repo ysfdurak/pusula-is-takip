@@ -12,9 +12,7 @@ export function langOf(req, url) {
   const q = url?.searchParams.get('lang');
   if (q === 'tr' || q === 'en') return q;
   const m = String(req.headers.cookie || '').match(/(?:^|;\s*)pusula_dil=(tr|en)/);
-  if (m) return m[1];
-  // Seçim yoksa tarayıcının ilk dili: İngilizceyse İngilizce (ör. Claude bağlantısında açılan giriş sayfası), değilse Türkçe.
-  return /^\s*en\b/i.test(String(req.headers['accept-language'] || '')) ? 'en' : 'tr';
+  return m ? m[1] : 'tr';
 }
 
 export const tx = (lang, s) => (lang === 'en' ? translateText(EN, s) : s);
