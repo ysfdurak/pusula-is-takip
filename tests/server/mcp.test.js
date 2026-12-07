@@ -134,3 +134,23 @@ test('uçtan uca: iş aç, ata, termin değiştir, tamamla; kurallar ve denetim 
   assert.ok(audits.includes(`${ECE} mcp:durum_degistir`));
   assert.ok(audits.includes(`${ADMIN} mcp:is_olustur`));
 });
+
+test('dil: "en" ile iletiler, özet ve hata İngilizce; kimlik ve durum kodları değişmez; ?lang=en varsayılanı', async () => {
+  const { base } = await start();
+  const admin = await connect(base, ADMIN_KEY);
+  const board = await admin.callTool({ name: 'panom', arguments: { dil: 'en' } });
+  assert.equal(board.structuredContent.dil, 'en');
+  assert.equal(board.structuredContent.kullanici, ADMIN);
+  assert.match(board.content[0].text, /^Board: 0 overdue, 0 today, 0 this week\./);
+  const created = parse(await admin.callTool({ name: 'is_olustur', arguments: { baslik: 'Dock 2 count', termin: `${FUTURE_YEAR}-01-10`, dil: 'en' } }));
+  assert.equal(created.baslik, 'Dock 2 count');
+  const noReason = await admin.callTool({ name: 'termin_degistir', arguments: { isId: created.id, termin: `${FUTURE_YEAR}-01-12`, gerekce: ' ', dil: 'en' } });
+  assert.equal(noReason.isError, true);
+  assert.doesNotMatch(noReason.content[0].text, /[çğışöüÇĞİŞÖÜ]/);
+  // Bağlantı adresindeki ?lang=en, dil verilmeyen çağrıların varsayılanıdır
+  const client = new Client({ name: 'test', version: '1.0.0' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(base + '/mcp?lang=en'), { requestInit: { headers: { Authorization: `Bearer ${ADMIN_KEY}` } } }));
+  assert.match((await client.callTool({ name: 'panom', arguments: {} })).content[0].text, /^Board:/);
+  // Türkçe varsayılan değişmedi
+  assert.match((await admin.callTool({ name: 'panom', arguments: {} })).content[0].text, /^Pano:/);
+});

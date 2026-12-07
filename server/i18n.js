@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { translateText, translateDeep } from '../src/shared/i18n/translate.js';
 
-const EN = JSON.parse(readFileSync(new URL('../src/shared/i18n/en.json', import.meta.url), 'utf8'));
+export const EN = JSON.parse(readFileSync(new URL('../src/shared/i18n/en.json', import.meta.url), 'utf8'));
 export const LANG_COOKIE = 'pusula_dil';
 
 export function langOf(req, url) {

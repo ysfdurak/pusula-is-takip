@@ -16,6 +16,25 @@ const $board = document.getElementById('board');
 const $status = document.getElementById('status');
 const $who = document.getElementById('who');
 let current = null;
+// Dil: aracın sonucu `dil: 'en'` taşıyorsa İngilizce; sonuç gelmeden önce host'un diline bakılır.
+let lang = 'tr';
+const UI = {
+  tr: { title: 'Benim panom', loading: 'Yükleniyor…', refresh: '↻ Yenile', detail: 'Ayrıntı', refreshing: 'Yenileniyor…', failed: 'İşlem yapılamadı.',
+    boardFailed: 'Pano yüklenemedi.', boardFailedErr: 'Pano yüklenemedi: ', connErr: 'Bağlantı hatası: ', hostErr: 'Claude ile bağlantı kurulamadı: ',
+    ask: (t) => `Pusula'daki "${t.baslik}" işinin ayrıntısını göster (id: ${t.id}).`,
+    did: (t, a) => `Kullanıcı panodan "${t.baslik}" işi için "${a.label}" işlemini yaptı.` },
+  en: { title: 'My board', loading: 'Loading…', refresh: '↻ Refresh', detail: 'Details', refreshing: 'Refreshing…', failed: 'The action could not be completed.',
+    boardFailed: 'The board could not be loaded.', boardFailedErr: 'The board could not be loaded: ', connErr: 'Connection error: ', hostErr: 'Could not connect to Claude: ',
+    ask: (t) => `Show the details of the Pusula task "${t.baslik}" (id: ${t.id}).`,
+    did: (t, a) => `From the board, the user did "${a.label}" on the task "${t.baslik}".` },
+};
+const t = () => UI[lang];
+function setLang(next) {
+  lang = next === 'en' ? 'en' : 'tr';
+  document.documentElement.lang = lang;
+  document.getElementById('title').textContent = t().title;
+  document.getElementById('refresh').textContent = t().refresh;
+}
 
 function setStatus(text, isError = false) {
   $status.textContent = text;
@@ -35,6 +54,7 @@ function el(tag, props = {}, children = []) {
 
 function render(data) {
   current = data;
+  setLang(data.dil);
   $who.textContent = data.kullanici || '';
   $board.replaceChildren(
     ...sectionsFor(data).map((section) =>
@@ -60,10 +80,10 @@ function card(task) {
     button.addEventListener('click', () => run(action, task, button, msg));
     return button;
   });
-  const detail = el('button', { type: 'button', className: 'link', text: 'Ayrıntı' });
+  const detail = el('button', { type: 'button', className: 'link', text: t().detail });
   // Ayrıntıyı sohbete sor: Claude is_detayi aracıyla cevaplar (kullanıcı adına mesaj gönderilir)
   detail.addEventListener('click', () =>
-    app.sendMessage({ role: 'user', content: [{ type: 'text', text: `Pusula'daki "${task.baslik}" işinin ayrıntısını göster (id: ${task.id}).` }] }),
+    app.sendMessage({ role: 'user', content: [{ type: 'text', text: t().ask(task) }] }),
   );
   return el('div', { className: 'card' }, [
     el('div', { className: 'title', text: task.baslik }),
@@ -81,39 +101,43 @@ async function run(action, task, button, msg) {
     const result = await app.callServerTool({ name: action.tool, arguments: { calismaAlani: current.calismaAlani, ...action.args } });
     if (result.isError) {
       // İş kuralı hatası (ör. "Zorunlu kontrol adımlarını tamamla") kartın altında gösterilir
-      msg.textContent = result.content?.[0]?.text || 'İşlem yapılamadı.';
+      msg.textContent = result.content?.[0]?.text || t().failed;
       return;
     }
     await app.updateModelContext({
-      content: [{ type: 'text', text: `Kullanıcı panodan "${task.baslik}" işi için "${action.label}" işlemini yaptı.` }],
+      content: [{ type: 'text', text: t().did(task, action) }],
     });
     await refresh();
   } catch (err) {
-    msg.textContent = 'Bağlantı hatası: ' + (err?.message || err);
+    msg.textContent = t().connErr + (err?.message || err);
   } finally {
     all.forEach((b) => (b.disabled = false));
   }
 }
 
 async function refresh() {
-  setStatus('Yenileniyor…');
+  setStatus(t().refreshing);
   try {
-    const result = await app.callServerTool({ name: 'panom', arguments: { calismaAlani: current?.calismaAlani } });
-    if (result.isError) return setStatus(result.content?.[0]?.text || 'Pano yüklenemedi.', true);
+    const result = await app.callServerTool({ name: 'panom', arguments: { calismaAlani: current?.calismaAlani, ...(lang === 'en' ? { dil: 'en' } : {}) } });
+    if (result.isError) return setStatus(result.content?.[0]?.text || t().boardFailed, true);
     render(result.structuredContent);
   } catch (err) {
-    setStatus('Pano yüklenemedi: ' + (err?.message || err), true);
+    setStatus(t().boardFailedErr + (err?.message || err), true);
   }
 }
 
 function applyHost(context) {
+  if (!current && /^en/i.test(context?.locale || '')) {
+    setLang('en');
+    setStatus(t().loading);
+  }
   if (context?.theme) applyDocumentTheme(context.theme);
   if (context?.styles?.variables) applyHostStyleVariables(context.styles.variables);
 }
 
 // Olay dinleyicileri bağlanmadan ÖNCE kurulmalı; aksi halde ilk sonuç kaçabilir.
 app.ontoolresult = (result) => {
-  if (result.isError) return setStatus(result.content?.[0]?.text || 'Pano yüklenemedi.', true);
+  if (result.isError) return setStatus(result.content?.[0]?.text || t().boardFailed, true);
   if (result.structuredContent) render(result.structuredContent);
 };
 app.onhostcontextchanged = applyHost;
@@ -122,4 +146,4 @@ document.getElementById('refresh').addEventListener('click', refresh);
 app
   .connect(new PostMessageTransport(window.parent, window.parent))
   .then(() => applyHost(app.getHostContext()))
-  .catch((err) => setStatus('Claude ile bağlantı kurulamadı: ' + (err?.message || err), true));
+  .catch((err) => setStatus(t().hostErr + (err?.message || err), true));
