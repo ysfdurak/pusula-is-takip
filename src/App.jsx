@@ -1819,7 +1819,7 @@ export function App({ demo = false, preview = false }) {
                 <li>Geciken ve engellenen işleri, kararları ve kontrol maddelerini öne çıkarır.</li>
                 <li>Claude bağlantısıyla (MCP) iş açar, gündemini ve ekibin durumunu özetler.</li>
               </ul>
-              <p className="auth-demo-not">Canlı demo: giriş yapınca sana ait, örnek verili bir çalışma alanı açılır; başkası göremez, birkaç gün sonra silinir.</p>
+              <p className="auth-demo-not">Canlı demo: giriş yapınca sana ait, örnek verili bir çalışma alanı açılır; başkası göremez, birkaç gün sonra silinir. <a href="https://ysfdurak.com/tr/gizlilik/" rel="noopener">Gizlilik</a></p>
             </section>
           )}
           <a className="button primary large" href="/auth/login?return_to=%2F" target="_top">
