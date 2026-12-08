@@ -1198,5 +1198,6 @@
  "Claude bağlantısıyla (MCP) iş açar, gündemini ve ekibin durumunu özetler.": "With the Claude connector (MCP) it creates tasks and summarises your agenda and your team's status.",
  "Canlı demo: giriş yapınca sana ait, örnek verili bir çalışma alanı açılır; başkası göremez, birkaç gün sonra silinir.": "Live demo: after signing in you get your own workspace with sample data; nobody else can see it and it is deleted after a few days.",
  "Pusula nedir?": "What is Pusula?",
- "Giriş yap ve demoyu aç ": "Sign in and open the demo "
+ "Giriş yap ve demoyu aç ": "Sign in and open the demo ",
+ "Gizlilik": "Privacy"
 }
