@@ -1192,5 +1192,11 @@
  "Aksiyon ": "Action ",
  " Tamamlanmış olarak işaretli (yine de aç)": " Marked as done (open anyway)",
  " Bu aksiyonu iş olarak aç": " Open this action as a task",
- "Seçilenleri iş olarak aç": "Open selected as tasks"
+ "Seçilenleri iş olarak aç": "Open selected as tasks",
+ "Ekibin işlerini proje, sorumlu ve termin ile tek panoda takip eder.": "Tracks your team's work by project, owner and due date on one board.",
+ "Geciken ve engellenen işleri, kararları ve kontrol maddelerini öne çıkarır.": "Surfaces overdue and blocked work, decisions and checklist items.",
+ "Claude bağlantısıyla (MCP) iş açar, gündemini ve ekibin durumunu özetler.": "With the Claude connector (MCP) it creates tasks and summarises your agenda and your team's status.",
+ "Canlı demo: giriş yapınca sana ait, örnek verili bir çalışma alanı açılır; başkası göremez, birkaç gün sonra silinir.": "Live demo: after signing in you get your own workspace with sample data; nobody else can see it and it is deleted after a few days.",
+ "Pusula nedir?": "What is Pusula?",
+ "Giriş yap ve demoyu aç ": "Sign in and open the demo "
 }
