@@ -218,7 +218,7 @@ export function SettingsPage() {
           <p>Çalışma alanındaki işleri ve proje kayıtlarını JSON dosyası olarak indir.</p>
           <button className="button" onClick={exportRecords}>
             <DownloadIcon size={16} />
-            {' Kayıtları dışa aktar'}
+            {' Kayıtları indir (JSON)'}
           </button>
           <hr />
           <h2>
