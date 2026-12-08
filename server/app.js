@@ -64,6 +64,16 @@ export function hazirSayfa(govde) {
   };
 }
 
+/** Sayfadaki satır içi çalıştırılabilir betiklerin CSP özetleri ('sha256-…' boşlukla ayrılmış). */
+export function satirIciBetikOzetleri(html) {
+  const oz = new Set();
+  for (const m of String(html).matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g)) {
+    if (/type=["']?application\/(ld\+)?json/i.test(m[1])) continue;
+    oz.add(`'sha256-${createHash('sha256').update(m[2], 'utf8').digest('base64')}'`);
+  }
+  return [...oz].join(' ');
+}
+
 /** Hazır sayfayı istemcinin desteklediği kodlamayla ya da 304 ile gönderir (başlıklar önceden yazılmış olmalı). */
 export function sayfaGonder(req, res, sayfa) {
   res.setHeader('Cache-Control', 'no-cache'); // her açılışta sunucuya sorar, değişmediyse 304 döner
@@ -108,6 +118,9 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
   // (Kasım 2026 yük testi). Sayfa herkes için aynı olduğundan açılışta bir kez sıkıştırılır; ETag ile tarayıcı
   // aynı sürümü tekrar indirmez (304). Caddy, Content-Encoding'i olan yanıtı yeniden sıkıştırmaz.
   const sayfa = hazirSayfa(pageHtml);
+  // CSP: tek dosyalık derlemenin satır içi betikleri 'unsafe-inline' yerine SHA-256 özetiyle izinli (Aralık 2026 taraması).
+  // Özet sayfa açılışta bir kez hesaplanır; derleme değişince kendiliğinden değişir. JSON-LD (veri bloğu) CSP'ye tabi değil.
+  const betikOzetleri = satirIciBetikOzetleri(pageHtml);
 
   // Kullanım ölçümü (yalnızca demo ziyaretçileri, takma kimlikle) ve geri bildirim (herkes)
   const analytics = createAnalytics({
@@ -471,7 +484,8 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     // API
     if (path === '/api/workspace') {
       const session = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
-      if (!session) return json(res, 401, { error: 'Oturum açman gerekiyor.' });
+      // demo: giriş ekranı herkese açık demoda ne olduğunu ve girince ne açılacağını anlatır (şirket kurulumunda yok)
+      if (!session) return json(res, 401, { error: 'Oturum açman gerekiyor.', demo: !!demo });
       const email = session.email;
       if (!admins.has(email) && !isMember(email)) {
         store.sessions.deleteForEmail(email);
@@ -628,8 +642,8 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
 
     // Arayüz (tek dosya)
     if ((req.method === 'GET' || req.method === 'HEAD') && (path === '/' || path === '/index.html')) {
-      // Tek dosyalık derleme betiği satır içinde taşır ('unsafe-inline'); dış adrese bağlantı ve çerçevelenme kapalı.
-      headers(res, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'", 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' });
+      // Tek dosyalık derleme betiği satır içinde taşır (özetiyle izinli); dış adrese bağlantı ve çerçevelenme kapalı.
+      headers(res, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': `default-src 'self'; script-src 'self' ${betikOzetleri}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' });
       return sayfaGonder(req, res, sayfa);
     }
     return page(res, 404, 'Sayfa bulunamadı', 'Aradığın sayfa yok.', { href: `${basePath}/`, text: "Pusula'ya dön" });

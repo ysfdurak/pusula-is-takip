@@ -357,7 +357,7 @@ export function App({ demo = false, preview = false }) {
           : ''),
     );
     if (task.status === 401) {
-      throw (setAuthRequired(true), Error('Lütfen oturum aç.'));
+      throw (setAuthRequired(i?.demo ? 'demo' : true), Error('Lütfen oturum aç.'));
     }
     if (!task.ok) {
       throw Error(tMessage(i.error) || 'Veriler alınamadı.');
@@ -1812,8 +1812,18 @@ export function App({ demo = false, preview = false }) {
             Ekibin aynı sayfada.
           </h1>
           <p>Pusula’ya giriş yap ve kaldığın yerden devam et.</p>
+          {authRequired === 'demo' && (
+            <section className="auth-demo" aria-label="Pusula nedir?">
+              <ul>
+                <li>Ekibin işlerini proje, sorumlu ve termin ile tek panoda takip eder.</li>
+                <li>Geciken ve engellenen işleri, kararları ve kontrol maddelerini öne çıkarır.</li>
+                <li>Claude bağlantısıyla (MCP) iş açar, gündemini ve ekibin durumunu özetler.</li>
+              </ul>
+              <p className="auth-demo-not">Canlı demo: giriş yapınca sana ait, örnek verili bir çalışma alanı açılır; başkası göremez, birkaç gün sonra silinir.</p>
+            </section>
+          )}
           <a className="button primary large" href="/auth/login?return_to=%2F" target="_top">
-            {'Şirket hesabınla giriş yap '}
+            {authRequired === 'demo' ? 'Giriş yap ve demoyu aç ' : 'Şirket hesabınla giriş yap '}
             <ArrowUpRightIcon size={17} />
           </a>
           <button type="button" className="lang-switch" lang={LANG === 'en' ? 'tr' : 'en'} onClick={() => setLang(LANG === 'en' ? 'tr' : 'en')}>
