@@ -12,3 +12,4 @@ dist-pilot/
 dist-preview/
 dist-mcp-app/
 tmp/
+!kurulum/.env.ornek

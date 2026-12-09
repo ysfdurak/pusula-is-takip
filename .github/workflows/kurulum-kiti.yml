@@ -1,0 +1,22 @@
+# Kurum kurulum kiti: GitHub → Actions → "Kurulum kiti" → Run workflow. İmajı ağsız duman testinden geçirir,
+# ghcr.io'ya gönderir, Release'e internetsiz imaj arşivi + kurulum kiti + kaynak koyar. Belge: kurulum/KURULUM.md
+# Ortak iş akışı: ysfdurak/ysfdurak.com/.github/workflows/sunucu-kurulum-kiti.yml
+name: Kurulum kiti
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  packages: write
+jobs:
+  kit:
+    uses: ysfdurak/ysfdurak.com/.github/workflows/sunucu-kurulum-kiti.yml@main
+    with:
+      ad: "Pusula"
+      duman_ortami: |
+        DEMO_MODE=false
+        APP_URL=https://pusula.kurum.test/
+        PUSULA_ADMINS=bt@kurum.test
+        AUTH_MODE=entra
+        ENTRA_TENANT_ID=00000000-0000-0000-0000-000000000000
+        ENTRA_CLIENT_ID=00000000-0000-0000-0000-000000000000
+        ENTRA_CLIENT_SECRET=duman-testi-sirri-0000000000000000
