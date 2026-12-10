@@ -9,7 +9,7 @@ Pusula kurumun kendi sunucusunda Docker ile çalışır; veri kurum ağında, `/
 
 | Gereken | Not |
 |---|---|
-| Linux sunucu (ya da Windows Server + Docker) | 1 çekirdek, 512 MB bellek yeter |
+| Linux sunucu (ya da Windows Server + Docker) | 1 çekirdek, 1 GB bellek (1000 kişi ve 3 aylık geçmişte 0,69 GB ölçüldü; küçük ekipte 512 MB yeter, o zaman `compose.yml`’de `mem_limit: 512m` ve `NODE_OPTIONS: --max-old-space-size=384`) |
 | Docker Engine 24+ ve Compose | `docker compose version` |
 | HTTPS veren ters vekil | Caddy, nginx ya da IIS (ARR). Uygulama yalnız `127.0.0.1:8080` dinler. |
 | İnternet | **Gerekmez.** İnternetsiz sunucuda imaj arşivi kullanılır (aşağıda). |

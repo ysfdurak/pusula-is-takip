@@ -8,6 +8,10 @@ services:
     init: true
     container_name: pusula
     env_file: .env
+    environment:
+      # Node yığın sınırı kapsayıcı belleğine göre: 1g kapta 768 MB. Verilmezse Node yalnız ~512 MB kullanır ve
+      # 1000 kişi + 3 ay geçmişte (0,69 GB ölçüldü) "JavaScript heap out of memory" ile düşer (docs/YUK_TESTI.md).
+      NODE_OPTIONS: --max-old-space-size=768
     volumes:
     - pusula-data:/data
     restart: unless-stopped
