@@ -4,7 +4,10 @@
 name: yuk-testi
 on:
   schedule:
-    - cron: '43 23 * * *'   # her gece 02:43 (Türkiye); ortak yük testinden (03:17) önce biter
+    # Asıl başlatıcı sunucudaki tetikçi: her gece 00:43 (Türkiye), kademeler=1000 girdisiyle (ysfdurak.com sunucu/tetik/takvim.txt).
+    # GitHub'ın zamanlayıcısı 7–14 saat gecikiyordu (Aralık 2026); bu satır yalnız yedektir, aşağıdaki zaman işi
+    # sunucunun son 20 saatte başlattığı koşu varsa yedeği atlar.
+    - cron: '43 21 * * *'   # 00:43 TR = 21:43 UTC (yedek)
   workflow_dispatch:
     inputs:
       kademeler: { description: 'Kişi kademeleri', default: '100 250 500 1000' }
@@ -16,9 +19,30 @@ on:
     paths: ['tools/yuk-testi/**', '.github/workflows/yuk-testi.yml']
 permissions:
   contents: read
-concurrency: { group: yuk-testi, cancel-in-progress: true }
+  actions: read      # zaman işi: sunucunun bugün başlattığı koşu var mı
+# Yedek zamanlanmış koşu ayrı grupta: sunucunun başlattığı koşuyu iptal etmesin.
+concurrency: { group: "yuk-testi${{ github.event_name == 'schedule' && '-zaman' || '' }}", cancel-in-progress: true }
 jobs:
+  zaman:
+    runs-on: ubuntu-latest
+    outputs:
+      atla: ${{ steps.z.outputs.atla }}
+    steps:
+      - id: z
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          wid=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .workflow_id)
+          son=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$wid/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].created_at // empty')
+          if [ -n "$son" ] && [ $(( $(date +%s) - $(date -d "$son" +%s) )) -lt 72000 ]; then
+            echo "atla=1" >> "$GITHUB_OUTPUT"
+            echo "::notice::Sunucu bu iş akışını $son'da başlattı; geciken zamanlanmış koşu atlandı."
+          fi
+
   yuk:
+    needs: zaman
+    if: needs.zaman.outputs.atla != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
