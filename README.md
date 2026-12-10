@@ -51,7 +51,7 @@ Operasyon ekiplerinde işler WhatsApp, e-posta ve Excel arasında dağılır. Ki
 | Ekip | Birden fazla ekip, kişi rehberi, roller (yönetici, ekip üyesi, görüntüleyici) |
 | Bildirim | Uygulama içi bildirimler ve Jira benzeri Outlook e-postaları: atama, durum, tamamlama, yorum; hafta içi sabah özeti ([kurulum](docs/OUTLOOK_BILDIRIMLERI.md)) |
 | Veri | JSON dışa aktarma, örnek verileri sıfırlama |
-| Claude (MCP) | 13 araç (7 okuma, 6 yazma) ve sohbet içinde açılan pano; web arayüzüyle aynı kurallar ve yetkiler. Üye yönetimi, silme ve ekler bilerek yapay zekâya açılmadı ([docs/MCP.md](docs/MCP.md)) |
+| Claude (MCP) | 13 araç (7 okuma, 6 yazma) ve sohbet içinde açılan pano; web arayüzüyle aynı kurallar ve yetkiler. Üye yönetimi, silme ve ekler bilerek yapay zekâya açılmadı. Bağlanırken kullanıcı bağlantıyı **seçtiği çalışma alanlarıyla** sınırlayabilir ve **yalnız okuma** verebilir ([aşağıda](#claude-bağlantısının-kapsamı), [docs/MCP.md](docs/MCP.md)) |
 | Dil | Türkçe ve İngilizce web arayüzü (`?lang=en`); MCP araçları ve e-postalar şimdilik Türkçe |
 
 <p>
@@ -101,6 +101,14 @@ npm start              # pilot sunucusu (üretim): .env.example ve docs/PILOT_KU
 
 `main` dalına her gönderimde GitHub Actions birim testlerini, derlemeyi ve tarayıcı testlerini (demo, pilot önizlemesi, pilot sunucusu) çalıştırır; hepsi geçerse GitHub Pages'te demo `/` adresinde, pilot önizlemesi `/pilot-onizleme/` adresinde güncellenir.
 
+## Claude bağlantısının kapsamı
+
+**Ne:** Claude'a (ya da başka bir MCP istemcisine) izin verirken iki seçim var: hangi çalışma alanları (varsayılan: hepsi) ve **yalnız okuma** (varsayılan: kapalı). Seçim izin kaydına yazılır, yenilenen anahtar da aynı kapsamı taşır. **Bağlı uygulamalar** sayfası (`/oauth/baglantilar`) her bağlantının kapsamını gösterir: "Kapsam: Kuzey Depo · yalnız okuma".
+
+**Neden:** Şirket BT'sinin ilk itirazı "yapay zekâ bütün işlere yazabiliyor". Artık kullanıcı Claude'u yalnız kendi ekibinin alanına bağlayabilir ya da yalnız okumaya izin verebilir. (Linear 3 Aralık 2026'da MCP bağlantısını takım düzeyinde sınırlamayı getirdi; kısıt okuma ve yazmaya birlikte uygulanıyor. Pusula'da da öyle.)
+
+**Nasıl çalışır:** Kapsam, MCP araçlarının veriye ulaştığı tek noktada (servis) uygulanır. Kapsam dışı alan `calisma_alanlarim`'da görünmez; ona yönelik her araç "Bu bağlantı bu çalışma alanına erişemez" iletisiyle reddedilir (alanın var olup olmadığı söylenmez). Yalnız okumada yazma araçları listede yoktur, çağrılırsa nedenini söyleyen hata döner. Bu özellikten önce kurulmuş bağlantılar eskisi gibi çalışır (bütün alanlar, okuma + yazma). Ayrıntı: [docs/MCP.md](docs/MCP.md#bağlantının-kapsamı-çalışma-alanı-ve-yalnız-okuma).
+
 ## Şirket içi pilot
 
 Pilot sunucusu hazır: Microsoft hesabıyla giriş, SQLite veritabanı, Outlook bildirimleri ve sabah özeti, ek dosyalar, otomatik yedek ve Docker imajı. Sunucu kurulmadan önce akışı denemek için [pilot önizlemesini](https://ysfdurak.github.io/pusula-is-takip/pilot-onizleme/) kullanın. BT kurulumu: [docs/PILOT_KURULUM.md](docs/PILOT_KURULUM.md). Şirket tarafında kalanlar (BT, KVKK, pilot planı): [docs/PILOT_IHTIYACLARI.md](docs/PILOT_IHTIYACLARI.md)
@@ -122,7 +130,7 @@ Pilot sunucusu hazır: Microsoft hesabıyla giriş, SQLite veritabanı, Outlook 
 
 ## Proje durumu (Kasım 2026)
 
-**Portföy sürümü tamamlandı (0.7.1).** Sunucu sürümü pusula.ysfdurak.com'da Google girişi, ziyaretçi demo alanları ve Claude (MCP) bağlantısıyla çalışıyor. Açık iş, açık PR ve bilinen güvenlik açığı yok (`npm audit`: 0).
+**Portföy sürümü tamamlandı (0.8.0).** Sunucu sürümü pusula.ysfdurak.com'da Google girişi, ziyaretçi demo alanları ve Claude (MCP) bağlantısıyla çalışıyor. Açık iş, açık PR ve bilinen güvenlik açığı yok (`npm audit`: 0).
 
 Şirket pilotu için yazılım hazır; kalan adımlar şirket tarafında: BT'nin sağlayacağı sunucu ve HTTPS, Microsoft girişi ve Outlook'un gerçek şirket hesabında denenmesi, BT güvenlik değerlendirmesi ve KVKK onayı, iPhone ve Android'de gerçek cihaz denemesi. Ayrıntı: [docs/PILOT_IHTIYACLARI.md](docs/PILOT_IHTIYACLARI.md).
 
@@ -135,7 +143,7 @@ Pilot sunucusu hazır: Microsoft hesabıyla giriş, SQLite veritabanı, Outlook 
 
 **Pusula** is a task and team tracker for shift-based operations teams (warehouse, shipping, stock control): tasks, owners, deadlines and the blockers that stop work, on one screen. It works from the web and from inside a Claude chat.
 
-- **Live:** https://pusula.ysfdurak.com/?lang=en — sign in with Google and get your own workspace with a fictional warehouse team, deleted after 7 days. Connect it to Claude at `https://pusula.ysfdurak.com/mcp`: 13 tools (7 read, 6 write) and a clickable “My board” inside the chat (MCP App). Member management, deletion and attachments are deliberately not exposed to AI.
+- **Live:** https://pusula.ysfdurak.com/?lang=en — sign in with Google and get your own workspace with a fictional warehouse team, deleted after 7 days. Connect it to Claude at `https://pusula.ysfdurak.com/mcp`: 13 tools (7 read, 6 write) and a clickable “My board” inside the chat (MCP App). Member management, deletion and attachments are deliberately not exposed to AI. When connecting, you can limit the connection to the workspaces you choose and make it read-only; the Connected apps page shows each connection's scope.
 - **Serverless browser demos:** [sample data](https://ysfdurak.github.io/pusula-is-takip/?lang=en) and an [empty pilot preview](https://ysfdurak.github.io/pusula-is-takip/pilot-onizleme/?lang=en); data stays in your browser.
 - **Features:** personal and team boards, Kanban, quick add, templates, shared tasks, checklists, verification step, recurring tasks, attachments; the original deadline and every revision with its reason are kept; blockers with an owner; in-app and Outlook notifications with a morning digest.
 - **Language:** the web interface is in English and Turkish; MCP tools and e-mails are in Turkish for now.

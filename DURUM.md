@@ -5,8 +5,8 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 
 | Alan | Değer |
 |---|---|
-| **Sürüm** | 0.7.1 |
-| **Son doğrulama** | 2026-12-08 · arayüz CSP'si satır içi betiği 'unsafe-inline' yerine açılışta hesaplanan SHA-256 özetiyle izinli (tarayıcıda konsol hatasız); herkese açık demoda giriş ekranı Pusula'nın ne yaptığını ve demo alanını anlatıyor (TR/EN), düğme 'Giriş yap ve demoyu aç'; 120 test, tarayıcı duman testi geçti · önceki: 2026-12-07 · MCP yanıtları İngilizce (`dil`, `?lang=en`, demo alanı dili): 119 test geçti (1 yeni); örnek veriyle İngilizce alanda okuma araçlarında Türkçe kalmadı; ana sayfa HEAD 200 |
+| **Sürüm** | 0.8.0 |
+| **Son doğrulama** | 2026-12-10 · MCP bağlantısı seçilen çalışma alanlarıyla sınırlanabiliyor ve yalnız okuma olabiliyor (izin ekranı, Bağlı uygulamalar TR/EN); eski bağlantılar tam kapsamla çalışıyor, şema göçü açılışta; 126 test geçti (6 yeni) · önceki: 2026-12-08 · arayüz CSP'si satır içi betiği 'unsafe-inline' yerine açılışta hesaplanan SHA-256 özetiyle izinli (tarayıcıda konsol hatasız); herkese açık demoda giriş ekranı Pusula'nın ne yaptığını ve demo alanını anlatıyor (TR/EN), düğme 'Giriş yap ve demoyu aç'; 120 test, tarayıcı duman testi geçti |
 | **Test** | `npm test` + statik denetim (JWKS imza doğrulama, yetki matrisi) |
 | **Demo** | https://pusula.ysfdurak.com/ |
 | **Yayın** | VPS, Docker Compose + Caddy (ters vekil); elle `docker compose up -d`; tanıtım GitHub Pages |

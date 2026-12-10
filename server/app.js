@@ -6,7 +6,7 @@ import { runDigest } from './mail/digest.js';
 import { randomToken } from './auth.js';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { brotliCompressSync, gzipSync, constants as zlibSabit } from 'node:zlib';
-import { createMcpHandler, MCP_TOOL_KINDS } from './mcp.js';
+import { createMcpHandler, MCP_TOOL_KINDS, WRITE_TOOL_NAMES } from './mcp.js';
 import { createOAuthServer } from './oauth.js';
 import { createDemoSandboxes } from './demo.js';
 import { createAnalytics, isAutomated } from './analytics.js';
@@ -160,6 +160,8 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
         session: (req) => store.sessions.get(cookieValue(req), config.sessionIdleMinutes),
         isAllowed: (email) => admins.has(email) || isMember(email),
         tools: MCP_TOOL_KINDS,
+        // İzin ekranında kapsam seçimi ve Bağlı uygulamalar sayfasında alan adları: kullanıcının üye olduğu alanlar.
+        workspacesOf: (email) => service.get(email, '').workspaces.map((w) => ({ id: w.id, name: w.name })),
         http: { headers: (...a) => headers(...a), json: (...a) => json(...a), page: (...a) => page(...a), redirect: (...a) => redirect(...a), readBody: (...a) => readBody(...a) },
         audit: (email, action, detail) => {
           store.audit(email, action, detail);
@@ -168,12 +170,18 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
       })
     : null;
 
-  /** /mcp kimliği: önce kişisel erişim anahtarı (geliştirme, Inspector), sonra OAuth erişim anahtarı (Claude). */
+  /**
+   * /mcp kimliği: önce kişisel erişim anahtarı (geliştirme, Inspector; tam kapsam), sonra OAuth erişim anahtarı (Claude).
+   * Dönüş: { email, grantId, scope } ya da null. scope: izin ekranında seçilen çalışma alanları ve "yalnız okuma".
+   */
   function mcpUser(req) {
     const m = String(req.headers.authorization || '').match(/^Bearer\s+(\S+)$/i);
     if (!m) return null;
     const hash = digestOf(m[1]);
-    return mcpKeys.find((k) => timingSafeEqual(k.hash, hash))?.email || oauth?.verifyAccessToken(m[1])?.email || null;
+    const personal = mcpKeys.find((k) => timingSafeEqual(k.hash, hash))?.email;
+    if (personal) return { email: personal, grantId: null, scope: null };
+    const granted = oauth?.verifyAccessToken(m[1]);
+    return granted ? { email: granted.email, grantId: granted.grantId, scope: granted.scope } : null;
   }
 
   /** İlk kurulum: hiç çalışma alanı yoksa yöneticiler için bir tane oluşturulur. */
@@ -612,7 +620,8 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       // Tarayıcıdan gelen istekler yalnızca uygulamanın kendi adresinden kabul edilir (DNS rebinding'e karşı).
       const origin = req.headers.origin;
       if (origin && origin !== appOrigin) return json(res, 403, { error: 'İstek kaynağı reddedildi.' });
-      const email = mcpUser(req);
+      const caller = mcpUser(req);
+      const email = caller?.email;
       if (!email) {
         // İstemciye yetkiyi nereden alacağını söyler (MCP Authorization: RFC 9728 korumalı kaynak üst verisi)
         const presented = /^Bearer\s+\S+/i.test(String(req.headers.authorization || ''));
@@ -628,12 +637,14 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       try {
         const body = await readJson(req);
         // Bağlı uygulamalar sayfası için son kullanım ve araç adı (argümanlar yazılmaz).
-        const grant = oauth?.verifyAccessToken(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''))?.grantId;
-        if (grant) for (const m of Array.isArray(body) ? body : [body]) oauth.recordUse(grant, m?.method === 'tools/call' ? m.params?.name : null);
+        // Yalnız okuma izninde reddedilen yazma çağrısı "son işlemler"e yazılmaz (yapılmamış işlem yapılmış gibi görünmesin).
+        const grant = caller.grantId;
+        const toolOf = (m) => (m?.method === 'tools/call' && !(caller.scope?.readOnly && WRITE_TOOL_NAMES.has(m.params?.name)) ? m.params?.name : null);
+        if (grant) for (const m of Array.isArray(body) ? body : [body]) oauth.recordUse(grant, toolOf(m));
         // Yanıt dili: bağlantı adresindeki ?lang=, yoksa demo alanının açıldığı dil (araç girdisindeki `dil` her ikisini de geçer).
         const q = url.searchParams.get('lang');
         const mcpLang = q === 'en' || q === 'tr' ? q : demo?.sandboxOf(email)?.demo?.lang || 'tr';
-        return await mcp.handle(req, res, email, body, mcpLang);
+        return await mcp.handle(req, res, email, body, mcpLang, caller.scope);
       } catch (err) {
         if (err.status) return json(res, err.status, { error: err.message });
         throw err;

@@ -18,6 +18,7 @@ Projenin merkez belgesi. Ayrıntılı belgeler `docs/` altında; burada tekrar e
 | 5.3 Claude bağlantısı: OAuth + PKCE | | | |
 | 5.4 Yük testi ve satır düzeni | | | |
 | 5.5 İki dil: derleme eklentisi ve MCP `dil` | | | |
+| 5.6 Bağlantının kapsamı: alan ve yalnız okuma | | | |
 | 7. Testler | | | |
 
 ## 1. Bir bakışta
@@ -29,8 +30,8 @@ Projenin merkez belgesi. Ayrıntılı belgeler `docs/` altında; burada tekrar e
 | **Teknoloji** | React (Vite, tek dosya derleme), Node.js sunucu, SQLite, zod; VPS'te Docker Compose + Caddy; MCP SDK 2 + MCP App |
 | **Canlı** | https://pusula.ysfdurak.com/ (Google ile giriş, ziyaretçiye örnek verili demo alanı; İngilizce: `?lang=en`) |
 | **Depo** | https://github.com/ysfdurak/pusula-is-takip |
-| **Sürüm** | 0.7.1 + yayınlanmamış MCP/ölçek değişiklikleri (bkz. CHANGELOG) |
-| **Boyut** | ~7.800 satır (arayüz kabuğu, sunucu, ortak çekirdek); 20 bileşen; 119 birim/sunucu testi + tarayıcı testleri |
+| **Sürüm** | 0.8.0 (MCP, ölçek ve bağlantı kapsamı; bkz. CHANGELOG) |
+| **Boyut** | ~7.800 satır (arayüz kabuğu, sunucu, ortak çekirdek); 20 bileşen; 126 birim/sunucu testi + tarayıcı testleri |
 | **Durum** | Portföyde canlı; 1000 eş zamanlı kişi yük testinden hatasız geçti; gerçek ekiple pilot yok |
 
 ## 2. Sorun ve senin kararların
@@ -190,6 +191,16 @@ export function applyPatch(current, patch) {      // sunucuda: base hâlâ günc
 6. **Kendin dene:** `node ceviri/cikar.js --dosyali` sözlükte karşılığı olmayan metinleri listeler. `npm run mcp-host` sonra `?lang=en`: Benim panom İngilizce.
 7. **Kontrol:** Sözlüğe eklenmeyen metin ne olur? <details><summary>Cevap</summary>İngilizce arayüzde Türkçe görünür; bir şey bozulmaz.</details>
 
+### 5.6 Bağlantının kapsamı: çalışma alanı ve yalnız okuma
+
+1. **Neden var:** BT itirazı: "yapay zekâ bütün işlere yazabiliyor". OAuth izni kullanıcının bütün yetkisini Claude'a veriyordu; kullanıcı "yalnız Kuzey Depo" ya da "yalnız oku" diyemiyordu. Linear 3 Aralık 2026'da aynı şeyi takım düzeyinde getirdi.
+2. **Kavram:** *En az yetki* (least privilege): bir anahtar işi için gereken kadar yetki taşır. Kapsam (scope) yetkinin üstüne konan ikinci süzgeçtir: kullanıcı neyi görebiliyorsa onun **alt kümesi**. Depo benzetmesi: forklift kartı yalnız Rampa 3'ü açar ve yalnız sayım modunda çalışır.
+3. **İçeride ne oluyor:** İzin ekranı seçimi koda (`oauth_codes.scope`), kod anahtara çevrilirken izin kaydına (`oauth_grants`) yazılır; yenileme aynı `grant_id`'yi taşır. `/mcp` her istekte anahtarı izin kaydıyla birleştirip (`LEFT JOIN`) kapsamı bulur. Araçlar veriye `scopedService` üzerinden ulaşır: alan listesi süzülür, kapsam dışı alana her okuma/yazma reddedilir, yalnız okumada her yazma reddedilir. Yazma araçları yalnız okumada listede de yok.
+4. **Karar ve sonucu:** Kapsam, her araca ayrı ayrı değil **tek noktaya** (servis sarmalayıcısı) kondu: 13 araç + pano + gelecekte eklenecek araç kendiliğinden uyar (hata defteri: "koruma eklenince aynı veriye giden bütün yolları tek fonksiyondan geçir"). Eski bağlantılar için "kayıt yok = tam kapsam" seçildi; bu yüzden temizlik anahtarı olan iznin kaydını asla silmez (silinirse bağlantı sessizce genişlerdi).
+5. **Yanlış / doğru:** Yanlış: yalnız araç listesinden yazma araçlarını gizlemek (istemci listede olmayan aracı yine çağırabilir) ya da kapsam dışı alan için "alan bulunamadı" demek (alanın var olduğunu sızdırır). Doğru: listede gizle **ve** sunucuda reddet; var olan ve olmayan alan aynı iletiyi alsın.
+6. **Kendin dene:** `npm run start:mcp-dev` → Inspector'da OAuth akışı → izin ekranında bir alanın işaretini kaldır, "Yalnız okuma"yı işaretle → `calisma_alanlarim` tek alan döner, `durum_degistir` listede yok. `http://localhost:8080/oauth/baglantilar` sayfasında "Kapsam:" satırı.
+7. **Kontrol:** Hepsi işaretli bırakılırsa kapsam neden dizi değil `NULL` yazılıyor? <details><summary>Cevap</summary>"Hepsi" eski davranıştır: sonradan katılınan alanlar da dahil olsun. Dizi yazılsaydı kullanıcı yeni alana katıldığında Claude onu sessizce görmezdi.</details>
+
 ### 5a. "Şunu değiştirmek istersem" haritası
 
 | Değişiklik | Dokunulacak yerler |
@@ -330,6 +341,7 @@ Kısa kart: [MULAKAT.md](MULAKAT.md). Ek olarak:
 
 | Soru | Cevap |
 |---|---|
+| Claude'u yalnız bir alanla ya da yalnız okumayla sınırlayabilir miyim? | Evet (10 Aralık 2026): izin ekranında alan seçimi ve "Yalnız okuma"; kapsam Bağlı uygulamalar sayfasında görünür. Değiştirmek için bağlantıyı kaldırıp yeniden kur. |
 | MCP yanıtları İngilizce olabiliyor mu? | Evet (7 Aralık 2026): `dil: en`, bağlantı adresinde `?lang=en` ya da demo alanının dili. |
 | `/mcp` 401 dönüyor, sorun mu? | Hayır; anahtarsız istek reddedilir, doğru davranış. Sağlık adresi `/healthz`. |
 | Kapanan işler siliniyor mu? | Hayır, arşivlenir; aranır, raporda sayılır, yeniden açılır. |
@@ -338,4 +350,5 @@ Kısa kart: [MULAKAT.md](MULAKAT.md). Ek olarak:
 
 | Tarih | Değişiklik |
 |---|---|
+| 2026-12-10 | 5.6 eklendi: MCP bağlantısının kapsamı (çalışma alanı, yalnız okuma); sürüm 0.8.0. |
 | 2026-12-07 | Doküman oluşturuldu (MCP İngilizce yanıtlar, MCP host İngilizce pano, yük testi sonuçları, satır düzeni). MULAKAT.md ve CEVIRI.md'deki "MCP şimdilik Türkçe" ifadeleri güncellendi. |

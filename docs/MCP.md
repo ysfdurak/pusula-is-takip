@@ -87,8 +87,43 @@ claude.ai'deki özel bağlayıcı sabit anahtar kabul etmez; MCP standardındaki
 | Yenileme anahtarı her kullanımda değişir | Çalınan eski bir yenileme anahtarı işe yaramaz |
 | Anahtar yalnızca bu sunucunun `/mcp` adresi için (resource, RFC 8707) | Başka bir hizmete karşı kullanılamaz |
 | Her istekte üyelik kontrolü | Pusula'dan çıkarılan kişinin anahtarı hemen çalışmaz |
-| Bağlı uygulamalar sayfası (`/oauth/baglantilar`) | Kullanıcı bağlantıyı kendisi kaldırır; anahtar sunucuda hemen geçersiz olur. Sayfa her bağlantının son kullanımını, son 5 işlemini (okuma/yazma) ve neler yapıp yapamadığını gösterir; argümanlar kaydedilmez |
+| Bağlı uygulamalar sayfası (`/oauth/baglantilar`) | Kullanıcı bağlantıyı kendisi kaldırır; anahtar sunucuda hemen geçersiz olur. Sayfa her bağlantının kapsamını (alanlar, yalnız okuma), son kullanımını, son 5 işlemini (okuma/yazma) ve neler yapıp yapamadığını gösterir; argümanlar kaydedilmez |
+| Bağlantı alanla sınırlanabilir ve yalnız okuma olabilir (aşağıda) | Yapay zekânın erişimi kullanıcının bütün yetkisi kadar olmak zorunda değil |
 | İzin ve kaldırma denetim kaydında (`oauth_grant`, `oauth_revoke`) | Kim, hangi uygulamaya, ne zaman izin verdi |
+
+## Bağlantının kapsamı: çalışma alanı ve yalnız okuma
+
+**Ne:** İzin ekranında kullanıcı iki şey seçer: bağlantının hangi çalışma alanlarına erişeceği (üye olduğu alanlar listelenir, hepsi işaretli gelir) ve **yalnız okuma** (varsayılan kapalı). **Bağlı uygulamalar** sayfası her bağlantının kapsamını gösterir: `Kapsam: Kuzey Depo · yalnız okuma` ya da `Kapsam: Bütün çalışma alanları · okuma ve yazma`.
+
+**Neden:** Şirket BT'sinin ilk sorusu "yapay zekâ bütün işlere yazabiliyor mu?". Önceden cevap "kullanıcının yazabildiği her yere evet"ti. Artık kullanıcı Claude'u yalnız kendi ekibinin alanına bağlayabilir ya da yalnız okumaya izin verebilir; yönetici de rapor için yalnız okuma bağlantısı kurabilir. Fikir Linear'dan (3 Aralık 2026: MCP bağlantısını takım düzeyinde sınırlama; kısıt hem okuma hem yazmaya uygulanır).
+
+**Nasıl çalışır:**
+
+```
+İzin ekranı ── form (alan:<id>=1 …, yalniz_okuma=1) ──▶ oauth_codes.scope (JSON)
+/oauth/token (kod) ──▶ oauth_grants (grant_id, workspaces JSON | NULL = hepsi, read_only)
+/oauth/token (yenileme) ── aynı grant_id ──▶ aynı kapsam
+/mcp ── verifyAccessToken: oauth_tokens LEFT JOIN oauth_grants ──▶ kapsam ──▶ mcp.handle(…, scope)
+        └─ createTaskCommands(scopedService(service, scope))   ← bütün araçlar veriye yalnız buradan ulaşır
+```
+
+| Kural | Nerede |
+|---|---|
+| Kapsam dışı alan `calisma_alanlarim`'da ve "birden fazla alanın var" iletisinde görünmez | `scopedService.get(actor, '')` alan listesini süzer |
+| Kapsam dışı alana yönelik her araç (okuma, yazma, pano) aynı iletiyle reddedilir; var olmayan alan da aynı iletiyi alır | `scopedService.get/post` → `OUT_OF_SCOPE` |
+| Alan verilmezse ve kapsamda tek alan varsa o seçilir; başka alanın işi "bulunamadı" olur | `resolveWorkspace` süzülmüş listeyle çalışır |
+| Yalnız okumada yazma araçları (`WRITE_TOOL_NAMES`, ek açıklamadan türetilir) listede yok; çağrılırsa `READ_ONLY` iletisi (SDK'nın "Tool not found" iletisi yerine) | `server/mcp.js` → `buildServer`, `handle` |
+| Yalnız okumada servis de her yazmayı reddeder (ikinci savunma) | `scopedService.post` |
+| Alanla sınırlı bağlantıda `kullanim_istatistikleri` yok (bütün demo alanlarını özetler) | `registerExtras` |
+| Kişisel anahtar (`MCP_TOKENS`) ve kapsam kaydı olmayan eski bağlantılar tam kapsamlı | `mcpUser`, `grantScope` |
+
+**Hepsi işaretli = bütün alanlar.** Hepsi işaretli kalırsa kapsam `NULL` yazılır: sonradan katılınan alanlar da dahil (eski davranış). Bir alanın bile işareti kaldırılırsa bağlantı yalnız işaretli alanlarla sınırlanır; sonradan katılınan alan kapsama girmez. Hiç alan seçilmezse form hata iletisiyle yeniden çizilir. Formdaki alan kimlikleri sunucuda kullanıcının şu anki üyelikleriyle karşılaştırılır; başkasının alanı eklenemez.
+
+**Geriye dönük uyum ve göç.** `oauth_grants` tablosu `CREATE TABLE IF NOT EXISTS` ile, `oauth_codes.scope` sütunu açılışta yoksa `ALTER TABLE … ADD COLUMN` ile eklenir (SQLite'ta boş sütun eklemek tabloyu yeniden yazmaz). Kapsam kaydı olmayan izin tam kapsam sayılır; bu yüzden temizlik (`purge`) yalnız anahtarı kalmamış iznin kaydını siler. Güncellemeden önce açılmış izin ekranının formu (`kapsam_formu` alanı yok) da tam kapsam verir. Kapsamı değiştirmek için bağlantı kaldırılıp yeniden kurulur.
+
+**Bilinen sınır:** "Benim panom" yalnız okuma bağlantısında Başla/Tamamla düğmelerini göstermeye devam eder; basılınca sunucu `READ_ONLY` iletisiyle reddeder ve ileti kartın altında görünür.
+
+Test: `tests/server/mcp-kapsam.test.js`.
 
 **Kişisel erişim anahtarı (yalnızca deneme):** MCP Inspector ya da yerel testler için `MCP_TOKENS="eposta:anahtar"` (en az 32 karakter, `openssl rand -hex 32`) tanımlanabilir. Üretimde gerekmez.
 
@@ -131,7 +166,7 @@ Otomatik tarayıcı testi aynı host'u kullanır: `npm run test:mcp-app` (kurall
 - `server/app.js` → `/mcp`: kapı açık mı, kaynak (Origin) kontrolü, anahtar doğrulama (kişisel ya da OAuth), üyelik kontrolü.
 - `server/oauth.js`: OAuth yetkilendirme sunucusu (keşif, kayıt, izin ekranı, anahtar, bağlı uygulamalar).
 - `src/shared/taskCommands.js`: komutlar. Yeni bir araç eklemek için önce buraya komut, sonra `server/mcp.js`'ye tanım eklenir.
-- Testler: `tests/unit/taskCommands.test.js`, `tests/unit/mcpBoard.test.js`, `tests/server/mcp.test.js` (gerçek sunucu + resmi MCP istemcisi), `tests/server/oauth.test.js` (resmi istemcinin OAuth akışı ve saldırı denemeleri), `tests/e2e/mcpApp.mjs` (tarayıcıda pano).
+- Testler: `tests/unit/taskCommands.test.js`, `tests/unit/mcpBoard.test.js`, `tests/server/mcp.test.js` (gerçek sunucu + resmi MCP istemcisi), `tests/server/mcp-kapsam.test.js` (bağlantı kapsamı), `tests/server/oauth.test.js` (resmi istemcinin OAuth akışı ve saldırı denemeleri), `tests/e2e/mcpApp.mjs` (tarayıcıda pano).
 
 ## Dil
 

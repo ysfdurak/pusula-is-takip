@@ -143,7 +143,7 @@ test('uçtan uca: resmi MCP istemcisi kayıt olur, kullanıcı izin verir, araç
   // 6b) Bağlı uygulamalar: son kullanım, son işlemler (okuma/yazma etiketiyle) ve bağlantının yapabildikleri görünür
   const list = await (await fetch(base + '/oauth/baglantilar', { headers: { Cookie: cookie } })).text();
   assert.match(list, /Son kullanım: \d{2}\.\d{2}\.\d{4}/);
-  assert.match(list, /İş açma <span[^>]*>yazma<\/span>/, 'yapılan yazma işlemi listede');
+  assert.match(list, /<span>İş açma<\/span> <span[^>]*>yazma<\/span>/, 'yapılan yazma işlemi listede');
   assert.match(list, /Bu bağlantı neler yapabilir\?/);
   assert.match(list, /İşleri listeleme/);
   assert.match(list, /Yapamaz: üye ve rol yönetimi/);
