@@ -117,6 +117,46 @@ export const MCP_TOOL_KINDS = {
 /** Yalnızca Pusula yöneticisine (PUSULA_ADMINS) görünen araçlar */
 export const ADMIN_TOOL_NAMES = ['kullanim_istatistikleri'];
 
+/** Yazma araçları: "yalnız okuma" izninde listede görünmez ve çağrılırsa reddedilir. Ek açıklamadan türetilir (tek kaynak). */
+export const WRITE_TOOL_NAMES = new Set([...TOOLS.filter(([, , , , annotations]) => !annotations.readOnlyHint).map(([name]) => name), 'geri_bildirim_gonder']);
+
+// Kapsam iletileri. Sözlükte İngilizceleri var (src/shared/i18n/en.json); hangi alanların var olduğunu söylemez.
+export const OUT_OF_SCOPE = "Bu bağlantı bu çalışma alanına erişemez. Bağlantının kapsamı Pusula'daki Bağlı uygulamalar sayfasında görünür; değiştirmek için bağlantıyı kaldırıp yeniden kur.";
+export const READ_ONLY = "Bu bağlantı yalnız okuma izniyle kuruldu, değişiklik yapamaz. Yazma izni için bağlantıyı Pusula'daki Bağlı uygulamalar sayfasından kaldırıp yeniden kur ve \"Yalnız okuma\" kutusunu işaretleme.";
+
+/**
+ * Bağlantının kapsamını servis düzeyinde uygular: bütün araçlar (komutlar, pano) veriye yalnız buradan ulaşır,
+ * bu yüzden kural tek yerde. (Hata defteri: "koruma eklenince aynı veriye giden bütün yolları tek fonksiyondan geçir".)
+ * - Çalışma alanı listesi kapsamdaki alanlarla süzülür: kapsam dışı alan adıyla bile görünmez.
+ * - Kapsam dışı alanın okunması ve yazılması aynı iletiyle reddedilir (alanın var olup olmadığı söylenmez).
+ * - "Yalnız okuma" izninde hiçbir yazma servise ulaşmaz (araç listesindeki gizlemenin arkasındaki ikinci savunma).
+ * Kapsamsız (eski ya da kişisel anahtarlı) bağlantıda servis olduğu gibi döner.
+ * @param {{ get: Function, post: Function }} service
+ * @param {{ workspaces: string[]|null, readOnly: boolean }|null} scope
+ */
+export function scopedService(service, scope) {
+  if (!scope || (!scope.workspaces && !scope.readOnly)) return service;
+  const allowed = scope.workspaces ? new Set(scope.workspaces) : null;
+  const guard = (workspaceId) => {
+    if (allowed && !allowed.has(String(workspaceId || ''))) throw Error(OUT_OF_SCOPE);
+  };
+  return {
+    get(actor, workspaceId, ...rest) {
+      if (!workspaceId) {
+        const result = service.get(actor, workspaceId, ...rest);
+        return allowed ? { ...result, workspaces: result.workspaces.filter((w) => allowed.has(w.id)) } : result;
+      }
+      guard(workspaceId);
+      return service.get(actor, workspaceId, ...rest);
+    },
+    post(actor, request) {
+      if (scope.readOnly) throw Error(READ_ONLY);
+      guard(request?.id);
+      return service.post(actor, request);
+    },
+  };
+}
+
 /**
  * @param {object} o
  * @param {ReturnType<import('../src/shared/workspaceService.js').createWorkspaceService>} o.service
@@ -132,16 +172,22 @@ export const ADMIN_TOOL_NAMES = ['kullanim_istatistikleri'];
  */
 export function createMcpHandler({ service, newId, audit, afterWrite = () => {}, log = () => {}, boardHtml = null,
   isAdmin = () => false, onTool = () => {}, feedback = null, stats = null }) {
-  const commands = createTaskCommands(service, { newId });
+  const commandsAll = createTaskCommands(service, { newId });
 
-  /** Her istek için yeni sunucu: kimlik isteğe bağlıdır, istekler arasında durum tutulmaz (stateless). */
-  function buildServer(actor, defaultLang = 'tr') {
+  /**
+   * Her istek için yeni sunucu: kimlik isteğe bağlıdır, istekler arasında durum tutulmaz (stateless).
+   * `scope`: OAuth izninin kapsamı (null = tam). Komutlar kapsamlı servisle kurulur; yalnız okumada yazma araçları kaydedilmez.
+   */
+  function buildServer(actor, defaultLang = 'tr', scope = null) {
     const dilOf = (args) => args?.dil || defaultLang;
+    const commands = scope ? createTaskCommands(scopedService(service, scope), { newId }) : commandsAll;
+    const readOnly = !!scope?.readOnly;
     const server = new McpServer(
       { name: 'pusula', version: '0.8.0' },
       { instructions: 'Pusula is a team and task tracker. Every tool takes an optional "dil" argument: pass "en" when the user writes in English so that labels, summaries and error messages come back in English (task titles and comments stay as entered). Field names in results are Turkish (e.g. baslik = title, termin = due date, sorumlular = assignees, geciken = overdue). Dates use Turkey time. Users only see and change tasks they have permission for. If an action is refused, pass the error message to the user as it is. Reply in the user\'s language.' },
     );
     for (const [name, title, description, inputSchema, annotations, run] of TOOLS) {
+      if (readOnly && WRITE_TOOL_NAMES.has(name)) continue;
       // SDK 2: girdi şeması ham alan nesnesi değil, z.object(...) olmalı.
       server.registerTool(name, { title, description, inputSchema: z.object({ ...inputSchema, dil: lang }), annotations }, async (args) => {
         const dil = dilOf(args);
@@ -163,8 +209,8 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
         }
       });
     }
-    registerBoard(server, actor, dilOf);
-    registerExtras(server, actor, dilOf);
+    registerBoard(server, actor, dilOf, commands);
+    registerExtras(server, actor, dilOf, scope);
     return server;
   }
 
@@ -173,7 +219,7 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
    * Arayüzü destekleyen istemcide (Claude) etkileşimli pano açılır; desteklemeyende aynı veri metin olarak döner.
    * Veri `gundemim` ile aynı komuttan (myAgenda → agendaFor) gelir: sabah özeti, web ve Claude aynı sayıyı gösterir.
    */
-  function registerBoard(server, actor, dilOf) {
+  function registerBoard(server, actor, dilOf, commands) {
     registerAppTool(
       server,
       'panom',
@@ -215,7 +261,7 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
   }
 
   /** Geri bildirim (herkes) ve kullanım özeti (yalnızca yönetici). */
-  function registerExtras(server, actor, dilOf) {
+  function registerExtras(server, actor, dilOf, scope) {
     const reply = (fn, args) => {
       const dil = dilOf(args);
       try {
@@ -226,7 +272,7 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
         return { isError: true, content: [{ type: 'text', text: msgLang(dil, 'İstek işlenemedi.') }] };
       }
     };
-    if (feedback) {
+    if (feedback && !scope?.readOnly) {
       server.registerTool(
         'geri_bildirim_gonder',
         {
@@ -244,7 +290,8 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
         async (args) => reply(() => (onTool(actor, 'geri_bildirim_gonder'), feedback(actor, { message: args.metin, rating: args.puan, contact: args.iletisim === true, screen: 'claude' })), args),
       );
     }
-    if (stats && isAdmin(actor)) {
+    // Kullanım özeti bütün demo alanlarını kapsar: alanla sınırlanmış bağlantıya açılmaz.
+    if (stats && isAdmin(actor) && !scope?.workspaces) {
       server.registerTool(
         'kullanim_istatistikleri',
         {
@@ -259,10 +306,21 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
     }
   }
 
-  /** /mcp isteğini işler. `actor` kimliği doğrulanmış kullanıcının e-postasıdır. */
-  /** `defaultLang`: araç girdisinde `dil` yoksa kullanılan yanıt dili. */
-  async function handle(req, res, actor, body, defaultLang = 'tr') {
-    const server = buildServer(actor, defaultLang);
+  /**
+   * /mcp isteğini işler. `actor` kimliği doğrulanmış kullanıcının e-postasıdır.
+   * `defaultLang`: araç girdisinde `dil` yoksa kullanılan yanıt dili. `scope`: OAuth izninin kapsamı (null = tam).
+   */
+  async function handle(req, res, actor, body, defaultLang = 'tr', scope = null) {
+    // Yalnız okuma: yazma araçları listede yok; yine de çağrılırsa SDK'nın "Tool not found" iletisi yerine
+    // nedenini ve çözümünü söyleyen araç hatası döner (Claude bunu kullanıcıya aktarır). Hiçbir veri okunmaz.
+    if (scope?.readOnly && body && !Array.isArray(body) && body.method === 'tools/call' && WRITE_TOOL_NAMES.has(body.params?.name)) {
+      const asked = body.params?.arguments?.dil;
+      const dil = asked === 'en' || asked === 'tr' ? asked : defaultLang;
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      return res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id ?? null, result: { isError: true, content: [{ type: 'text', text: msgLang(dil, READ_ONLY) }] } }));
+    }
+    const server = buildServer(actor, defaultLang, scope);
     const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => {
       transport.close();
@@ -272,5 +330,5 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
     await transport.handleRequest(req, res, body);
   }
 
-  return { handle, commands };
+  return { handle, commands: commandsAll };
 }
