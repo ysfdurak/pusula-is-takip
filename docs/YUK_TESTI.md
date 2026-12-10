@@ -169,5 +169,5 @@ sunucu yeniden başlatılır ve sunucunun işlemci/bellek kullanımı 5 sn'de bi
 
 ## Yük altında kullanıcı gibi deneyen ajan (3 Aralık 2026)
 
-`AJAN=1` ile son kademede, yük tepedeyken [kullanıcı gibi deneyen ajan](AJAN.md) da koşar: süreler k6'dan, "kullanıcı ne yaşıyor" (hata iletisi, çakışma penceresi, kayıp kayıt, yetki) ajandan gelir. GitHub iş akışı her gece 02:43'te (Türkiye) yalnız 1000 kişi kademesini ajanla birlikte koşar (~12 dk); elle çalıştırmada `ajan` kutusu varsayılan olarak açık. Sonuç: `sonuc/ozet.md` sonundaki ajan bölümü, `sonuc/ajan/rapor.json` ve ekran görüntüleri.
+`AJAN=1` ile son kademede, yük tepedeyken [kullanıcı gibi deneyen ajan](AJAN.md) da koşar: süreler k6'dan, "kullanıcı ne yaşıyor" (hata iletisi, çakışma penceresi, kayıp kayıt, yetki) ajandan gelir. GitHub iş akışı her gece 00:43'te (Türkiye) yalnız 1000 kişi kademesini ajanla birlikte koşar (~12 dk); başlatan sunucudaki tetikçidir (ysfdurak.com `sunucu/tetik/takvim.txt`, `kademeler=1000`), GitHub'ın kendi zamanlayıcısı saatlerce geciktiği için yalnız yedektir; elle çalıştırmada `ajan` kutusu varsayılan olarak açık. Sonuç: `sonuc/ozet.md` sonundaki ajan bölümü, `sonuc/ajan/rapor.json` ve ekran görüntüleri.
 
