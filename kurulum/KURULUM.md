@@ -42,7 +42,7 @@ curl -s http://127.0.0.1:8080/healthz
 | `APP_URL` | HTTPS adres |
 | `PUSULA_ADMINS` | İlk yöneticilerin e-postaları (virgülle); ilk açılışta çalışma alanı onlar için açılır |
 | `AUTH_MODE` | `entra` (Microsoft kurum hesabı); `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` |
-| `DEMO_MODE` | `false` |
+| `DEMO_MODE` | `false` (girişsiz demo ve ziyaretçi alanları da kapanır) |
 
 **İlk yönetici:** `PUSULA_ADMINS`'teki kişi kurum hesabıyla girer; diğerlerini uygulamadan davet eder.
 
@@ -68,6 +68,7 @@ satırları yeter. `APP_URL` bu adresle aynı olmalı (çerezler buna göre `Sec
 | Kap güvenliği | Kök dosya sistemi salt okunur, Linux yetkileri kapalı, yetki yükseltme yok, bellek ve süreç sınırlı (`compose.yml`). |
 | Güncelleme | `.env`'de `SURUM`'u yeni sürüme yazın → `docker compose pull && docker compose up -d` (internetsiz: yeni imaj arşivini `docker load`). Veri birimi korunur. |
 | Claude bağlantısı (MCP) | Varsayılan **kapalı** (`MCP_ENABLED=false`). Açılırsa erişim anahtarla; ayrıntı depodaki `docs/MCP.md`. |
+| Portföy demosundan farkı | Aynı paket, ayarla ayrılır. Kurumda varsayılanlar: demo ve girişsiz demo kapalı, örnek veri yok (alan `PUSULA_ADMINS` için boş açılır), kullanım ölçümü yok (yalnız demo ziyaretçisi ölçülür), ortak ölçüm paneline okuma kapalı (`ISTATISTIK_OKUMA_ANAHTARI` boş), MCP kapalı. Bu varsayılanlar testle korunur (`tests/server/demo.test.js`). |
 
 Ayrıntılı sunucu notları ve kurum hesabıyla giriş (OIDC): depodaki [docs/SUNUCU_KURULUMU.md](https://github.com/ysfdurak/pusula-is-takip/blob/main/docs/SUNUCU_KURULUMU.md).
 

@@ -103,6 +103,9 @@ export function App({ demo = false, preview = false }) {
   let [refreshing, setRefreshing] = useState(false);
   let [busy, setBusy] = useState(false);
   let [authRequired, setAuthRequired] = useState(false);
+  // Girişsiz demo: guestOn giriş ekranındaki düğme için (sunucu açık mı), guestInfo misafir oturumundaki şerit için
+  let [guestOn, setGuestOn] = useState(false);
+  let [guestInfo, setGuestInfo] = useState(null);
   let [error, setError] = useState('');
   let [toast, setToast] = useState('');
   let [modal, setModal] = useState(null);
@@ -357,7 +360,7 @@ export function App({ demo = false, preview = false }) {
           : ''),
     );
     if (task.status === 401) {
-      throw (setAuthRequired(i?.demo ? 'demo' : true), Error('Lütfen oturum aç.'));
+      throw (setGuestOn(!!i?.misafir), setAuthRequired(i?.demo ? 'demo' : true), Error('Lütfen oturum aç.'));
     }
     if (!task.ok) {
       throw Error(tMessage(i.error) || 'Veriler alınamadı.');
@@ -375,9 +378,11 @@ export function App({ demo = false, preview = false }) {
       throw Error(tMessage(i.error) || 'Veriler alınamadı.');
     }
     if (!i.session) {
+      setGuestOn(!!i.misafir);
       setAuthRequired(i.demo ? 'demo' : true);
       return null;
     }
+    setGuestInfo(i.guest || null);
     return i;
   }
   function applySnapshot(nextWorkspace, t) {
@@ -1836,13 +1841,32 @@ export function App({ demo = false, preview = false }) {
                 <li>Geciken ve engellenen işleri, kararları ve kontrol maddelerini öne çıkarır.</li>
                 <li>Claude bağlantısıyla (MCP) iş açar, gündemini ve ekibin durumunu özetler.</li>
               </ul>
-              <p className="auth-demo-not">Canlı demo: giriş yapınca sana ait, örnek verili bir çalışma alanı açılır; başkası göremez, birkaç gün sonra silinir. <a href="https://ysfdurak.com/tr/gizlilik/" rel="noopener">Gizlilik</a></p>
+              <p className="auth-demo-not">
+                {guestOn
+                  ? 'Canlı demo: sana ait, örnek verili bir çalışma alanı açılır; başkası göremez. Girişsiz alan 24 saat, Google ile açılan alan birkaç gün kalır; Claude bağlantısı için Google ile gir.'
+                  : 'Canlı demo: giriş yapınca sana ait, örnek verili bir çalışma alanı açılır; başkası göremez, birkaç gün sonra silinir.'}{' '}
+                <a href="https://ysfdurak.com/tr/gizlilik/" rel="noopener">Gizlilik</a>
+              </p>
             </section>
           )}
-          <a className="button primary large" href="/auth/login?return_to=%2F" target="_top">
-            {authRequired === 'demo' ? 'Giriş yap ve demoyu aç ' : 'Şirket hesabınla giriş yap '}
-            <ArrowUpRightIcon size={17} />
-          </a>
+          {authRequired === 'demo' && guestOn ? (
+            <div className="auth-actions">
+              <form method="post" action="/demo/misafir" target="_top">
+                <button type="submit" className="button primary large">
+                  {'Örnek veriyle dene '}
+                  <ArrowUpRightIcon size={17} />
+                </button>
+              </form>
+              <a className="button" href="/auth/login?return_to=%2F" target="_top">
+                Google ile gir
+              </a>
+            </div>
+          ) : (
+            <a className="button primary large" href="/auth/login?return_to=%2F" target="_top">
+              {authRequired === 'demo' ? 'Giriş yap ve demoyu aç ' : 'Şirket hesabınla giriş yap '}
+              <ArrowUpRightIcon size={17} />
+            </a>
+          )}
           <button type="button" className="lang-switch" lang={LANG === 'en' ? 'tr' : 'en'} onClick={() => setLang(LANG === 'en' ? 'tr' : 'en')}>
             {LANG === 'en' ? 'Türkçe' : 'English'}
           </button>
@@ -1975,6 +1999,18 @@ export function App({ demo = false, preview = false }) {
             </div>
           </aside>
           <div className="main-shell">
+            {guestInfo && (
+              <section className="guest-banner" aria-label="Girişsiz demo">
+                <strong>Girişsiz demo</strong>
+                <span>
+                  {`Alan ve içindeki her şey ${Math.max(1, Math.round(((guestInfo.expires || now) - now) / 3600e3))} saat içinde silinir; gerçek kişi ya da şirket bilgisi girme.`}{' '}
+                  <a href="/auth/login?return_to=%2F" target="_top">
+                    Google ile gir
+                  </a>
+                  {`: ${guestInfo.ttlDays || 7} gün kalan yeni bir alan açılır ve Claude'a bağlanabilirsin.`}
+                </span>
+              </section>
+            )}
             {demo && (
               <section className={'design-banner' + (preview ? ' preview' : '')}>
                 <div>

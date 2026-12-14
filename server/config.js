@@ -97,6 +97,14 @@ export function loadConfig(env = process.env) {
     // Ortak ölçüm panelinin (olcum.ysfdurak.com) iç ağdan özet okuma anahtarı; boşsa /ic/istatistik.json kapalı
     statsReadKey: String(env.ISTATISTIK_OKUMA_ANAHTARI || '').trim(),
     demoMax: Math.min(Math.max(Number(env.DEMO_MAX_SANDBOXES) || 300, 1), 5000),
+    // Girişsiz (misafir) demo: giriş ekranındaki "Örnek veriyle dene" düğmesi hesap istemeden kısa ömürlü bir alan açar.
+    // Yalnız DEMO_MODE açıkken çalışır; DEMO_GUEST=false kapatır. Misafir alanı DEMO_GUEST_HOURS saat yaşar, en fazla
+    // DEMO_GUEST_MAX tane olur (kalanı Google ile girenlere kalır) ve bir IP adresi günde en fazla DEMO_GUEST_PER_IP açar.
+    // Misafir Claude'a (MCP) bağlanamaz ve e-posta almaz; bunlar için Google ile girmesi gerekir.
+    demoGuest: demoMode && env.DEMO_GUEST !== 'false',
+    demoGuestHours: Math.min(Math.max(Number(env.DEMO_GUEST_HOURS) || 24, 1), 72),
+    demoGuestMax: Math.min(Math.max(Number(env.DEMO_GUEST_MAX) || 200, 1), 5000),
+    demoGuestPerIp: Math.min(Math.max(Number(env.DEMO_GUEST_PER_IP) || 5, 1), 100),
     workspaceName: env.PUSULA_WORKSPACE_NAME || 'Pusula',
     dataDir,
     dbFile: join(dataDir, 'pusula.db'),

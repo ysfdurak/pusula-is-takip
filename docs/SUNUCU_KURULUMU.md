@@ -126,7 +126,7 @@ Tarayıcıda `https://pusula.ysfdurak.com` → **Giriş yap** → Google hesabı
 
 ### Ziyaretçi demo alanları (`DEMO_MODE=true`)
 
-Portföy ziyaretçisi Google ile girdiğinde **kendine ait** bir çalışma alanı açılır: kurgusal bir depo ekibi (Ece, Mert, Selin) ve örnek işler; yönetici ziyaretçinin kendisidir. Kurallar:
+Portföy ziyaretçisi **Örnek veriyle dene**'ye bastığında (hesap istenmez) ya da Google ile girdiğinde **kendine ait** bir çalışma alanı açılır: kurgusal bir depo ekibi (Ece, Mert, Selin) ve örnek işler; yönetici ziyaretçinin kendisidir. Kurallar:
 
 | Kural | Neden |
 |---|---|
@@ -136,6 +136,10 @@ Portföy ziyaretçisi Google ile girdiğinde **kendine ait** bir çalışma alan
 | En fazla `DEMO_MAX_SANDBOXES` (varsayılan 300) alan | Kötüye kullanıma karşı; dolunca "Demo şu an dolu" sayfası |
 | İlk girişte karşılama sayfası | Alanın kurgusal olduğunu, ne zaman silineceğini ve e-postanın ne için tutulduğunu açıkça söyler |
 | `PUSULA_ADMINS` demo alanı almaz | Senin gerçek çalışma alanın demodan etkilenmez; ziyaretçiler onu göremez |
+| Girişsiz demo (`DEMO_GUEST`, varsayılan açık) `DEMO_GUEST_HOURS` (24) saat yaşar | Giriş ekranı ziyaretçinin çoğunu kaçırıyordu; hesap istemeden denemek ilk dakikayı kurtarır. Kimlik rastgele `misafir-…@misafir.example.test`; bu adres başka alana üye eklenemez |
+| En fazla `DEMO_GUEST_MAX` (200) misafir alanı, IP başına günde `DEMO_GUEST_PER_IP` (5) | Tek kaynaktan sunucuyu doldurmak zorlaşır; toplam sınırın kalanı Google ile girenlere kalır. IP yalnız bellekte özetiyle tutulur, kaydedilmez (Caddy gerçek IP'yi `CF-Connecting-IP` ile verir) |
+| Misafir Claude'a bağlanamaz, e-posta almaz | Kimliği doğrulanmamış biri adına uzun ömürlü anahtar verilmez; Claude bağlantısı için Google ile girilir (yeni alan açılır, misafir alanı taşınmaz) |
+| Açma ve silme yalnız ilgili alanı yazar | Eskiden her açılış bütün alanların işlerini baştan yazıyordu (94 ms → 1,6 ms; hata defteri) |
 
 Ziyaretçinin e-posta adresi giriş ve güvenlik kaydı (audit) için tutulur. Kişisel sitende kısa bir gizlilik notu (hangi veri, ne kadar süre, ne için) bulundurman iyi olur.
 

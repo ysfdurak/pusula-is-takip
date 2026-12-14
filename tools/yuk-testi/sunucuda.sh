@@ -61,16 +61,18 @@ for N in $KADEMELER; do
   docker volume rm -f pusula-yuk-veri >/dev/null 2>&1 || true
   docker volume create pusula-yuk-veri >/dev/null
   docker run --rm -u 0 -v pusula-yuk-tohum:/a:ro -v pusula-yuk-veri:/b "$IMG" sh -c 'cp -a /a/tohum/. /b/ && chown -R node:node /b'
-  # Ajan kademesinde: ziyaretçi demo alanları (ajanın personaları) ve MCP, tohum verisindeki bir yöneticinin anahtarıyla.
-  # k6 kullanıcıları alan üyesi olduğu için demo kipi onların yolunu değiştirmez.
+  # Demo kipi her kademede açık (canlıdaki gibi): k6'nın ziyaretçi senaryosu girişsiz demo alanı açar; sınırlar testte
+  # yüksek, çünkü sanal ziyaretçiler tek makineden gelir. k6 kullanıcıları alan üyesi olduğu için demo kipi onların yolunu
+  # değiştirmez. Ajan kademesinde ayrıca MCP, tohum verisindeki bir yöneticinin anahtarıyla.
   AJAN_ENV=()
   if [ "$AJAN" = 1 ] && [ "$N" = "$SON_KADEME" ]; then
     AJAN_ANAHTAR=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
     AJAN_KISI=$(docker run --rm -v pusula-yuk-tohum:/v:ro "$IMG" node -e 'const k=require("/v/tohum/kullanicilar.json");console.log((k.find(x=>x.rol==="owner")||k[0]).email)')
-    AJAN_ENV=(-e DEMO_MODE=true -e MCP_ENABLED=true -e "MCP_TOKENS=$AJAN_KISI:$AJAN_ANAHTAR")
+    AJAN_ENV=(-e MCP_ENABLED=true -e "MCP_TOKENS=$AJAN_KISI:$AJAN_ANAHTAR")
   fi
   docker run -d --name pusula-yuk --init -u node -p 127.0.0.1:18080:8080 --memory "$BELLEK" ${CPULAR:+--cpus "$CPULAR"} \
     -e NODE_OPTIONS="--max-old-space-size=$YIGIN" -e NODE_ENV=development -e AUTH_MODE=dev -e APP_URL=http://localhost:18080/ -e PORT=8080 -e DATA_DIR=/data \
+    -e DEMO_MODE=true -e DEMO_GUEST_MAX=5000 -e DEMO_GUEST_PER_IP=100 \
     "${AJAN_ENV[@]}" -v pusula-yuk-veri:/data "$IMG" >/dev/null
   SAGLIKLI=0
   for i in $(seq 1 60); do curl -sf http://127.0.0.1:18080/healthz >/dev/null && SAGLIKLI=1 && break; sleep 2; done

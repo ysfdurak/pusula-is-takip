@@ -37,7 +37,7 @@ Aşağıdaki metinler formdaki alanlara olduğu gibi yapıştırılmak için İn
 
   Claude only sees and changes what your Pusula role allows; the rules are the same as in the web app (for example, a task cannot be marked done until its completion conditions are met). Member management, deleting tasks and attachments are deliberately not available to AI.
 
-  The web interface and the Claude tool results are available in English and Turkish (tools take an optional language argument; Claude passes English when you write in English). A public demo is available: sign in with Google to get your own workspace with a fictional warehouse team, deleted after 7 days.
+  The web interface and the Claude tool results are available in English and Turkish (tools take an optional language argument; Claude passes English when you write in English). A public demo is available: try it without an account (workspace deleted after 24 hours) or sign in with Google to get your own workspace with a fictional warehouse team for 7 days and connect it to Claude.
 
 - **Categories (1–5):** Productivity; Project management
 - **Documentation URL:** https://github.com/ysfdurak/pusula-is-takip/blob/main/docs/MCP.md

@@ -1250,5 +1250,22 @@
  " · {0} kişi medyanın belirgin üstünde": " · {0} people clearly above the median",
  " · Belirgin dengesizlik yok": " · No clear imbalance",
  "Yüklü: açık işi medyanın 1,5 katını ve medyan + 2 işi aşan kişi (en az 3 kişilik ekipte).": "Loaded: a person whose open tasks exceed 1.5× the median and the median + 2 (in teams of at least 3).",
- "Gecikmeyi kişiyle konuşmadan önce iş yükü, engel/ekipman ve eğitim ihtiyacı kontrol edilir.": "Before discussing a delay with the person, check workload, blockers/equipment and training needs."
+ "Gecikmeyi kişiyle konuşmadan önce iş yükü, engel/ekipman ve eğitim ihtiyacı kontrol edilir.": "Before discussing a delay with the person, check workload, blockers/equipment and training needs.",
+ "Canlı demo: sana ait, örnek verili bir çalışma alanı açılır; başkası göremez. Girişsiz alan 24 saat, Google ile açılan alan birkaç gün kalır; Claude bağlantısı için Google ile gir.": "Live demo: you get your own workspace with sample data; nobody else can see it. A workspace opened without signing in lasts 24 hours, one opened with Google lasts a few days; sign in with Google to connect Claude.",
+ "Google ile gir": "Sign in with Google",
+ "Girişsiz demo": "Demo without sign-in",
+ "Alan ve içindeki her şey {0} saat içinde silinir; gerçek kişi ya da şirket bilgisi girme.": "This workspace and everything in it is deleted within {0} hours; do not enter real people or company information.",
+ ": {0} gün kalan yeni bir alan açılır ve Claude'a bağlanabilirsin.": ": you get a new workspace that lasts {0} days and you can connect Claude.",
+ "Bulunamadı": "Not found",
+ "Girişsiz demo bu kurulumda kapalı.": "The demo without sign-in is turned off on this installation.",
+ "Demo isteği başka bir siteden geldi.": "The demo request came from another site.",
+ "Bugünlük sınır doldu": "Today's limit has been reached",
+ "Bu bağlantıdan bugün {0} girişsiz demo açıldı. Yarın yeniden deneyebilir ya da Google ile girip kendi alanını açabilirsin.": "{0} demos without sign-in were opened from this connection today. You can try again tomorrow or sign in with Google to open your own workspace.",
+ "Girişsiz demo şu an dolu": "The demo without sign-in is full right now",
+ "Girişsiz demo şu an dolu.": "The demo without sign-in is full right now.",
+ "Aynı anda açık girişsiz demo sınırına ulaşıldı. Google ile girip kendi alanını açabilir ya da birkaç saat sonra yeniden deneyebilirsin.": "The limit of demos without sign-in open at the same time has been reached. You can sign in with Google to open your own workspace or try again in a few hours.",
+ "Claude bağlantısı için Google ile gir": "Sign in with Google to connect Claude",
+ "Girişsiz demoda Claude'a bağlanılamaz. Google ile girersen sana ait yeni bir demo alanı açılır ve Claude'a o alanla bağlanabilirsin.": "Claude cannot be connected in the demo without sign-in. If you sign in with Google, a new demo workspace of your own opens and you can connect Claude with it.",
+ "Misafir": "Guest",
+ "Örnek veriyle dene ": "Try with sample data "
 }

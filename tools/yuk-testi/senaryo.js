@@ -14,6 +14,7 @@ const KISI = Number(__ENV.KISI || 5);
 const ARTIS = __ENV.ARTIS || '5m'; // vardiya başı: herkes bu sürede girer
 const SURE = __ENV.SURE || '20m'; // yoğun kullanım
 const KULLANICILAR = JSON.parse(open(__ENV.VERI || '../../tmp/yuk-veri/kullanicilar.json'));
+const ZIYARETCI_DAKIKA = __ENV.ZIYARETCI_DAKIKA !== undefined ? Number(__ENV.ZIYARETCI_DAKIKA) : Math.max(1, Math.round(KISI / 200));
 
 export const options = {
   scenarios: {
@@ -23,11 +24,27 @@ export const options = {
       stages: [{ duration: ARTIS, target: KISI }, { duration: SURE, target: KISI }, { duration: '2m', target: 0 }],
       gracefulRampDown: '30s',
     },
+    // Portföy ziyaretçisi: giriş yapmadan "Girişsiz demoyu aç"a basar, örnek alanına bakar, birkaç kez yeniler, çıkar.
+    // Sayı vardiya kalabalığının küçük bir payı (ZIYARETCI_DAKIKA, varsayılan kişi/200 dakikada; 1000 kişide 5/dk).
+    // Sunucu DEMO_MODE=true ile açılmalı; kapalıysa bu senaryo hiç çalışmaz (ZIYARETCI_DAKIKA=0).
+    ...(ZIYARETCI_DAKIKA > 0 && {
+      ziyaretci: {
+        executor: 'constant-arrival-rate',
+        exec: 'ziyaretci',
+        rate: ZIYARETCI_DAKIKA,
+        timeUnit: '1m',
+        duration: SURE,
+        startTime: ARTIS,
+        preAllocatedVUs: Math.max(5, Math.ceil(ZIYARETCI_DAKIKA * 2)),
+        maxVUs: Math.max(20, ZIYARETCI_DAKIKA * 4),
+      },
+    }),
   },
   thresholds: {
     'http_req_duration{islem:acilis}': ['p(95)<1000'],
     'http_req_duration{islem:yenileme}': ['p(95)<500'],
     'http_req_duration{islem:kaydet}': ['p(95)<1000'],
+    'http_req_duration{islem:misafir_ac}': ['p(95)<1500'],
     hata: ['count<1'],
   },
   summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
@@ -185,4 +202,27 @@ export default function () {
     else bosta(k, k.tip === 'saha-yoneticisi' ? 60 + Math.random() * 120 : 120 + Math.random() * 120);
   }
   bosta(k, k.tip === 'saha' ? 60 + Math.random() * 120 : 120 + Math.random() * 180);
+}
+
+// Girişsiz demo ziyaretçisi. Her yineleme yeni bir ziyaretçidir (ayrı tarayıcı, ayrı IP): gerçekte de çoğu ziyaretçi
+// bir kez gelir. Aynı yinelemede çerez korunur; alan sınırını yapay olarak doldurmamak için IP başına sınır testte
+// yüksek tutulur (DEMO_GUEST_PER_IP) ve her ziyaretçiye ayrı adres verilir (test kabına Caddy olmadan gidilir).
+export function ziyaretci() {
+  const jar = http.cookieJar();
+  jar.clear(HEDEF);
+  const ip = `10.${exec.vu.idInTest % 250}.${exec.scenario.iterationInTest % 250}.${1 + (exec.scenario.iterationInTest >> 8) % 250}`;
+  const r = http.post(HEDEF + '/demo/misafir', null, { tags: { islem: 'misafir_ac' }, headers: { Origin: __ENV.ORIGIN || HEDEF, 'CF-Connecting-IP': ip }, redirects: 0, timeout: '30s' });
+  if (!check(r, { 'misafir alanı açıldı': (x) => x.status === 302 })) {
+    hata.add(1, { islem: 'misafir_ac', durum: String(r.status) });
+    if (__ENV.AYRINTI) console.warn(`misafir_ac ${r.status} ${String(r.body || '').slice(0, 160)}`);
+    return;
+  }
+  const s = istek('GET', '/api/session', null, 'alanlar');
+  if (s.status !== 200) return;
+  const alan = s.json().workspaces?.[0]?.id;
+  if (!alan) { hata.add(1, { islem: 'misafir_ac', durum: 'alan-yok' }); return; }
+  KIM = '';
+  if (!anlik(alan)) return;
+  bekle(5, 15); // panoya bakar
+  for (let i = 0; i < 3; i++) { sleep(20); yenile({ alan }); }
 }
