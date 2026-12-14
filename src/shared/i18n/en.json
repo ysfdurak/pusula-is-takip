@@ -1237,5 +1237,18 @@
  "Termin değiştirme (gerekçeyle)": "Changing due dates (with a reason)",
  "Kontrol maddesi işaretleme": "Ticking checklist items",
  "Yorum ekleme": "Adding comments",
- "Pusula ekibine geri bildirim gönderme": "Sending feedback to the Pusula team"
+ "Pusula ekibine geri bildirim gönderme": "Sending feedback to the Pusula team",
+ "Gecikmenin bağlamı ": "Context of the delay ",
+ "engel ya da bağımlı iş bekliyor": "waiting on a blocker or a dependent task",
+ "sorumlusu yok": "have no assignee",
+ "sorumlusu ekibin en yüklüleri arasında": "assignee is among the most loaded on the team",
+ "görünür bir neden yok": "no visible reason",
+ "Kişiyle konuşmadan önce:": "Before talking to the person:",
+ " 1) İş yükü dengeli mi? 2) Engel, malzeme ya da ekipman sorunu var mı? 3) İşi yapacak bilgi ve eğitim var mı? Gecikme önce destek ihtiyacı olarak okunur.": " 1) Is the workload balanced? 2) Is there a blocker, material or equipment problem? 3) Is there the knowledge and training to do the work? A delay is first read as a need for support.",
+ " · Medyanın {0} katı": " · {0}× the median",
+ "Medyan {0} açık iş · en az {1}, en çok {2}": "Median {0} open tasks · lowest {1}, highest {2}",
+ " · {0} kişi medyanın belirgin üstünde": " · {0} people clearly above the median",
+ " · Belirgin dengesizlik yok": " · No clear imbalance",
+ "Yüklü: açık işi medyanın 1,5 katını ve medyan + 2 işi aşan kişi (en az 3 kişilik ekipte).": "Loaded: a person whose open tasks exceed 1.5× the median and the median + 2 (in teams of at least 3).",
+ "Gecikmeyi kişiyle konuşmadan önce iş yükü, engel/ekipman ve eğitim ihtiyacı kontrol edilir.": "Before discussing a delay with the person, check workload, blockers/equipment and training needs."
 }

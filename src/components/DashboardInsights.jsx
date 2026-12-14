@@ -184,6 +184,36 @@ export function DashboardInsights(e) {
           </button>
         </div>
       )}
+      {!e.compact && r.late.length > 0 && (
+        <details className="late-context">
+          <summary>
+            {'Gecikmenin bağlamı '}
+            <ChevronRightIcon size={15} />
+          </summary>
+          <div className="late-context-grid">
+            <span>
+              <b>{r.lateContext.blocked}</b>
+              {'engel ya da bağımlı iş bekliyor'}
+            </span>
+            <span>
+              <b>{r.lateContext.unassigned}</b>
+              {'sorumlusu yok'}
+            </span>
+            <span>
+              <b>{r.lateContext.overloaded}</b>
+              {'sorumlusu ekibin en yüklüleri arasında'}
+            </span>
+            <span>
+              <b>{r.lateContext.unexplained}</b>
+              {'görünür bir neden yok'}
+            </span>
+          </div>
+          <p className="late-context-check">
+            <strong>Kişiyle konuşmadan önce:</strong>
+            {' 1) İş yükü dengeli mi? 2) Engel, malzeme ya da ekipman sorunu var mı? 3) İşi yapacak bilgi ve eğitim var mı? Gecikme önce destek ihtiyacı olarak okunur.'}
+          </p>
+        </details>
+      )}
       <div className={'baseline-summary ' + (e.compact ? 'daily-secondary' : '')}>
         <span>
           <RotateCcwClockIcon size={16} />
@@ -325,10 +355,13 @@ export function DashboardInsights(e) {
                 </select>
               </label>
               {r.workload.map((row) => (
-                <button className="load-line" onClick={() => e.onDrill('open', row.email)} key={row.email}>
+                <button className={'load-line' + (row.overloaded ? ' overloaded' : '')} onClick={() => e.onDrill('open', row.email)} key={row.email}>
                   <span>
                     <strong>{row.name || row.email}</strong>
-                    <small>{row.late ? row.late + ' geciken' : 'Geciken iş yok'}</small>
+                    <small>
+                      {row.late ? row.late + ' geciken' : 'Geciken iş yok'}
+                      {row.overloaded && t === 'count' ? ` · Medyanın ${row.medianRatio} katı` : ''}
+                    </small>
                   </span>
                   <i>
                     <b
@@ -342,6 +375,14 @@ export function DashboardInsights(e) {
                   </strong>
                 </button>
               ))}
+              {t === 'count' && r.balance.people >= 3 && (
+                <p className="workload-balance">
+                  {`Medyan ${r.balance.median} açık iş · en az ${r.balance.min}, en çok ${r.balance.max}`}
+                  {r.balance.overloaded.length
+                    ? ` · ${r.balance.overloaded.length} kişi medyanın belirgin üstünde`
+                    : ' · Belirgin dengesizlik yok'}
+                </p>
+              )}
               <p className="chart-footnote">
                 {t === 'count'
                   ? 'Ortak iş, her sorumluda bir iş sayılır.'
