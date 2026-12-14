@@ -59,6 +59,8 @@ createServer(async (req, res) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify(body));
   };
+  // Açılış isteği: gerçek sunucuda oturumsuzda { session: false } döner; burada örnek kullanıcı hep oturum açmış sayılır.
+  if (url.pathname === '/api/session') return json(200, { session: true, ...demoGet('') });
   if (url.pathname === '/api/workspace') {
     try {
       if (req.method === 'GET') return json(200, demoGet(url.searchParams.get('id') || '', url.searchParams.get('task') || ''));

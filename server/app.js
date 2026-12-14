@@ -490,6 +490,26 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     }
 
     // API
+    // Açılış: arayüzün ilk isteği. Oturumsuz ziyaretçi beklenen bir durumdur, hata değildir: 200 + { session: false }
+    // döner, giriş ekranı açılır (401 tarayıcı konsoluna "Failed to load resource" hatası düşürüyordu; görsel fark
+    // testi bunu her gün hata olarak yakaladı). Oturum varsa /api/workspace'in alan listesiyle aynı veriyi taşır,
+    // ek istek yok. Korumalı uçlar (/api/workspace, /api/event, /api/feedback, /mcp) yetkisiz isteğe 401 vermeye devam eder.
+    if (path === '/api/session') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Yöntem desteklenmiyor.' });
+      const session = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
+      if (!session) return json(res, 200, { session: false, demo: !!demo });
+      const email = session.email;
+      if (!admins.has(email) && !isMember(email)) {
+        store.sessions.deleteForEmail(email);
+        return json(res, 200, { session: false, demo: !!demo, error: 'Pusula erişimin kaldırılmış.' });
+      }
+      try {
+        return json(res, 200, { session: true, ...service.get(email, ''), mcpEnabled: !!mcp });
+      } catch (err) {
+        log(`API hatası: ${err?.stack || err}`);
+        return json(res, 400, { error: 'İstek işlenemedi.' });
+      }
+    }
     if (path === '/api/workspace') {
       const session = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
       // demo: giriş ekranı herkese açık demoda ne olduğunu ve girince ne açılacağını anlatır (şirket kurulumunda yok)

@@ -13,6 +13,7 @@ const html = readFileSync(htmlPath);
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const send = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+  if (url.pathname === '/api/session') return send(200, { session: true, ...demoGet('') });
   if (url.pathname === '/api/workspace') {
     try {
       if (req.method === 'GET') return send(200, demoGet(url.searchParams.get('id') || '', url.searchParams.get('task') || ''));

@@ -28,9 +28,25 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  // Oturumsuz açılış hata gibi görünmemeli: konsolda kırmızı satır ve 4xx/5xx yanıt yok (görsel fark testi
+  // 401'i "Failed to load resource" olarak 5 gün yakaladı; açılış artık /api/session'a sorar, 200 + session:false).
+  const consoleErrors = [];
+  const badResponses = [];
+  page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
+  page.on('response', (r) => r.status() >= 400 && badResponses.push(`${r.status()} ${new URL(r.url()).pathname}`));
   await page.goto(base + '/');
   await page.waitForSelector('text=Şirket hesabınla giriş yap', { timeout: 10000 });
   check(true, 'Oturum yokken giriş ekranı görünüyor');
+  for (const viewport of [null, { width: 390, height: 844 }]) {
+    if (viewport) { await page.setViewportSize(viewport); await page.reload(); await page.waitForSelector('text=Şirket hesabınla giriş yap', { timeout: 10000 }); }
+    await page.waitForLoadState('networkidle');
+    const where = viewport ? 'telefon' : 'masaüstü';
+    check(consoleErrors.length === 0, `Oturumsuz açılışta konsol hatası yok (${where}) ${consoleErrors.join(' | ')}`);
+    check(badResponses.length === 0, `Oturumsuz açılışta hata yanıtı yok (${where}) ${badResponses.join(' | ')}`);
+  }
+  page.removeAllListeners('console');
+  page.removeAllListeners('response');
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.click('text=Şirket hesabınla giriş yap');
   await page.click('text=deneme@sirket.test olarak gir');
   await page.waitForSelector('input[placeholder^="Ne yapılacak?"]', { timeout: 10000 });
@@ -56,6 +72,8 @@ try {
   await page.waitForSelector('text=Oturum kapatıldı');
   const api = (await page.context().request.get(base + '/api/workspace')).status();
   check(api === 401, 'Oturum kapatınca API erişimi kesiliyor');
+  const session = await page.context().request.get(base + '/api/session');
+  check(session.status() === 200 && (await session.json()).session === false, 'Oturum kapatınca açılış ucu 200 + session:false');
   check(errors.length === 0, `Sayfa hatası yok ${errors.join(' | ')}`);
 } catch (e) {
   check(false, `Beklenmeyen hata: ${e.message}`);

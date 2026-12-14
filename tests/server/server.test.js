@@ -97,6 +97,38 @@ test('arayüz sunuluyor, API oturumsuz 401 döner, güvenlik başlıkları var',
   await s.close();
 });
 
+test('açılış ucu /api/session: oturumsuzda 200 + session:false (401 değil), oturumla alan listesi; korumalı uçlar 401 kalır', async () => {
+  const s = await start();
+  const session = async (cookie = '', init = {}) => {
+    const r = await fetch(`${s.base}/api/session`, { ...init, headers: { Cookie: cookie, ...(init.headers || {}) } });
+    return { status: r.status, cache: r.headers.get('cache-control'), body: await r.json() };
+  };
+  // Oturumsuz ziyaretçi: hata değil, beklenen durum (tarayıcı konsoluna "Failed to load resource" düşmesin)
+  const none = await session();
+  assert.equal(none.status, 200);
+  assert.deepEqual(none.body, { session: false, demo: false });
+  assert.equal(none.cache, 'no-store');
+  assert.deepEqual((await session('pusula_sid=uydurma')).body.session, false, 'geçersiz çerez oturum sayılmaz');
+  // Güvenlik gevşemedi: korumalı uçlar oturumsuz isteğe 401
+  assert.equal((await s.api('')).status, 401);
+  assert.equal((await fetch(`${s.base}/api/event`, { method: 'POST', headers: { Origin: s.base, 'Content-Type': 'application/json' }, body: '{"name":"ekran:mine"}' })).status, 401);
+  assert.equal((await session('', { method: 'POST' })).status, 405);
+  // Oturumla: /api/workspace'in alan listesiyle aynı veri
+  const admin = (await s.login('deniz@sirket.test')).cookie;
+  const withSession = await session(admin);
+  assert.equal(withSession.status, 200);
+  assert.equal(withSession.body.session, true);
+  const list = (await s.api(admin)).body;
+  assert.equal(withSession.body.user, list.user);
+  assert.deepEqual(withSession.body.workspaces, list.workspaces);
+  assert.equal(withSession.body.mcpEnabled, false);
+  // Oturum kapanınca yeniden session:false
+  await fetch(`${s.base}/auth/logout`, { method: 'POST', headers: { Cookie: admin, Origin: s.base } });
+  assert.equal((await session(admin)).body.session, false);
+  assert.equal((await s.api(admin)).status, 401);
+  await s.close();
+});
+
 test('giriş: PKCE ve state ile yönlendirme, oturum çerezi, ilk yönetici ve çalışma alanı', async () => {
   const s = await start();
   const r = await s.login('Deniz@Sirket.test', { name: 'Deniz Yılmaz' });
