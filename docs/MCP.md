@@ -2,7 +2,7 @@
 
 Pusula'nın pilot sunucusu, web arayüzüne ek olarak bir **MCP (Model Context Protocol) kapısı** sunar: `/mcp`. Claude gibi bir yapay zekâ istemcisi bu kapı üzerinden kullanıcının işlerini okuyabilir ve sınırlı değişiklikler yapabilir. Örneğin "Bu haftaki geciken işlerim ne?" ya da "Rampa 3 sayımını Ece'ye ata, termini cumaya al, gerekçe: araç gecikti".
 
-> Durum: 5. adım. 13 araç, bir MCP App ("Benim panom") ve Claude bağlantısı için OAuth hazır. Sunucuya kurulum: [SUNUCU_KURULUMU.md](SUNUCU_KURULUMU.md).
+> Durum: 5. adım. 13 iş aracı, bir MCP App ("Benim panom"), geri bildirim aracı (ziyaretçinin gördüğü toplam 15; yöneticiye ayrıca kullanım istatistikleri) ve Claude bağlantısı için OAuth hazır. Sunucuya kurulum: [SUNUCU_KURULUMU.md](SUNUCU_KURULUMU.md).
 
 ## Nasıl çalışır
 

@@ -12,7 +12,7 @@ Vardiyalı depo ekibi için: herkese kendi gündemi, ekip liderine tek bakışta
 Termin sürekli ötelenirse 'zamanında' oranı yanıltır. İlk termine göre ve güncel termine göre zamanında tamamlanma ayrı ölçülüyor.
 
 **4. Claude bağlantısı nasıl çalışıyor?**
-MCP sunucusu: Claude, kullanıcının izin verdiği 13 araçla ve kullanıcının kendi yetkileriyle çalışır. OAuth ile bağlanır, PKCE zorunlu; bağlantı 'Bağlı uygulamalar' sayfasından kaldırılır.
+MCP sunucusu: Claude, kullanıcının izin verdiği 15 araçla (13 iş aracı, pano ve geri bildirim; yöneticiye ayrıca kullanım istatistikleri) ve kullanıcının kendi yetkileriyle çalışır. OAuth ile bağlanır, PKCE zorunlu; bağlantı 'Bağlı uygulamalar' sayfasından kaldırılır.
 
 **5. Bağlantı kaldırılınca ne oluyor?**
 Erişim anahtarı ve yenileme anahtarı geçersiz olur; kaldırılan bağlantı iş açamaz, denetim kaydına yeni yazma düşmez. Bunu uçtan uca bir test sınıyor.
