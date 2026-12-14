@@ -8,7 +8,7 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { brotliCompressSync, gzipSync, constants as zlibSabit } from 'node:zlib';
 import { createMcpHandler, MCP_TOOL_KINDS, WRITE_TOOL_NAMES } from './mcp.js';
 import { createOAuthServer } from './oauth.js';
-import { createDemoSandboxes } from './demo.js';
+import { createDemoSandboxes, isGuestEmail, newGuest } from './demo.js';
 import { createAnalytics, isAutomated } from './analytics.js';
 import { langOf, wrapResponse } from './i18n.js';
 
@@ -32,7 +32,7 @@ export function withSeoHead(html, appUrl) {
   const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const url = new URL('/', appUrl).href;
   const title = 'Pusula · Türkçe iş ve ekip takip uygulaması';
-  const desc = "Ekibin işlerini, terminlerini ve engellerini tek panoda izleyen ücretsiz Türkçe iş takip uygulaması; Claude'a da bağlanır. Google ile girip örnek verili demoyu deneyin.";
+  const desc = "Ekibin işlerini, terminlerini ve engellerini tek panoda izleyen ücretsiz Türkçe iş takip uygulaması; Claude'a da bağlanır. Örnek verili demoyu girişsiz ya da Google ile deneyin.";
   const image = 'https://ysfdurak.com/img/pusula/og.jpg';
   const head = [
     `<title>${esc(title)}</title>`,
@@ -111,7 +111,26 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
   });
 
   // Ziyaretçi demo alanları (DEMO_MODE=true): üye olmayan kişi girince kendine ait örnek verili alan açılır
-  const demo = config.demoMode ? createDemoSandboxes({ store, ttlDays: config.demoTtlDays, max: config.demoMax, log, dataset: config.demoDataset }) : null;
+  const demo = config.demoMode
+    ? createDemoSandboxes({ store, ttlDays: config.demoTtlDays, max: config.demoMax, log, dataset: config.demoDataset,
+      guestHours: config.demoGuestHours, guestMax: config.demoGuestMax })
+    : null;
+  const guestOn = !!demo && config.demoGuest;
+  // Misafir alanı açma sınırı: IP başına günde DEMO_GUEST_PER_IP. IP adresi saklanmaz, yalnız bellekte özeti tutulur
+  // (sunucu yeniden başlayınca sayaç sıfırlanır; bu kabul edilebilir: üst sınır DEMO_GUEST_MAX ayrıca korur).
+  const guestOpens = new Map(); // ip özeti -> açılış zamanları
+  const ipKey = (req) => createHash('sha256').update(String(req.headers['cf-connecting-ip'] || req.socket?.remoteAddress || '').split(',')[0].trim()).digest('base64url');
+  function guestAllowed(req, now = Date.now()) {
+    const key = ipKey(req);
+    const recent = (guestOpens.get(key) || []).filter((t) => t > now - 864e5);
+    if (recent.length >= config.demoGuestPerIp) return false;
+    recent.push(now);
+    guestOpens.set(key, recent);
+    return true;
+  }
+  const purgeGuestOpens = (now = Date.now()) => {
+    for (const [k, list] of guestOpens) if (!list.some((t) => t > now - 864e5)) guestOpens.delete(k);
+  };
   // Herkese açık demoda arayüz sayfasına arama ve paylaşım etiketleri eklenir; şirket kurulumunda sayfa değişmez.
   const pageHtml = demo ? withSeoHead(html, config.appUrl) : html;
   // Tek dosyalık arayüz ~800 KB: her istekte yeniden sıkıştırmak ters vekilde (Caddy) işlemciyi dolduruyordu
@@ -158,7 +177,8 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
         origin: new URL(config.appUrl).origin,
         basePath: new URL(config.appUrl).pathname.replace(/\/$/, ''),
         session: (req) => store.sessions.get(cookieValue(req), config.sessionIdleMinutes),
-        isAllowed: (email) => admins.has(email) || isMember(email),
+        // Misafir (girişsiz demo) Claude'a bağlanamaz: kimliği doğrulanmamış biri adına uzun ömürlü anahtar verilmez.
+        isAllowed: (email) => !isGuestEmail(email) && (admins.has(email) || isMember(email)),
         tools: MCP_TOOL_KINDS,
         // İzin ekranında kapsam seçimi ve Bağlı uygulamalar sayfasında alan adları: kullanıcının üye olduğu alanlar.
         workspacesOf: (email) => service.get(email, '').workspaces.map((w) => ({ id: w.id, name: w.name })),
@@ -373,11 +393,13 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       store.audit(user.email, 'login_denied', 'hesap kimliği eşleşmedi');
       return page(res, 403, 'Hesap eşleşmedi', `${user.email} adresi Pusula'da başka bir hesaba bağlı. Pusula yöneticine başvur.`);
     }
-    const id = store.sessions.create(user.email, user.name, config.sessionHours);
+    // Misafirin oturumu alanıyla birlikte biter (alan silinince oturum da silinir)
+    const hours = isGuestEmail(user.email) ? config.demoGuestHours : config.sessionHours;
+    const id = store.sessions.create(user.email, user.name, hours);
     store.audit(user.email, 'login');
     if (isAutomated(res.req)) analytics.exclude(user.email);
     analytics.track(user.email, 'oturum:giris');
-    const cookies = [sessionCookie(id, config.sessionHours * 3600), loginCookie('', 0)];
+    const cookies = [sessionCookie(id, hours * 3600), loginCookie('', 0)];
     if (!welcome) return redirect(res, `${basePath}${safeReturn(returnTo)}`, cookies);
     // İlk demo girişi: ne olduğunu ve verinin ne zaman silineceğini açıkça söyle
     res.setHeader('Set-Cookie', cookies);
@@ -426,6 +448,15 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
 
     if (path === '/healthz') return json(res, 200, { ok: true });
 
+    // Misafir (girişsiz demo) Claude bağlantı ekranlarına girmez; ne yapması gerektiği açıkça söylenir.
+    // (OAuth sunucusu da misafire izin vermez: isAllowed. Bu yalnız anlaşılır bir sayfa için.)
+    if (oauth && (path === '/oauth/authorize' || path === '/oauth/baglantilar')) {
+      const s = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
+      if (s && isGuestEmail(s.email)) {
+        return page(res, 403, "Claude bağlantısı için Google ile gir", "Girişsiz demoda Claude'a bağlanılamaz. Google ile girersen sana ait yeni bir demo alanı açılır ve Claude'a o alanla bağlanabilirsin.",
+          { href: `${basePath}/auth/login?return_to=${encodeURIComponent(path + url.search)}`, text: 'Google ile gir' });
+      }
+    }
     // OAuth (MCP bağlantı izni) uç noktaları
     if (oauth && (await oauth.handle(req, res, path, url))) return;
 
@@ -442,6 +473,34 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       store.loginStates.save(state, nonce, verifier, safeReturn(url.searchParams.get('return_to')));
       // state bu tarayıcıya bağlanır: başkasının giriş bağlantısıyla oturum açtırılamaz (giriş CSRF'i)
       return redirect(res, auth.authorizeUrl({ state, nonce, verifier }), [loginCookie(state, 600)]);
+    }
+    // Girişsiz demo: hesap istemeden kısa ömürlü örnek alan açar ve doğrudan uygulamaya gönderir.
+    // Yalnız POST (bağlantı önizlemeleri ve tarayıcıların ön yüklemesi alan açmasın) ve yalnız bu siteden.
+    if (path === '/demo/misafir') {
+      if (!guestOn) return page(res, 404, 'Bulunamadı', 'Girişsiz demo bu kurulumda kapalı.');
+      if (req.method !== 'POST') return redirect(res, `${basePath}/`);
+      const origin = req.headers.origin;
+      const fetchSite = req.headers['sec-fetch-site'];
+      if (origin ? origin !== appOrigin : fetchSite && fetchSite !== 'same-origin') return page(res, 403, 'İstek reddedildi', 'Demo isteği başka bir siteden geldi.');
+      const current = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
+      if (current && (admins.has(current.email) || isMember(current.email))) return redirect(res, `${basePath}/`);
+      if (!guestAllowed(req)) {
+        return page(res, 429, 'Bugünlük sınır doldu', `Bu bağlantıdan bugün ${config.demoGuestPerIp} girişsiz demo açıldı. Yarın yeniden deneyebilir ya da Google ile girip kendi alanını açabilirsin.`,
+          { href: `${basePath}/auth/login?return_to=%2F`, text: 'Google ile gir' });
+      }
+      const user = newGuest(res.lang);
+      try {
+        demo.create(user, Date.now(), res.lang);
+      } catch (err) {
+        if (err.code === 'full') {
+          return page(res, 503, 'Girişsiz demo şu an dolu', 'Aynı anda açık girişsiz demo sınırına ulaşıldı. Google ile girip kendi alanını açabilir ya da birkaç saat sonra yeniden deneyebilirsin.',
+            { href: `${basePath}/auth/login?return_to=%2F`, text: 'Google ile gir' });
+        }
+        throw err;
+      }
+      if (isAutomated(req)) analytics.exclude(user.email);
+      analytics.track(user.email, 'oturum:misafir_demo');
+      return startSession(res, user, '/');
     }
     if (path === '/auth/dev' && config.authMode === 'dev') {
       const email = String(url.searchParams.get('email') || '').toLowerCase();
@@ -497,14 +556,19 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     if (path === '/api/session') {
       if (req.method !== 'GET') return json(res, 405, { error: 'Yöntem desteklenmiyor.' });
       const session = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
-      if (!session) return json(res, 200, { session: false, demo: !!demo });
+      // misafir: giriş ekranı "Örnek veriyle dene" (girişsiz demo) düğmesini gösterir
+      if (!session) return json(res, 200, { session: false, demo: !!demo, misafir: guestOn });
       const email = session.email;
       if (!admins.has(email) && !isMember(email)) {
         store.sessions.deleteForEmail(email);
-        return json(res, 200, { session: false, demo: !!demo, error: 'Pusula erişimin kaldırılmış.' });
+        return json(res, 200, { session: false, demo: !!demo, misafir: guestOn, error: 'Pusula erişimin kaldırılmış.' });
       }
       try {
-        return json(res, 200, { session: true, ...service.get(email, ''), mcpEnabled: !!mcp });
+        const guest = isGuestEmail(email);
+        // Misafir: arayüz alanın ne zaman silineceğini ve Google ile girince neler açıldığını gösterir; Claude bağlantısı yok.
+        const box = guest ? demo?.sandboxOf(email) : null;
+        const extra = guest ? { guest: { expires: box ? demo.expiresAt(box) : 0, ttlDays: config.demoTtlDays } } : {};
+        return json(res, 200, { session: true, ...service.get(email, ''), mcpEnabled: !!mcp && !guest, ...extra });
       } catch (err) {
         log(`API hatası: ${err?.stack || err}`);
         return json(res, 400, { error: 'İstek işlenemedi.' });
@@ -513,7 +577,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     if (path === '/api/workspace') {
       const session = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
       // demo: giriş ekranı herkese açık demoda ne olduğunu ve girince ne açılacağını anlatır (şirket kurulumunda yok)
-      if (!session) return json(res, 401, { error: 'Oturum açman gerekiyor.', demo: !!demo });
+      if (!session) return json(res, 401, { error: 'Oturum açman gerekiyor.', demo: !!demo, misafir: guestOn });
       const email = session.email;
       if (!admins.has(email) && !isMember(email)) {
         store.sessions.deleteForEmail(email);
@@ -534,7 +598,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
           const result = service.get(email, q.get('id') || '', q.get('task') || '', q.get('file') || '', opts);
           // Değişiklik yoksa kısa cevap: ek alan eklenmez
           if (result.unchanged) return json(res, 200, result);
-          return json(res, 200, { ...result, mcpEnabled: !!mcp });
+          return json(res, 200, { ...result, mcpEnabled: !!mcp && !isGuestEmail(email) });
         }
         if (req.method !== 'POST') return json(res, 405, { error: 'Yöntem desteklenmiyor.' });
         // Başka sitelerden gelen istekleri reddet (CSRF): kaynak bilgisi varsa uygulama adresiyle aynı olmalı.
@@ -689,7 +753,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     flushMail,
     sendDigest,
     purgeOAuth: () => oauth?.purge(),
-    cleanupDemo: (now) => demo?.cleanup(now) || 0,
+    cleanupDemo: (now) => (purgeGuestOpens(now), demo?.cleanup(now) || 0),
     purgeAnalytics: () => analytics.purge(),
     analytics,
     service,

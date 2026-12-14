@@ -28,7 +28,7 @@ Projenin merkez belgesi. Ayrıntılı belgeler `docs/` altında; burada tekrar e
 | **Ne** | Operasyon ekiplerinin işlerini, sorumlularını, terminlerini ve işi durduran engelleri izleyen Türkçe iş ve ekip takip uygulaması; web arayüzünden ve Claude sohbetinin içinden (MCP) kullanılır |
 | **Kimin için** | Vardiyalı depo ekipleri: saha çalışanı (vardiya başı/sonu 3–5 iş), saha yöneticisi, beyaz yaka |
 | **Teknoloji** | React (Vite, tek dosya derleme), Node.js sunucu, SQLite, zod; VPS'te Docker Compose + Caddy; MCP SDK 2 + MCP App |
-| **Canlı** | https://pusula.ysfdurak.com/ (Google ile giriş, ziyaretçiye örnek verili demo alanı; İngilizce: `?lang=en`) |
+| **Canlı** | https://pusula.ysfdurak.com/ ("Örnek veriyle dene" ile girişsiz 24 saatlik demo alanı ya da Google ile giriş; İngilizce: `?lang=en`) |
 | **Depo** | https://github.com/ysfdurak/pusula-is-takip |
 | **Sürüm** | 0.8.0 (MCP, ölçek ve bağlantı kapsamı; bkz. CHANGELOG) |
 | **Boyut** | ~7.800 satır (arayüz kabuğu, sunucu, ortak çekirdek); 20 bileşen; 126 birim/sunucu testi + tarayıcı testleri |
@@ -305,7 +305,7 @@ Kısa kart: [MULAKAT.md](MULAKAT.md). Ek olarak:
 **Küçük değişiklik:** Arşiv süresi seçeneklerine 180 günü ekle: `workspaceService.js` doğrulaması, ayar ekranı, `en.json`, test. `npm test` ile doğrula.
 
 **5 dakikalık demo akışı:**
-1. https://pusula.ysfdurak.com/ → Google ile gir → demo alanı (sorun: işler dağınık).
+1. https://pusula.ysfdurak.com/ → Örnek veriyle dene → demo alanı (sorun: işler dağınık). Claude adımı için Google ile gir.
 2. Bugün sekmesi: geciken ve bugünkü işler.
 3. Bir işin terminini değiştir: gerekçe istenir, ilk termin saklanır.
 4. Engel bildir: çözüm sorumlusu.

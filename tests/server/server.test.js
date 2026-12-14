@@ -106,7 +106,7 @@ test('açılış ucu /api/session: oturumsuzda 200 + session:false (401 değil),
   // Oturumsuz ziyaretçi: hata değil, beklenen durum (tarayıcı konsoluna "Failed to load resource" düşmesin)
   const none = await session();
   assert.equal(none.status, 200);
-  assert.deepEqual(none.body, { session: false, demo: false });
+  assert.deepEqual(none.body, { session: false, demo: false, misafir: false });
   assert.equal(none.cache, 'no-store');
   assert.deepEqual((await session('pusula_sid=uydurma')).body.session, false, 'geçersiz çerez oturum sayılmaz');
   // Güvenlik gevşemedi: korumalı uçlar oturumsuz isteğe 401

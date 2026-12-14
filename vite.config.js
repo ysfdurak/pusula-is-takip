@@ -11,8 +11,11 @@ const runtime = '/src/i18n.js';
 //   npm run build:preview→ dist-preview/index.html (pilot önizlemesi: boş başlar, veriler tarayıcıda)
 //   npm run build:pilot  → dist-pilot/index.html  (sunucu modu, aynı alan adındaki /api/workspace)
 // Güvenlik politikası (CSP) yalnızca derlemede eklenir; geliştirme sunucusunu engellememesi için.
-const csp = (connect) =>
-  `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src ${connect}; font-src data:; base-uri 'none'; form-action 'none'`;
+// Sunucu modunda form yalnız aynı siteye gönderilebilir (giriş ekranındaki "Örnek veriyle dene" bir POST formu);
+// tarayıcı içi demolarda form hiç gönderilmez. Sayfadaki meta etiketi ile sunucunun CSP başlığı birlikte uygulanır,
+// ikisinin de izin vermesi gerekir (Aralık 2026: meta etiketi 'none' kaldığı için düğme sessizce çalışmadı).
+const csp = (connect, form) =>
+  `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src ${connect}; font-src data:; base-uri 'none'; form-action ${form}`;
 
 export default defineConfig(({ mode }) => {
   const pilot = mode === 'pilot';
@@ -27,7 +30,7 @@ export default defineConfig(({ mode }) => {
         name: 'pusula-csp',
         apply: 'build',
         transformIndexHtml(html) {
-          const meta = `<meta http-equiv="Content-Security-Policy" content="${csp(pilot ? "'self'" : "'none'")}" />`;
+          const meta = `<meta http-equiv="Content-Security-Policy" content="${csp(pilot ? "'self'" : "'none'", pilot ? "'self'" : "'none'")}" />`;
           return html
             .replace('<title>', `${meta}\n    <title>`)
             .replace('İnternetsiz Tasarım Demosu', pilot ? 'Pilot' : preview ? 'Pilot Önizlemesi' : 'İnternetsiz Tasarım Demosu');

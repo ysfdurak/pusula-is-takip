@@ -55,7 +55,7 @@ test('demo: oturumsuz açılış ucu 200 + demo:true (giriş ekranı demoyu anla
   const { base, close } = await start();
   const r = await fetch(base + '/api/session');
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { session: false, demo: true });
+  assert.deepEqual(await r.json(), { session: false, demo: true, misafir: true });
   assert.equal((await fetch(base + '/api/workspace')).status, 401);
   await close();
 });
@@ -153,4 +153,101 @@ test('güvenlik başlıkları: ana sayfa CSP ile gelir, dış adrese bağlantı 
   assert.match(csp, /object-src 'none'/);
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
   assert.match(r.headers.get('permissions-policy') || '', /camera=\(\)/);
+});
+
+// ---- Girişsiz (misafir) demo ----
+const openGuest = (base, headers = {}) => fetch(base + '/demo/misafir', { method: 'POST', redirect: 'manual', headers: { Origin: base, ...headers } });
+
+test('girişsiz demo: hesap istemeden 24 saatlik alan açılır, doğrudan uygulamaya gider; Claude bağlantısı yok', async () => {
+  const { base, store, api, cookieOf } = await start();
+  const r = await openGuest(base);
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get('location'), '/');
+  const cookie = cookieOf(r);
+  assert.match(r.headers.get('set-cookie'), /Max-Age=86400/);
+  const s = await (await fetch(base + '/api/session', { headers: { Cookie: cookie } })).json();
+  assert.equal(s.session, true);
+  assert.equal(s.mcpEnabled, false, 'misafir Claude bağlantısını görmez');
+  assert.equal(s.workspaces.length, 1);
+  assert.equal(s.workspaces[0].role, 'owner');
+  assert.ok(s.guest.expires > Date.now() + 23 * 3600e3 && s.guest.expires <= Date.now() + 24 * 3600e3);
+  assert.equal(s.guest.ttlDays, 7);
+  const w = store.load().workspaces.find((x) => x.id === s.workspaces[0].id);
+  assert.equal(w.demo.guest, true);
+  assert.match(w.demo.owner, /^misafir-[0-9a-f]{18}@misafir\.example\.test$/);
+  // Alanın işleri satır olarak yazıldı (yeniden başlatmada kaybolmaz)
+  assert.ok(store.db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE ws = ?').get(w.id).n > 0);
+  const ws = await (await fetch(`${base}/api/workspace?id=${w.id}`, { headers: { Cookie: cookie } })).json();
+  assert.equal(ws.mcpEnabled, false);
+  // OAuth izni (Claude bağlama) misafire verilmez: izin ekranı oturumu tanımaz, Google girişine gönderir
+  const oauthPage = await fetch(base + '/oauth/baglantilar', { headers: { Cookie: cookie }, redirect: 'manual' });
+  assert.equal(oauthPage.status, 403);
+  assert.match(await oauthPage.text(), /Google ile gir/);
+  // İkinci kez basan zaten oturumluysa yeni alan açılmaz
+  assert.equal((await openGuest(base, { Cookie: cookie })).status, 302);
+  assert.equal(store.load().workspaces.filter((x) => x.demo?.guest).length, 1);
+  void api;
+});
+
+test('girişsiz demo: yalnız POST ve yalnız bu siteden; şirket kurulumunda ve DEMO_GUEST=false iken kapalı', async () => {
+  const a = await start();
+  assert.equal((await fetch(a.base + '/demo/misafir', { redirect: 'manual' })).status, 302, 'GET alan açmaz, ana sayfaya döner');
+  assert.equal(a.store.load().workspaces.filter((x) => x.demo).length, 0);
+  assert.equal((await openGuest(a.base, { Origin: 'https://kotu.example' })).status, 403);
+  assert.equal(a.store.load().workspaces.filter((x) => x.demo).length, 0);
+  const b = await start({ DEMO_GUEST: 'false' });
+  assert.equal((await openGuest(b.base)).status, 404);
+  assert.deepEqual(await (await fetch(b.base + '/api/session')).json(), { session: false, demo: true, misafir: false });
+  const c = await start({ DEMO_MODE: 'false' });
+  assert.equal((await openGuest(c.base)).status, 404);
+  // Kurum kurulumu (ayar verilmeden): demo, girişsiz demo, MCP ve ölçüm panelinin okuması kapalı
+  const kurum = loadConfig({ APP_URL: 'http://localhost:8080/', AUTH_MODE: 'dev' });
+  assert.deepEqual([kurum.demoMode, kurum.demoGuest, kurum.mcpEnabled, kurum.statsReadKey], [false, false, false, '']);
+});
+
+test('girişsiz demo: IP başına günlük sınır ve toplam sınır; Google ile girene yer kalır', async () => {
+  const { base, login } = await start({ DEMO_GUEST_PER_IP: '2', DEMO_GUEST_MAX: '3', DEMO_MAX_SANDBOXES: '4' });
+  const ip = (x) => ({ 'CF-Connecting-IP': x });
+  assert.equal((await openGuest(base, ip('203.0.113.1'))).status, 302);
+  assert.equal((await openGuest(base, ip('203.0.113.1'))).status, 302);
+  const limited = await openGuest(base, ip('203.0.113.1'));
+  assert.equal(limited.status, 429);
+  assert.match(await limited.text(), /Google ile gir/);
+  assert.equal((await openGuest(base, ip('203.0.113.2'))).status, 302);
+  const full = await openGuest(base, ip('203.0.113.3'));
+  assert.equal(full.status, 503, 'misafir üst sınırı (3) doldu');
+  assert.equal((await login(AYSE)).status, 200, 'Google ile giren yine alan alır');
+});
+
+test('girişsiz demo: alan süresi dolunca silinir; Google alanına dokunulmaz; misafir adresi üye eklenemez', async () => {
+  const { base, store, app, login, cookieOf, api } = await start();
+  const g = await openGuest(base);
+  const gCookie = cookieOf(g);
+  const ayse = cookieOf(await login(AYSE));
+  const ayseWs = (await (await api(ayse)).json()).workspaces[0].id;
+  const guestEmail = store.load().workspaces.find((w) => w.demo?.guest).demo.owner;
+  // Misafirin adresi başka bir demo alanına üye olarak eklenemez
+  const add = await api(ayse, { action: 'member', id: ayseWs, email: guestEmail, name: 'X', role: 'member' });
+  assert.equal(add.status, 400);
+  const tasksBefore = store.db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE ws = ?').get(ayseWs).n;
+  assert.equal(app.cleanupDemo(Date.now() + 25 * 3600e3), 1, 'yalnız misafir alanı (24 saat) silinir');
+  assert.equal(store.load().workspaces.filter((w) => w.demo?.guest).length, 0);
+  assert.equal((await api(gCookie)).status, 401, 'misafir oturumu kapandı');
+  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE ws = ?').get(ayseWs).n, tasksBefore, 'Google alanı yerinde');
+  // Silinen alan yeniden açılışta geri gelmez (belgeler de silindi)
+  const names = store.db.prepare("SELECT name FROM documents WHERE name LIKE '%:%'").all().map((r) => r.name);
+  assert.ok(names.every((n) => n.endsWith(':' + ayseWs) || !n.includes(':') || !/^(members|states|policies|revisions|notifications|times|files):/.test(n) || names.filter((m) => m === n).length === 1));
+  const ids = new Set(store.load().workspaces.map((w) => w.id));
+  assert.ok(names.filter((n) => /^(members|states|policies|revisions):/.test(n)).every((n) => ids.has(n.split(':')[1])));
+});
+
+test('demo alanı açmak yalnız o alanı yazar: başka alanların iş satırlarına dokunmaz', async () => {
+  const { base, store, login } = await start();
+  await login(AYSE);
+  const before = store.db.prepare('SELECT rowid, ws, id FROM tasks ORDER BY rowid').all();
+  await openGuest(base);
+  const after = store.db.prepare('SELECT rowid, ws, id FROM tasks ORDER BY rowid').all();
+  // Eski satırlar aynı rowid ile yerinde (tam yazım silip yeniden ekleseydi rowid değişirdi)
+  for (const row of before) assert.ok(after.some((x) => x.rowid === row.rowid && x.ws === row.ws && x.id === row.id));
+  assert.ok(after.length > before.length);
 });

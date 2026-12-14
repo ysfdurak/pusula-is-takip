@@ -222,6 +222,33 @@ export function openStore(file) {
     }
   }
 
+  /**
+   * Silinen alanların (ör. süresi dolan demo alanları) satırlarını ve belgelerini yalnız o alanlar için siler;
+   * genel belgeler (alan listesi) yazılır. Bellekteki veriden çıkarmak çağıranın işidir.
+   * `persist(undefined, { all: true })` bütün alanların işlerini baştan yazıyordu: alan sayısı arttıkça her
+   * temizlik daha pahalı oluyordu (Aralık 2026, girişsiz demo öncesi).
+   */
+  function dropSpaces(ids) {
+    const list = [...new Set(ids)];
+    if (!list.length) return;
+    db.exec('BEGIN');
+    try {
+      const now = Date.now();
+      for (const id of list) {
+        for (const st of delSpace) st.run(id);
+        for (const name of [...KEYED, ...PARTITIONED]) delDoc.run(`${name}:${id}`);
+      }
+      const globals = Object.keys(GLOBAL).map((name) => [name, JSON.stringify(data[name])]);
+      for (const [name, json] of globals) putDoc.run(name, json, now);
+      db.exec('COMMIT');
+      for (const id of list) for (const name of [...KEYED, ...PARTITIONED]) written.delete(`${name}:${id}`);
+      for (const [name, json] of globals) written.set(name, sum(json));
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
   // ---- Eski düzenden taşıma: önce yedek, sonra tek işlemde yaz, sonra say ----
   if (migrate) {
     const backupDir = join(dirname(file), 'backups');
@@ -362,5 +389,5 @@ export function openStore(file) {
     return target;
   }
 
-  return { load: () => data, persist, monthOf, archive, history, blobs, sessions, loginStates, audit, backup, close: () => db.close(), db };
+  return { load: () => data, persist, dropSpaces, monthOf, archive, history, blobs, sessions, loginStates, audit, backup, close: () => db.close(), db };
 }
