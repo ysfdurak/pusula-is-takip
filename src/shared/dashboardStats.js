@@ -83,8 +83,40 @@ export function buildDashboardStats(
       };
     })
     .sort((e, t) => t.count - e.count || t.late - e.late);
+  // İş yükü dengesi (Ö-011): ortalama, yükü az kişileri de içine alıp tek kişinin yükünü gizler. Medyanla
+  // kıyaslanır; en az 3 kişilik ekipte açık işi medyanın 1,5 katını ve medyan + 2'yi aşan kişi "yüklü" sayılır.
+  let counts = C.map((member) => member.count).sort((a, b) => a - b);
+  let median = counts.length
+    ? counts.length % 2
+      ? counts[(counts.length - 1) / 2]
+      : (counts[counts.length / 2 - 1] + counts[counts.length / 2]) / 2
+    : 0;
+  let overloadLimit = Math.max(median * 1.5, median + 2);
+  let overloaded = counts.length >= 3 ? C.filter((member) => member.count > 0 && member.count > overloadLimit) : [];
+  for (let member of C) {
+    member.overloaded = overloaded.includes(member);
+    member.medianRatio = median > 0 ? Math.round((member.count / median) * 10) / 10 : null;
+  }
+  let balance = {
+    median,
+    max: counts.length ? counts[counts.length - 1] : 0,
+    min: counts.length ? counts[0] : 0,
+    people: counts.length,
+    overloaded: overloaded.map((member) => member.email),
+  };
+  // Gecikmenin bağlamı (Ö-018): geciken iş önce kişiye değil koşula bakılarak okunur. Her geciken iş
+  // ilk uyan nedene yazılır: engel/bağımlılık > sorumlu yok > sorumlusu yüklü > görünür neden yok.
+  let lateContext = { blocked: 0, unassigned: 0, overloaded: 0, unexplained: 0 };
+  for (let task of l) {
+    if (f.includes(task)) lateContext.blocked++;
+    else if (u.includes(task)) lateContext.unassigned++;
+    else if (task.assignees.some((email) => balance.overloaded.includes(email))) lateContext.overloaded++;
+    else lateContext.unexplained++;
+  }
   let te = Date.parse(c + 'T00:00:00+03:00');
   return {
+    balance,
+    lateContext,
     originalLate: g,
     rescheduled: _,
     originalDated: v,

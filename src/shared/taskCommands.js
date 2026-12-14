@@ -189,7 +189,27 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
         son7GundeTamamlanan: stats.completed.length,
         zamanindaOrani: rate(stats.onTime, stats.datedCompleted),
         ilkTermineGoreZamanindaOrani: rate(stats.originalOnTime, stats.originalDated),
-        isYuku: stats.workload.map((m) => ({ kisi: m.name || m.email, eposta: m.email, acikIs: m.count, geciken: m.late })),
+        isYuku: stats.workload.map((m) => ({
+          kisi: m.name || m.email,
+          eposta: m.email,
+          acikIs: m.count,
+          geciken: m.late,
+          yuklu: m.overloaded,
+        })),
+        isYukuDengesi: {
+          medyanAcikIs: stats.balance.median,
+          enFazla: stats.balance.max,
+          enAz: stats.balance.min,
+          yukluKisiSayisi: stats.balance.overloaded.length,
+          kural: 'Yüklü: açık işi medyanın 1,5 katını ve medyan + 2 işi aşan kişi (en az 3 kişilik ekipte).',
+        },
+        gecikmeBaglami: {
+          engelliYaDaBagimli: stats.lateContext.blocked,
+          sorumluYok: stats.lateContext.unassigned,
+          sorumlusuYuklu: stats.lateContext.overloaded,
+          gorunurNedenYok: stats.lateContext.unexplained,
+          not: 'Gecikmeyi kişiyle konuşmadan önce iş yükü, engel/ekipman ve eğitim ihtiyacı kontrol edilir.',
+        },
         onumuzdeki7Gun: stats.upcoming.map((day) => ({ gun: day.date, isSayisi: day.tasks.length })),
       };
     },
