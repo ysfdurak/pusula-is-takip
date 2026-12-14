@@ -6,9 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js';
+import { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client';
 import { loadConfig } from '../../server/config.js';
 import { openStore } from '../../server/store.js';
 import { createApp } from '../../server/app.js';
@@ -49,6 +47,9 @@ class Provider {
   redirectToAuthorization(url) { this.authorizationUrl = url; }
   saveCodeVerifier(v) { this.verifier = v; }
   codeVerifier() { return this.verifier; }
+  // SDK v2: keşif durumu (yetkilendirme sunucusu) dönüşte aynı sunucuya bağlanabilsin diye saklanır.
+  saveDiscoveryState(d) { this.discovery = d; }
+  discoveryState() { return this.discovery; }
 }
 
 /** Kullanıcının tarayıcıda yaptığı: izin ekranını aç, "İzin ver"e bas, dönüş adresindeki kodu al. */
@@ -111,7 +112,8 @@ test('uçtan uca: resmi MCP istemcisi kayıt olur, kullanıcı izin verir, araç
   assert.match(html, /localhost:9999/);
   assert.equal(location.origin + location.pathname, CALLBACK);
   assert.equal(location.searchParams.get('iss'), base);
-  await first.finishAuth(location.searchParams.get('code'));
+  // SDK v2: dönüş adresinin parametreleri birlikte verilir; iss (RFC 9207) kod kullanılmadan önce denetlenir.
+  await first.finishAuth(location.searchParams);
   assert.equal(provider.saved.token_type, 'Bearer');
 
   // 4) Anahtarla bağlan, araç çağır
