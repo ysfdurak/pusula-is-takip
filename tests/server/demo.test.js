@@ -52,6 +52,15 @@ test('ayarlar: demo varsayılan kapalı; şirket girişiyle birlikte açılamaz'
   assert.match(loadConfig({ ...base, APP_URL: 'https://p.example/', AUTH_MODE: 'entra', ENTRA_TENANT_ID: 't', ENTRA_CLIENT_ID: 'c', ENTRA_CLIENT_SECRET: 's', DEMO_MODE: 'true' }).errors.join(), /DEMO_MODE/);
 });
 
+test('demo: oturumsuz açılış ucu 200 + demo:true (giriş ekranı demoyu anlatır), korumalı API 401', async () => {
+  const { base, close } = await start();
+  const r = await fetch(base + '/api/session');
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { session: false, demo: true });
+  assert.equal((await fetch(base + '/api/workspace')).status, 401);
+  await close();
+});
+
 test('ilk giriş: kendi örnek alanı açılır, karşılama sayfası süreyi söyler; ikinci girişte aynı alan', async () => {
   const { base, login, cookieOf, api } = await start();
   const first = await login(AYSE);

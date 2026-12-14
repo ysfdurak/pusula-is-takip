@@ -364,6 +364,22 @@ export function App({ demo = false, preview = false }) {
     }
     return i;
   }
+  // Açılış: /api/session oturumsuz ziyaretçiye 401 değil 200 + { session: false } döner (konsolda kırmızı hata
+  // olmasın); oturum varsa alan listesini taşır. Oturumsuzsa giriş ekranı açılır ve null döner.
+  async function fetchSession() {
+    if (demo) {
+      return demoGet('');
+    }
+    let { res: task, body: i } = await apiFetch('/api/session');
+    if (!task.ok) {
+      throw Error(tMessage(i.error) || 'Veriler alınamadı.');
+    }
+    if (!i.session) {
+      setAuthRequired(i.demo ? 'demo' : true);
+      return null;
+    }
+    return i;
+  }
   function applySnapshot(nextWorkspace, t) {
     if (t && t !== workspaceId) {
       setTeamScope('all');
@@ -696,7 +712,8 @@ export function App({ demo = false, preview = false }) {
     (async () => {
       try {
         let e = new URLSearchParams(window.location.search);
-        let nextWorkspace = await fetchWorkspace('');
+        let nextWorkspace = await fetchSession();
+        if (!nextWorkspace) return;
         setMcpEnabled(nextWorkspace.mcpEnabled === true);
         applySnapshot(nextWorkspace, '');
         let n = e.get('workspace') || nextWorkspace.workspaces[0]?.id;

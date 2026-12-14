@@ -45,7 +45,7 @@ Arayüz kök bileşene verilen `demo` ve `preview` bayraklarıyla üç modda ça
 
 - **Tasarım demosu (`demo: true`, varsayılan):** Tarayıcının içinde sahte bir sunucu çalışır, veriler `localStorage` içinde (`pusula-offline-design-v5`) tutulur. CSP `connect-src 'none'` olduğu için sayfa hiçbir ağ isteği atamaz.
 - **Pilot önizlemesi (`preview: true`, `npm run build:preview` → `dist-preview/index.html`, Pages'te `/pilot-onizleme/`):** Tasarım demosuyla aynı tarayıcı içi sunucu, ama örnek veri yok. İlk ekranda yönetici ve çalışma alanı adı girilir. Veriler ayrı anahtarda (`pusula-pilot-onizleme-v1`) tutulur; rol menüsü yerine çalışma alanının kendi üyeleri listelenir.
-- **Sunucu modu (`demo: false`, `npm run build:pilot` → `dist-pilot/index.html`):** Arayüz aynı alan adındaki `/api/workspace` uç noktasıyla konuşur, CSP `connect-src 'self'` olur. 401 yanıtında giriş ekranı açılır ve giriş düğmesi `/auth/login?return_to=/` adresine gider. Sunucu: `server/` ([PILOT_KURULUM.md](PILOT_KURULUM.md)).
+- **Sunucu modu (`demo: false`, `npm run build:pilot` → `dist-pilot/index.html`):** Arayüz aynı alan adındaki `/api/workspace` uç noktasıyla konuşur, CSP `connect-src 'self'` olur. Açılışta önce `GET /api/session` sorulur: oturumsuz ziyaretçiye 401 yerine `200 { session: false, demo }` döner (tarayıcı konsolunda hata görünmesin) ve giriş ekranı açılır; oturum varsa yanıt alan listesini de taşır. Sonraki isteklerde 401 (oturum düştü) yine giriş ekranını açar ve giriş düğmesi `/auth/login?return_to=/` adresine gider. Sunucu: `server/` ([PILOT_KURULUM.md](PILOT_KURULUM.md)).
 
 ## `/api/workspace` sözleşmesi
 
@@ -55,6 +55,7 @@ Sözleşmenin başvuru uygulaması `src/demo/demoServer.js` içindeki `demoGet` 
 
 | İstek | Yanıt |
 |---|---|
+| `GET /api/session` | Açılış. Oturum yoksa ya da erişim kaldırıldıysa `200 { session: false, demo }` (401 değil: oturumsuz ziyaretçi hata değildir); varsa `{ session: true, workspaces, user, mcpEnabled }`. Yalnız GET |
 | `GET /api/workspace` | `{ workspaces: [{id, name, role}], user }`: kullanıcının üyesi olduğu çalışma alanları |
 | `GET /api/workspace?id=<alan>` | `{ state, revision, version, role, members, times, notifications, policy, archiveDays, mailConfigured, fileCounts, maxFileBytes }`; `state.archivedRecent`: son 31 günde kapanıp arşive taşınmış işlerin özetleri (rapor için) |
 | `GET /api/workspace?id=<alan>&since=<revision>&v=<version>` | Yenileme. Hiçbir şey değişmediyse `{ unchanged: true, revision, version }` (≈40 bayt). Değiştiyse `state` yerine `stateDelta: { tasks, removed, sections, archived }`: yalnız değişen görünür işler, kaldırılan iş kimlikleri, değişen bölümler, arşive yeni taşınanların özetleri. Fark güvenle çıkarılamıyorsa (ekip tanımı ya da üyelik değişti, çok eski sürüm) tam `state` döner |
