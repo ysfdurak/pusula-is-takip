@@ -2,7 +2,7 @@
 
 Pusula, operasyon ekiplerinin işlerini, sorumlularını, terminlerini ve işi durduran engelleri tek ekranda izlemesi için tasarlanmış Türkçe bir iş takip uygulamasıdır. Depo, sevkiyat ve stok kontrol gibi vardiyalı ekipler düşünülerek hazırlandı.
 
-**Canlı sürüm (sunucu, Claude bağlantısı):** https://pusula.ysfdurak.com — Google hesabınla gir; sana ait, kurgusal bir depo ekibiyle dolu bir çalışma alanı açılır ve 7 gün sonra tümüyle silinir. Aynı sunucu Claude'a MCP üzerinden bağlanır: 13 araç ve sohbetin içinde açılan tıklanabilir "Benim panom" (MCP App). Bağlantı adresi: `https://pusula.ysfdurak.com/mcp`. Ayrıntı: [docs/MCP.md](docs/MCP.md), kurulum: [docs/SUNUCU_KURULUMU.md](docs/SUNUCU_KURULUMU.md).
+**Canlı sürüm (sunucu, Claude bağlantısı):** https://pusula.ysfdurak.com — Google hesabınla gir; sana ait, kurgusal bir depo ekibiyle dolu bir çalışma alanı açılır ve 7 gün sonra tümüyle silinir. Aynı sunucu Claude'a MCP üzerinden bağlanır: 15 araç (13 iş aracı, sohbetin içinde açılan tıklanabilir "Benim panom" (MCP App) ve geri bildirim); yöneticiye ayrıca kullanım istatistikleri açılır. Bağlantı adresi: `https://pusula.ysfdurak.com/mcp`. Ayrıntı: [docs/MCP.md](docs/MCP.md), kurulum: [docs/SUNUCU_KURULUMU.md](docs/SUNUCU_KURULUMU.md).
 
 **Sunucusuz tarayıcı demoları:**
 - Örnek verilerle demo: https://ysfdurak.github.io/pusula-is-takip/
@@ -51,7 +51,7 @@ Operasyon ekiplerinde işler WhatsApp, e-posta ve Excel arasında dağılır. Ki
 | Ekip | Birden fazla ekip, kişi rehberi, roller (yönetici, ekip üyesi, görüntüleyici) |
 | Bildirim | Uygulama içi bildirimler ve Jira benzeri Outlook e-postaları: atama, durum, tamamlama, yorum; hafta içi sabah özeti ([kurulum](docs/OUTLOOK_BILDIRIMLERI.md)) |
 | Veri | JSON dışa aktarma, örnek verileri sıfırlama |
-| Claude (MCP) | 13 araç (7 okuma, 6 yazma) ve sohbet içinde açılan pano; web arayüzüyle aynı kurallar ve yetkiler. Üye yönetimi, silme ve ekler bilerek yapay zekâya açılmadı. Bağlanırken kullanıcı bağlantıyı **seçtiği çalışma alanlarıyla** sınırlayabilir ve **yalnız okuma** verebilir ([aşağıda](#claude-bağlantısının-kapsamı), [docs/MCP.md](docs/MCP.md)) |
+| Claude (MCP) | 15 araç: 13 iş aracı (7 okuma, 6 yazma), sohbet içinde açılan pano ve geri bildirim (yöneticiye ayrıca kullanım istatistikleri); web arayüzüyle aynı kurallar ve yetkiler. Üye yönetimi, silme ve ekler bilerek yapay zekâya açılmadı. Bağlanırken kullanıcı bağlantıyı **seçtiği çalışma alanlarıyla** sınırlayabilir ve **yalnız okuma** verebilir ([aşağıda](#claude-bağlantısının-kapsamı), [docs/MCP.md](docs/MCP.md)) |
 | Dil | Türkçe ve İngilizce web arayüzü (`?lang=en`); MCP araçları ve e-postalar şimdilik Türkçe |
 
 <p>
@@ -143,7 +143,7 @@ Pilot sunucusu hazır: Microsoft hesabıyla giriş, SQLite veritabanı, Outlook 
 
 **Pusula** is a task and team tracker for shift-based operations teams (warehouse, shipping, stock control): tasks, owners, deadlines and the blockers that stop work, on one screen. It works from the web and from inside a Claude chat.
 
-- **Live:** https://pusula.ysfdurak.com/?lang=en — sign in with Google and get your own workspace with a fictional warehouse team, deleted after 7 days. Connect it to Claude at `https://pusula.ysfdurak.com/mcp`: 13 tools (7 read, 6 write) and a clickable “My board” inside the chat (MCP App). Member management, deletion and attachments are deliberately not exposed to AI. When connecting, you can limit the connection to the workspaces you choose and make it read-only; the Connected apps page shows each connection's scope.
+- **Live:** https://pusula.ysfdurak.com/?lang=en — sign in with Google and get your own workspace with a fictional warehouse team, deleted after 7 days. Connect it to Claude at `https://pusula.ysfdurak.com/mcp`: 15 tools: 13 task tools (7 read, 6 write), a clickable “My board” inside the chat (MCP App) and feedback; administrators also get usage statistics. Member management, deletion and attachments are deliberately not exposed to AI. When connecting, you can limit the connection to the workspaces you choose and make it read-only; the Connected apps page shows each connection's scope.
 - **Serverless browser demos:** [sample data](https://ysfdurak.github.io/pusula-is-takip/?lang=en) and an [empty pilot preview](https://ysfdurak.github.io/pusula-is-takip/pilot-onizleme/?lang=en); data stays in your browser.
 - **Features:** personal and team boards, Kanban, quick add, templates, shared tasks, checklists, verification step, recurring tasks, attachments; the original deadline and every revision with its reason are kept; blockers with an owner; in-app and Outlook notifications with a morning digest.
 - **Language:** the web interface is in English and Turkish; MCP tools and e-mails are in Turkish for now.
