@@ -24,6 +24,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useApp } from '../AppContext.js';
+import { lateText } from '../shared/dateText.js';
 
 export function TaskListPage() {
   const {
@@ -84,7 +85,7 @@ export function TaskListPage() {
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">{workspaces.find((space) => space.id === workspaceId)?.name}</span>
+          <span className="eyebrow as-typed">{workspaces.find((space) => space.id === workspaceId)?.name}</span>
           <h1>İşlerin tamamı.</h1>
           <p>İşleri filtrele, sorumlulara ve statülere göre izle.</p>
         </div>
@@ -254,7 +255,7 @@ export function TaskListPage() {
                     unassigned: 'Aktif sorumlu bekleyen işler',
                     blocked: 'Engeli / ön koşulu olan işler',
                     review: 'Kontrol bekleyen işler',
-                    undated: 'Hedef tarihi olmayan işler',
+                    undated: 'Termini olmayan işler',
                     periodDone: 'Son ' + reportDays + ' günde tamamlanan işler',
                   }[metricFilter]}
             </span>
@@ -371,7 +372,7 @@ export function TaskListPage() {
               <div className="table-heading">
                 <span>İŞ</span>
                 <span>SORUMLU</span>
-                <span>HEDEF TARİH</span>
+                <span>TERMİN</span>
                 <span>DURUM</span>
               </div>
               {listedTasks.map((task) => (
@@ -455,7 +456,7 @@ export function TaskListPage() {
                         : task.plannedStart
                           ? 'Başlangıç ' + formatDate(toDateTimeInput(task.plannedStart).slice(0, 10))
                           : ''}
-                      {isLate(task) && ' · gecikti'}
+                      {isLate(task) && lateText(task, now)}
                     </small>
                     {showTrackedTime && task.trackTime && (
                       <small>

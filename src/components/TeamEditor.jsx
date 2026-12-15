@@ -1,3 +1,4 @@
+import { matchesSearch } from '../shared/search.js';
 import { useState } from 'react';
 
 export function TeamEditor({ team, members, onChange }) {
@@ -38,9 +39,7 @@ export function TeamEditor({ team, members, onChange }) {
       <div className="team-members-table">
         {members
           .filter((member) => member.active || team.members.includes(member.email))
-          .filter((member) =>
-            (member.name + ' ' + member.email).toLocaleLowerCase('tr').includes(r.toLocaleLowerCase('tr')),
-          )
+          .filter((member) => matchesSearch(r, member.name, member.email))
           .map((member) => (
             <div key={member.email}>
               <label className="check-label">

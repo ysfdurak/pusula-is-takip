@@ -109,7 +109,8 @@ export function TeamPage() {
                   {member.email === user && <span>Sen</span>}
                 </h2>
                 <p>{member.department || 'Bölüm belirtilmedi'}</p>
-                <small>{member.email}</small>
+                {/* Misafirin teknik adresi (misafir-…@misafir.example.test) rehberde gösterilmez (M38) */}
+                <small>{member.email.endsWith('@misafir.example.test') ? 'Misafir hesabı (e-posta yok)' : member.email}</small>
                 <div className="member-card-bottom">
                   <span className="role-badge">{member.active ? ROLE_LABELS[member.role] : 'Pasif'}</span>
                   <button
@@ -140,7 +141,7 @@ export function TeamPage() {
       </div>
       <p className="footnote">
         <EyeIcon size={14} />
-        {' Üye tanımı iş atamasını sağlar. Bu özel yayına giriş için site paylaşım erişimi de verilmelidir.'}
+        {' Üye eklemek iş atamayı açar. Kişi bu e-postanın hesabıyla giriş yapınca alanı görür; davet e-postası gitmez, Pusula adresini ona sen ilet.'}
       </p>
     </>
   );

@@ -1,6 +1,8 @@
 // Projeler, kararlar ve engeller. App.jsx'ten ayrıldı; değerleri AppContext üzerinden alır.
 import { ProjectPortfolio } from '../components/ProjectPortfolio.jsx';
 import { formatDate } from '../lib/format.js';
+import { decisionsNewestFirst } from '../lib/taskViews.js';
+import { BLOCKER_STATE_LABELS, blockerState } from '../shared/taskRules.js';
 import { ArrowUpRightIcon, LayersIcon, PlusIcon } from 'lucide-react';
 import { useApp } from '../AppContext.js';
 
@@ -62,7 +64,7 @@ export function RecordsPage() {
       ) : (
         <div className="records-grid">
           {page === 'decisions'
-            ? workspace.decisions.map((decision) => (
+            ? decisionsNewestFirst(workspace.decisions).map((decision) => (
                 <article className="record-card" key={decision.id}>
                   <small>
                     {projectName(decision.project)}
@@ -71,10 +73,12 @@ export function RecordsPage() {
                   </small>
                   <h2>{decision.title}</h2>
                   <p>{decision.reason}</p>
-                  <p className="muted">
-                    {'Etkisi: '}
-                    {decision.impact}
-                  </p>
+                  {decision.impact && (
+                    <p className="muted">
+                      {'Etkisi: '}
+                      {decision.impact}
+                    </p>
+                  )}
                   {canWrite && (
                     <button className="text-button" onClick={() => openModal('decision', decision)}>
                       Düzenle
@@ -84,8 +88,8 @@ export function RecordsPage() {
               ))
             : workspace.blockers.map((blocker) => (
                 <article className="record-card" key={blocker.id}>
-                  <span className={'record-tag ' + (blocker.resolved ? 'resolved' : '')}>
-                    {blocker.resolved ? 'Çözüldü' : 'Çözüm bekliyor'}
+                  <span className={'record-tag ' + (blockerState(blocker, workspace) === 'open' ? '' : 'resolved')}>
+                    {BLOCKER_STATE_LABELS[blockerState(blocker, workspace)]}
                   </span>
                   <h2>{blocker.title}</h2>
                   <p>
@@ -93,12 +97,15 @@ export function RecordsPage() {
                     {' · '}
                     {blocker.owner || 'Sorumlu atanmadı'}
                   </p>
-                  {blocker.task && (
-                    <button className="text-button" onClick={() => openTaskDetails(blocker.task)}>
-                      {'Bağlı işi aç '}
-                      <ArrowUpRightIcon size={13} />
-                    </button>
-                  )}
+                  {blocker.task &&
+                    (workspace.tasks.some((task) => task.id === blocker.task) ? (
+                      <button className="text-button" onClick={() => openTaskDetails(blocker.task)}>
+                        {'Bağlı işi aç '}
+                        <ArrowUpRightIcon size={13} />
+                      </button>
+                    ) : (
+                      <p className="muted">Bağlı iş arşivde</p>
+                    ))}
                   {canWrite && (
                     <button className="text-button" onClick={() => openModal('blocker', blocker)}>
                       Düzenle

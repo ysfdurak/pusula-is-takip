@@ -45,7 +45,7 @@ export function TeamHub({ state, members, admin, user, onEdit, onOpen }) {
                     members.some((otherMember) => otherMember.email === member && otherMember.active === 1),
                   ).length
                 }
-                {' aktif kişi · Yönetici: '}
+                {' aktif kişi · Ekip yöneticisi: '}
                 {team.leads
                   .map((email) => members.find((member) => member.email === email)?.name || email)
                   .join(', ') || 'Belirlenmedi'}

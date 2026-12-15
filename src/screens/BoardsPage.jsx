@@ -290,6 +290,7 @@ export function BoardsPage() {
             onStatus={requestStatusChange}
             onWait={(e) => openModal('waiting', e)}
             mode={focusView}
+            now={now}
           />
         )}
       </section>

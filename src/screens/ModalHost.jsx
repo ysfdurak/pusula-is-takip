@@ -8,8 +8,8 @@ import { TeamEditor } from '../components/TeamEditor.jsx';
 import { trapFocus } from '../lib/focusTrap.js';
 import { formatDateTime, fromDateTimeInput, toDateTimeInput } from '../lib/format.js';
 import { PRIORITY_LABELS, TASK_STATUS_LABELS } from '../lib/labels.js';
-import { completionIssues, taskObstacles } from '../lib/taskViews.js';
-import { WAITING_REASON_LABELS, taskTeamIds } from '../shared/workspaceModel.js';
+import { autoStartFor, completionIssues, taskObstacles } from '../lib/taskViews.js';
+import { MAX_ESTIMATED_MINUTES, WAITING_REASON_LABELS, taskTeamIds } from '../shared/workspaceModel.js';
 import {
   ArrowUpRightIcon,
   CheckIcon,
@@ -24,6 +24,11 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useApp } from '../AppContext.js';
+import { matchesSearch } from '../shared/search.js';
+
+/** Yeni işte, Başlangıç elle değiştirilmediyse başlangıcı termine uydurur (M21). */
+const withAutoStart = (modal, item) =>
+  modal.autoStart ? { ...item, plannedStart: autoStartFor(modal.autoStart, item.dueAt) } : item;
 
 export function ModalHost() {
   const {
@@ -33,6 +38,8 @@ export function ModalHost() {
     busy,
     canWrite,
     closeModal,
+    requestCloseModal,
+    modalDirty,
     createFromTemplate,
     demo,
     preview,
@@ -59,12 +66,14 @@ export function ModalHost() {
     withDueDate,
     workspace,
   } = useApp();
+  // İşten açılan yeni engel o işin projesinde kalır (M11)
+  const blockerLocked = modal.type === 'blocker' && !modal.item.id && !!modal.item.task;
   return (
     <div
       className="modal-overlay"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) {
-          closeModal();
+          requestCloseModal();
         }
       }}
     >
@@ -131,12 +140,15 @@ export function ModalHost() {
             aria-label="Formu kapat"
             autoFocus={modal.type !== 'task'}
             disabled={busy}
-            onClick={closeModal}
+            onClick={requestCloseModal}
           >
             <XIcon size={20} />
           </button>
         </header>
         <form
+          onInput={(event) => {
+            if (['text', 'textarea', 'search', 'number'].includes(event.target.type)) modalDirty.current = true;
+          }}
           onSubmit={(e) => {
             if (modal.type === 'search') {
               e.preventDefault();
@@ -463,7 +475,7 @@ export function ModalHost() {
                       ? 'Bu önizleme pilotu denemek içindir. Veriler yalnızca bu tarayıcıda durur; kişiler aynı anda farklı cihazlardan bağlanamaz. Gerçek pilot sunucusunda herkes kendi Microsoft hesabıyla girer.'
                       : demo
                       ? 'Bu dosya tasarımı denemek içindir. Rol değiştirme, aynı tarayıcıda örnek senaryo gösterir; birden fazla cihazı eşzamanlı bağlamaz.'
-                      : 'Bu yayının gerçek veri ve çok kullanıcılı kurulum sınırlarını ekip yöneticisiyle netleştir.'}
+                      : 'Herkes kendi hesabıyla girer ve yalnız yetkili olduğu işleri görür. Kişisel ya da gizli bilgi girmeden önce ekibinin kuralını alan yöneticisine sor.'}
                   </span>
                 </div>
               </div>
@@ -559,9 +571,11 @@ export function ModalHost() {
                   <span>
                     Mevcut termin
                     <strong>
-                      {formatDateTime(
-                        modal.item.dueAt || (modal.item.date ? modal.item.date + 'T20:59:59Z' : ''),
-                      )}
+                      {(() => {
+                        // Kayıtlı termin: hazır seçim ya da yeni tarih yalnız "Yeni termin"i değiştirir (M20)
+                        const saved = workspace.tasks.find((task) => task.id === modal.item.id) || modal.item;
+                        return formatDateTime(saved.dueAt || (saved.date ? saved.date + 'T20:59:59Z' : ''));
+                      })()}
                     </strong>
                   </span>
                   <span>
@@ -731,7 +745,7 @@ export function ModalHost() {
                   </label>
                 </details>
                 <p className="form-footnote">
-                  Bu tanım davet e-postası göndermez. Siteye giriş erişimi ayrıca açılmalı.
+                  Davet e-postası gitmez: kişi bu e-postanın hesabıyla giriş yapınca alanı görür. Pusula adresini ona sen ilet.
                 </p>
               </>
             )}
@@ -805,6 +819,7 @@ export function ModalHost() {
                   <button
                     type="button"
                     disabled={!modal.item.teamId}
+                    aria-describedby={modal.item.teamId ? undefined : 'havuz-ipucu-is'}
                     onClick={() =>
                       setModal({
                         ...modal,
@@ -820,6 +835,11 @@ export function ModalHost() {
                     Ekip havuzuna
                   </button>
                 </div>
+                {!modal.item.teamId && (
+                  <small className="muted pool-hint" id="havuz-ipucu-is">
+                    Ekip havuzu için önce bir ana ekip seç.
+                  </small>
+                )}
                 <PeoplePicker
                   defaultOpen={modal.type === 'people'}
                   teams={workspace.teams}
@@ -859,7 +879,7 @@ export function ModalHost() {
                   <label className="form-label">
                     {'Termin '}
                     <span className="optional">
-                      {workspace.workRules.dueRequired ? 'zorunlu' : 'isteğe bağlı'}
+                      {workspace.workRules.dueRequired || modal.item.recurrence ? 'zorunlu' : 'isteğe bağlı'}
                     </span>
                     <input
                       type="datetime-local"
@@ -867,22 +887,24 @@ export function ModalHost() {
                       value={toDateTimeInput(
                         modal.item.dueAt || (modal.item.date ? modal.item.date + 'T20:59:59Z' : ''),
                       )}
-                      required={workspace.workRules.dueRequired}
+                      required={workspace.workRules.dueRequired || !!modal.item.recurrence}
                       onChange={(event) =>
                         setModal({
                           ...modal,
-                          item: {
+                          item: withAutoStart(modal, {
                             ...modal.item,
                             dueAt: fromDateTimeInput(event.target.value),
                             date: event.target.value.slice(0, 10),
-                          },
+                          }),
                         })
                       }
                     />
                     <small>
                       {workspace.workRules.maxDurationDays
                         ? 'En fazla ' + workspace.workRules.maxDurationDays + ' takvim günü.'
-                        : 'Terminsiz de kaydedebilirsin.'}
+                        : modal.item.recurrence
+                          ? 'Tekrarlanan işte termin zorunlu: sonraki tekrar buna göre açılır.'
+                          : 'Terminsiz de kaydedebilirsin.'}
                     </small>
                   </label>
                   <label className="form-label">
@@ -910,12 +932,12 @@ export function ModalHost() {
                   </label>
                 </div>
                 <DateShortcuts
-                  required={workspace.workRules.dueRequired}
+                  required={workspace.workRules.dueRequired || !!modal.item.recurrence}
                   allowed={(e) => isScheduleValid(modal.item, e)}
                   onSelect={(e) =>
                     setModal({
                       ...modal,
-                      item: withDueDate(modal.item, e),
+                      item: withAutoStart(modal, withDueDate(modal.item, e)),
                     })
                   }
                 />
@@ -936,16 +958,25 @@ export function ModalHost() {
                   <summary>
                     {'Kontrol listesi ekle '}
                     <span>
-                      {modal.item.checklist.length}
+                      {modal.checklistCount ?? modal.item.checklist.length}
                       {' adım'}
                     </span>
                     <ChevronDownIcon size={14} />
                   </summary>
-                  {textareaField(
-                    'Her satıra bir kontrol adımı yaz',
-                    'checklistText',
-                    modal.item.checklist.map((step) => step.text).join('\n'),
-                  )}
+                  {/* Sayaç yazdıkça güncellenir (M55: üç satır yazılınca da "0 adım" kalıyordu) */}
+                  <label className="form-label">
+                    Her satıra bir kontrol adımı yaz
+                    <textarea
+                      name="checklistText"
+                      defaultValue={modal.item.checklist.map((step) => step.text).join('\n')}
+                      rows={3}
+                      maxLength={4e3}
+                      onInput={(event) => {
+                        const count = event.target.value.split('\n').filter((line) => line.trim()).length;
+                        if (count !== modal.checklistCount) setModal({ ...modal, checklistCount: count });
+                      }}
+                    />
+                  </label>
                   <label className="check-label">
                     <input
                       type="checkbox"
@@ -970,6 +1001,7 @@ export function ModalHost() {
                       onChange={(event) =>
                         setModal({
                           ...modal,
+                          autoStart: '',
                           item: {
                             ...modal.item,
                             plannedStart: fromDateTimeInput(event.target.value),
@@ -977,7 +1009,7 @@ export function ModalHost() {
                         })
                       }
                     />
-                    <small>Yeni işte bugün otomatik doldurulur.</small>
+                    <small>Yeni işte şimdiki an; termin geçmişteyse termin günü.</small>
                   </label>
 
                   <div className="form-two">
@@ -993,12 +1025,20 @@ export function ModalHost() {
                     </label>
                     {inputField('Bölüm / operasyon', 'phase', 'text', modal.item.phase)}
                   </div>
-                  {inputField(
-                    'Planlanan toplam emek (kişi-dakika, isteğe bağlı)',
-                    'estimatedMinutes',
-                    'number',
-                    String(modal.item.estimatedMinutes || ''),
-                  )}
+                  <label className="form-label">
+                    Planlanan toplam emek (kişi-dakika, isteğe bağlı)
+                    <input
+                      name="estimatedMinutes"
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      max={MAX_ESTIMATED_MINUTES}
+                      step="1"
+                      defaultValue={String(modal.item.estimatedMinutes || '')}
+                      onInvalid={(event) => event.currentTarget.closest('details')?.setAttribute('open', '')}
+                    />
+                    <small>0 ile 144.000 dakika (100 gün) arasında tam sayı.</small>
+                  </label>
                   <p className="form-footnote">
                     Ortak işte toplam tahmin, iş dağılımı görünümünde sorumlular arasında eşit bölünür.
                   </p>
@@ -1127,6 +1167,7 @@ export function ModalHost() {
                   <button
                     type="button"
                     disabled={!modal.item.teamId}
+                    aria-describedby={modal.item.teamId ? undefined : 'havuz-ipucu-kisi'}
                     onClick={() =>
                       setModal({
                         ...modal,
@@ -1141,6 +1182,11 @@ export function ModalHost() {
                     Ekip havuzuna bırak
                   </button>
                 </div>
+                {!modal.item.teamId && (
+                  <small className="muted pool-hint" id="havuz-ipucu-kisi">
+                    Ekip havuzu için önce bir ana ekip seç.
+                  </small>
+                )}
                 <PeoplePicker
                   defaultOpen={modal.type === 'people'}
                   teams={workspace.teams}
@@ -1188,9 +1234,23 @@ export function ModalHost() {
                 <label className="form-label">
                   Proje
                   <select
-                    name="project"
-                    defaultValue={modal.item.project || ''}
+                    name={blockerLocked ? undefined : 'project'}
+                    value={modal.item.project || ''}
                     required={modal.type === 'decision'}
+                    disabled={blockerLocked}
+                    onChange={(event) => {
+                      const project = event.target.value;
+                      const linked = workspace.tasks.find((task) => task.id === modal.item.task);
+                      setModal({
+                        ...modal,
+                        item: {
+                          ...modal.item,
+                          project,
+                          // Başka projedeki bağlı iş seçili kalmaz (M11)
+                          task: linked && (linked.project || '') !== project ? '' : modal.item.task,
+                        },
+                      });
+                    }}
                   >
                     <option value="">{modal.type === 'decision' ? 'Proje seç' : 'Günlük operasyon'}</option>
                     {workspace.projects.map((project) => (
@@ -1199,6 +1259,12 @@ export function ModalHost() {
                       </option>
                     ))}
                   </select>
+                  {blockerLocked && (
+                    <>
+                      <input type="hidden" name="project" value={modal.item.project || ''} />
+                      <small>İşten açılan engel o işin projesinde kalır.</small>
+                    </>
+                  )}
                 </label>
                 {inputField(
                   modal.type === 'decision' ? 'Alınan karar' : 'Engel / beklenen bilgi',
@@ -1214,18 +1280,80 @@ export function ModalHost() {
                   </>
                 ) : (
                   <>
-                    {inputField('Çözüm sorumlusu', 'owner', 'text', modal.item.owner)}
+                    {/* Üye listesinden seçilebilir; ekip dışından biri (tedarikçi vb.) yine yazılabilir (M53) */}
                     <label className="form-label">
-                      Bağlı iş
-                      <select name="task" defaultValue={modal.item.task || ''}>
-                        <option value="">İş seç (isteğe bağlı)</option>
-                        {workspace.tasks.map((task) => (
-                          <option value={task.id} key={task.id}>
-                            {task.title}
-                          </option>
-                        ))}
-                      </select>
+                      Çözüm sorumlusu
+                      <input
+                        name="owner"
+                        type="text"
+                        list="engel-sorumlu-secenekleri"
+                        defaultValue={modal.item.owner}
+                        maxLength={4e3}
+                        autoComplete="off"
+                      />
+                      <datalist id="engel-sorumlu-secenekleri">
+                        {members
+                          .filter((member) => member.active)
+                          .map((member) => (
+                            <option key={member.email} value={member.name || member.email} />
+                          ))}
+                      </datalist>
+                      <small>Üyelerden seç ya da ekip dışından birinin adını yaz.</small>
                     </label>
+                    {(() => {
+                      // Bağlı iş: yalnız seçilen projenin açık işleri, aranabilir; kayıtlı bağ (kapanmış ya da
+                      // arşivdeki iş) listede kalır ki düzenlemede kaybolmasın (çok gözlü tarama M11)
+                      const project = modal.item.project || '';
+                      const linked = workspace.tasks.find((task) => task.id === modal.item.task);
+                      const choices = workspace.tasks.filter(
+                        (task) =>
+                          (task.project || '') === project &&
+                          !['done', 'cancelled'].includes(task.status) &&
+                          task.id !== modal.item.task &&
+                          matchesSearch(modal.taskQuery || '', task.title),
+                      );
+                      return (
+                        <div className="form-label">
+                          <label htmlFor="blocker-task">Bağlı iş</label>
+                          <input
+                            type="search"
+                            aria-label="Bağlı işi ara"
+                            placeholder="İş adıyla ara…"
+                            value={modal.taskQuery || ''}
+                            onChange={(event) => setModal({ ...modal, taskQuery: event.target.value })}
+                          />
+                          <select
+                            id="blocker-task"
+                            name="task"
+                            value={modal.item.task || ''}
+                            onChange={(event) =>
+                              setModal({ ...modal, item: { ...modal.item, task: event.target.value } })
+                            }
+                          >
+                            <option value="">İş seç (isteğe bağlı)</option>
+                            {modal.item.task && !linked && (
+                              <option value={modal.item.task}>Arşivdeki bağlı iş</option>
+                            )}
+                            {linked && (
+                              <option value={linked.id}>
+                                {linked.title}
+                                {linked.status === 'done' ? ' (tamamlandı)' : linked.status === 'cancelled' ? ' (iptal)' : ''}
+                              </option>
+                            )}
+                            {choices.map((task) => (
+                              <option value={task.id} key={task.id}>
+                                {task.title}
+                              </option>
+                            ))}
+                          </select>
+                          <small>
+                            {choices.length
+                              ? `Seçilen projenin açık işleri (${choices.length}).`
+                              : 'Bu projede aramaya uyan açık iş yok.'}
+                          </small>
+                        </div>
+                      );
+                    })()}
                     <label className="check-label">
                       <input type="checkbox" name="resolved" defaultChecked={modal.item.resolved} />
                       {' Engel çözüldü'}

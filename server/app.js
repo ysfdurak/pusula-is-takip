@@ -113,7 +113,7 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
   // Ziyaretçi demo alanları (DEMO_MODE=true): üye olmayan kişi girince kendine ait örnek verili alan açılır
   const demo = config.demoMode
     ? createDemoSandboxes({ store, ttlDays: config.demoTtlDays, max: config.demoMax, log, dataset: config.demoDataset,
-      guestHours: config.demoGuestHours, guestMax: config.demoGuestMax })
+      guestHours: config.demoGuestHours, guestMax: config.demoGuestMax, archive: (id, now) => service.archiveNow(id, now) })
     : null;
   const guestOn = !!demo && config.demoGuest;
   // Misafir alanı açma sınırı: IP başına günde DEMO_GUEST_PER_IP. IP adresi saklanmaz, yalnız bellekte özeti tutulur
@@ -308,6 +308,21 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
   const secure = config.appUrl.startsWith('https://');
   const appOrigin = new URL(config.appUrl).origin;
   const basePath = new URL(config.appUrl).pathname.replace(/\/$/, '');
+  // Yerel kurulumda aynı sunucuya localhost, 127.0.0.1 ve [::1] ile ulaşılır; çerezler ve köken denetimi yalnız
+  // APP_URL'deki adı tanır. Diğer yerel adla açılan sayfa kanonik adrese yönlendirilir: 127.0.0.1 ile açılan
+  // girişte "Örnek veriyle dene" 403 "Demo isteği başka bir siteden geldi." veriyordu (M2).
+  const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+  const canonical = new URL(appOrigin);
+  function loopbackAlias(req) {
+    const host = req.headers.host;
+    if (!host || host === canonical.host || !LOOPBACK.has(canonical.hostname)) return false;
+    try {
+      const u = new URL('http://' + host);
+      return LOOPBACK.has(u.hostname) && u.port === canonical.port;
+    } catch {
+      return false;
+    }
+  }
 
   function headers(res, extra = {}) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -447,6 +462,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     wrapResponse(res, lang, () => path === '/' || path === '/index.html' || path.startsWith('/yonetim'));
 
     if (path === '/healthz') return json(res, 200, { ok: true });
+    if ((req.method === 'GET' || req.method === 'HEAD') && loopbackAlias(req)) return redirect(res, appOrigin + req.url);
 
     // Misafir (girişsiz demo) Claude bağlantı ekranlarına girmez; ne yapması gerektiği açıkça söylenir.
     // (OAuth sunucusu da misafire izin vermez: isAllowed. Bu yalnız anlaşılır bir sayfa için.)
@@ -481,7 +497,9 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       if (req.method !== 'POST') return redirect(res, `${basePath}/`);
       const origin = req.headers.origin;
       const fetchSite = req.headers['sec-fetch-site'];
-      if (origin ? origin !== appOrigin : fetchSite && fetchSite !== 'same-origin') return page(res, 403, 'İstek reddedildi', 'Demo isteği başka bir siteden geldi.');
+      if (origin ? origin !== appOrigin : fetchSite && fetchSite !== 'same-origin') {
+        return page(res, 403, 'İstek reddedildi', 'Demo isteği başka bir siteden geldi.', { href: config.appUrl, text: 'Pusula adresinden yeniden dene' });
+      }
       const current = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
       if (current && (admins.has(current.email) || isMember(current.email))) return redirect(res, `${basePath}/`);
       if (!guestAllowed(req)) {
@@ -557,7 +575,9 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       if (req.method !== 'GET') return json(res, 405, { error: 'Yöntem desteklenmiyor.' });
       const session = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
       // misafir: giriş ekranı "Örnek veriyle dene" (girişsiz demo) düğmesini gösterir
-      if (!session) return json(res, 200, { session: false, demo: !!demo, misafir: guestOn });
+      // Demo giriş ekranı alanların ne kadar kaldığını bu değerlerden yazar (sabit "birkaç gün" yazıyordu, M37)
+      const lifetimes = demo ? { demoDays: config.demoTtlDays, guestHours: config.demoGuestHours } : {};
+      if (!session) return json(res, 200, { session: false, demo: !!demo, misafir: guestOn, ...lifetimes });
       const email = session.email;
       if (!admins.has(email) && !isMember(email)) {
         store.sessions.deleteForEmail(email);
@@ -567,7 +587,9 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         const guest = isGuestEmail(email);
         // Misafir: arayüz alanın ne zaman silineceğini ve Google ile girince neler açıldığını gösterir; Claude bağlantısı yok.
         const box = guest ? demo?.sandboxOf(email) : null;
-        const extra = guest ? { guest: { expires: box ? demo.expiresAt(box) : 0, ttlDays: config.demoTtlDays } } : {};
+        // expires: bu misafir alanının silineceği an; googleDays: Google ile girince açılan alanın ömrü (önceki adı
+        // ttlDays misafir alanının ömrü gibi okunuyordu, M37)
+        const extra = guest ? { guest: { expires: box ? demo.expiresAt(box) : 0, googleDays: config.demoTtlDays } } : {};
         return json(res, 200, { session: true, ...service.get(email, ''), mcpEnabled: !!mcp && !guest, ...extra });
       } catch (err) {
         log(`API hatası: ${err?.stack || err}`);

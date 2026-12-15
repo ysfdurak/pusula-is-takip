@@ -55,7 +55,7 @@ test('demo: oturumsuz açılış ucu 200 + demo:true (giriş ekranı demoyu anla
   const { base, close } = await start();
   const r = await fetch(base + '/api/session');
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { session: false, demo: true, misafir: true });
+  assert.deepEqual(await r.json(), { session: false, demo: true, misafir: true, demoDays: 7, guestHours: 24 });
   assert.equal((await fetch(base + '/api/workspace')).status, 401);
   await close();
 });
@@ -171,7 +171,7 @@ test('girişsiz demo: hesap istemeden 24 saatlik alan açılır, doğrudan uygul
   assert.equal(s.workspaces.length, 1);
   assert.equal(s.workspaces[0].role, 'owner');
   assert.ok(s.guest.expires > Date.now() + 23 * 3600e3 && s.guest.expires <= Date.now() + 24 * 3600e3);
-  assert.equal(s.guest.ttlDays, 7);
+  assert.equal(s.guest.googleDays, 7, 'Google ile açılan alanın ömrü; misafir alanınınki expires (M37)');
   const w = store.load().workspaces.find((x) => x.id === s.workspaces[0].id);
   assert.equal(w.demo.guest, true);
   assert.match(w.demo.owner, /^misafir-[0-9a-f]{18}@misafir\.example\.test$/);
@@ -197,7 +197,7 @@ test('girişsiz demo: yalnız POST ve yalnız bu siteden; şirket kurulumunda ve
   assert.equal(a.store.load().workspaces.filter((x) => x.demo).length, 0);
   const b = await start({ DEMO_GUEST: 'false' });
   assert.equal((await openGuest(b.base)).status, 404);
-  assert.deepEqual(await (await fetch(b.base + '/api/session')).json(), { session: false, demo: true, misafir: false });
+  assert.deepEqual(await (await fetch(b.base + '/api/session')).json(), { session: false, demo: true, misafir: false, demoDays: 7, guestHours: 24 });
   const c = await start({ DEMO_MODE: 'false' });
   assert.equal((await openGuest(c.base)).status, 404);
   // Kurum kurulumu (ayar verilmeden): demo, girişsiz demo, MCP ve ölçüm panelinin okuması kapalı
@@ -250,4 +250,40 @@ test('demo alanı açmak yalnız o alanı yazar: başka alanların iş satırlar
   // Eski satırlar aynı rowid ile yerinde (tam yazım silip yeniden ekleseydi rowid değişirdi)
   for (const row of before) assert.ok(after.some((x) => x.rowid === row.rowid && x.ws === row.ws && x.id === row.id));
   assert.ok(after.length > before.length);
+});
+
+test('portföy demosu: süresi dolmuş kapanmış işler alan açılırken arşivde; ilk kayıt sayıları değiştirmez (M7)', async () => {
+  // Önceden Arşiv açılışta "0 iş" diyordu; ilk kayıt 22 işi taşıyınca toplamlar 108 → 86 düşüyordu.
+  const { login, cookieOf, api, app } = await start({ DEMO_DATASET: 'portfoy' });
+  const cookie = cookieOf(await login(AYSE));
+  const id = (await (await api(cookie)).json()).workspaces[0].id;
+  const first = app.service.get(AYSE, id);
+  const archived = app.service.get(AYSE, id, '', '', { archive: {} }).archive;
+  const cutoff = Date.now() - 30 * 864e5;
+  // Demo tarihleri artık açılış gününe göre (M13): süresi dolmuş iş olmayabilir; olan varsa panoda kalmamalı.
+  // Arşiv kancasının açılışta çağrıldığı ayrıca denetlenir (portfoy.test.js).
+  for (const t of first.state.tasks) {
+    if (['done', 'cancelled'].includes(t.status)) assert.ok(Date.parse(t.closedAt || t.completedAt) >= cutoff, `${t.id} süresi dolduğu hâlde panoda`);
+  }
+  const r = await api(cookie, { action: 'patch', id, revision: first.revision, since: first.revision, v: first.version, reason: '',
+    patch: { tasks: [{ id: 'yeni-is', base: null, next: { id: 'yeni-is', project: '', title: 'Birinci iş', status: 'todo' } }], sections: {} } });
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.deepEqual((await r.json()).stateDelta.removed, [], 'ilk kayıt işleri arşive taşımamalı');
+  assert.equal(app.service.get(AYSE, id).state.tasks.length, first.state.tasks.length + 1);
+  assert.equal(app.service.get(AYSE, id, '', '', { archive: {} }).archive.total, archived.total);
+});
+
+// Çok gözlü tarama M2 (15 Aralık 2026): APP_URL localhost iken 127.0.0.1 ile açılan girişte "Örnek veriyle dene"
+// 403 "Demo isteği başka bir siteden geldi." veriyordu; sayfa kanonik adrese yönlendirilmeli, ret sayfası doğru adresi vermeli.
+test('girişsiz demo: başka yerel adla (127.0.0.1) açılan sayfa APP_URL adresine yönlenir; ret sayfası doğru adresi verir (M2)', async () => {
+  const { base, close } = await start();
+  const alias = base.replace('localhost', '127.0.0.1');
+  const r = await fetch(alias + '/?lang=tr', { redirect: 'manual' });
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get('location'), base + '/?lang=tr');
+  assert.equal((await fetch(base + '/', { redirect: 'manual' })).status, 200, 'kanonik adres yönlenmez');
+  const denied = await fetch(alias + '/demo/misafir', { method: 'POST', redirect: 'manual', headers: { Origin: alias } });
+  assert.equal(denied.status, 403);
+  assert.ok((await denied.text()).includes(`href="${base}/"`));
+  await close();
 });

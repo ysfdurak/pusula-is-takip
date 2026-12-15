@@ -1,5 +1,6 @@
 import { ArrowUpRightIcon, CalendarDaysIcon, LayersIcon, PencilIcon, PlusIcon } from 'lucide-react';
 import { projectSummaries } from '../lib/taskViews.js';
+import { formatPercent } from '../shared/dateText.js';
 
 const PROJECT_HEALTH_LABELS = {
   empty: 'İş eklenmedi',
@@ -51,11 +52,15 @@ export function ProjectPortfolio({ state, now, onOpen, onEdit, onTask, writable 
             <h2>{project.name}</h2>
             <p>{project.goal || 'Proje amacı belirtilmedi.'}</p>
             <div className="project-progress-label">
-              <span>
-                {project.done}/{project.total - project.cancelled}
-                {' iş tamamlandı'}
-              </span>
-              <strong>%{project.progress}</strong>
+              {project.health === 'cancelled' ? (
+                <span>{`${project.cancelled} iş iptal edildi`}</span>
+              ) : (
+                <span>
+                  {project.done}/{project.total - project.cancelled}
+                  {' iş tamamlandı'}
+                </span>
+              )}
+              <strong>{project.health === 'cancelled' ? '—' : formatPercent(project.progress)}</strong>
             </div>
             <div className="project-progress">
               <i
@@ -84,7 +89,7 @@ export function ProjectPortfolio({ state, now, onOpen, onEdit, onTask, writable 
                 ? new Date(project.date + 'T12:00:00+03:00').toLocaleDateString('tr-TR', {
                     timeZone: 'Europe/Istanbul',
                   })
-                : 'Proje hedefi belirlenmedi'}
+                : 'Hedef tarih belirlenmedi'}
               {project.undated > 0 && (
                 <span>
                   {project.undated}

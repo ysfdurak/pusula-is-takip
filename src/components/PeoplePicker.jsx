@@ -1,3 +1,4 @@
+import { matchesSearch } from '../shared/search.js';
 import { useState } from 'react';
 import { CheckIcon, ChevronDownIcon, SearchIcon } from 'lucide-react';
 import { Avatar } from './Avatar.jsx';
@@ -19,10 +20,7 @@ export function PeoplePicker({
     (member) =>
       (p === 'all' || teams.some((team) => team.id === p && team.members.includes(member.email))) &&
       (d === 'all' || member.department === d) &&
-      [member.name, member.email, member.department]
-        .join(' ')
-        .toLocaleLowerCase('tr')
-        .includes(l.toLocaleLowerCase('tr')),
+      matchesSearch(l, member.name, member.email, member.department),
   );
   let g = (t) => members.find((member) => member.email === t)?.name || t;
   return (
@@ -130,7 +128,9 @@ export function PeoplePicker({
                 <Avatar name={member.name || member.email} />
                 <span>
                   <strong>{member.name || member.email}</strong>
-                  <small>{member.department || member.email}</small>
+                  <small>
+                    {member.department || (member.email.endsWith('@misafir.example.test') ? 'Misafir hesabı' : member.email)}
+                  </small>
                 </span>
                 <span className="select-check">
                   {selected.includes(member.email) && <CheckIcon size={13} />}

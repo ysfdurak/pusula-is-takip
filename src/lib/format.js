@@ -1,4 +1,5 @@
 import { dtf } from '../shared/dtf.js';
+import { yearOption } from '../shared/dateText.js';
 import { toLocalDateTimeInput } from '../components/ConflictDialog.jsx';
 
 export const newId = () =>
@@ -20,6 +21,7 @@ export const formatDateTime = (plannedStart) =>
         timeZone: 'Europe/Istanbul',
         day: 'numeric',
         month: 'short',
+        ...yearOption(new Date(plannedStart).getTime()),
         hour: '2-digit',
         minute: '2-digit',
       }).format(new Date(plannedStart))
@@ -30,6 +32,7 @@ export const formatDate = (date) =>
     ? dtf('tr-TR', {
         day: 'numeric',
         month: 'short',
+        ...yearOption(Date.parse(date + 'T12:00:00+03:00')),
         timeZone: 'Europe/Istanbul',
       }).format(new Date(date + 'T12:00:00+03:00'))
     : 'Tarih yok';

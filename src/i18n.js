@@ -38,10 +38,38 @@ export const __L = () => (LANG === 'en' ? 'en-GB' : 'tr-TR');
 /** Sunucudan gelen hazır Türkçe iletileri (hata vb.) çevirir */
 export const tMessage = (s) => (D ? translateText(D, s) : s);
 
-/** Dili değiştirip sayfayı yeniden yükler */
-export function setLang(l) {
+const SCREENS = ['mine', 'dashboard', 'tasks', 'team', 'notifications', 'projects', 'decisions', 'blockers', 'archive', 'settings'];
+/** Her ekranın adresi (#/ekipler): yenileme ve geri tuşu ekranı korur (M34). Adlar dilden bağımsız. */
+export const SCREEN_HASH = {
+  mine: 'panom', dashboard: 'ekip-panosu', tasks: 'isler', team: 'ekipler', notifications: 'bildirimler',
+  projects: 'projeler', decisions: 'kararlar', blockers: 'engeller', archive: 'arsiv', settings: 'ayarlar',
+};
+/** Adresteki #/… ekranı; tanınmıyorsa '' */
+export function screenFromHash(hash = typeof location === 'undefined' ? '' : location.hash) {
+  const slug = String(hash).replace(/^#\/?/, '');
+  return Object.keys(SCREEN_HASH).find((screen) => SCREEN_HASH[screen] === slug) || '';
+}
+
+/** Açılış ekranı: dil değişiminden önce bulunulan ekran (bir kez okunur), yoksa adresteki ekran, yoksa Benim panom. */
+export function screenAfterLangSwitch() {
+  let screen = '';
+  try {
+    screen = sessionStorage.getItem('pusula_ekran');
+    sessionStorage.removeItem('pusula_ekran');
+  } catch {}
+  return SCREENS.includes(screen) ? screen : screenFromHash() || 'mine';
+}
+
+/** Dili değiştirip sayfayı yeniden yükler; `screen` verilirse yenilemeden sonra aynı ekran açılır (M26). */
+export function setLang(l, screen = '') {
+  try {
+    if (screen) sessionStorage.setItem('pusula_ekran', screen);
+  } catch {}
   document.cookie = `pusula_dil=${l}; Path=/; Max-Age=31536000; SameSite=Lax`;
   const u = new URL(location.href);
   u.searchParams.delete('lang');
-  location.replace(u.toString());
+  // Yalnız # kısmı değişen adres sayfayı yeniden yüklemez; ekran oturum belleğinden gelir, # atılır
+  u.hash = '';
+  if (u.toString() === location.href) location.reload();
+  else location.replace(u.toString());
 }

@@ -80,6 +80,8 @@ export function SettingsPage() {
             {' Bana gelen e-postalar'}
           </h2>
           <p>Uygulama içi bildirimlerin her zaman saklanır.</p>
+          {/* Gönderim hizmeti bağlı değilken anahtarlar işe yaramıyordu (M48) */}
+          {!mailConfigured && <p className="muted mail-off-note">E-posta bağlantısı kurulunca açılır.</p>}
           <label className="switch-row">
             <span>
               İş güncellemelerini e-postayla al
@@ -88,7 +90,7 @@ export function SettingsPage() {
             <input
               type="checkbox"
               checked={!!currentMember?.mail_enabled}
-              disabled={busy}
+              disabled={busy || !mailConfigured}
               onChange={(event) => savePreference('mailEnabled', event.target.checked)}
             />
           </label>
@@ -100,7 +102,7 @@ export function SettingsPage() {
             <input
               type="checkbox"
               checked={!!currentMember?.notify_self}
-              disabled={busy}
+              disabled={busy || !mailConfigured}
               onChange={(event) => savePreference('notifySelf', event.target.checked)}
             />
           </label>
@@ -114,7 +116,7 @@ export function SettingsPage() {
             <input
               type="checkbox"
               checked={!!currentMember?.mail_enabled && currentMember?.digest_enabled !== 0}
-              disabled={busy || !currentMember?.mail_enabled}
+              disabled={busy || !mailConfigured || !currentMember?.mail_enabled}
               onChange={(event) => savePreference('digest', event.target.checked)}
             />
           </label>

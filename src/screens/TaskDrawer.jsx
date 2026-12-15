@@ -2,6 +2,7 @@
 import { Avatar } from '../components/Avatar.jsx';
 import { TaskAttachments } from '../components/TaskAttachments.jsx';
 import { RECURRENCE_LABELS } from '../shared/recurrence.js';
+import { BLOCKER_STATE_LABELS, blockerState } from '../shared/taskRules.js';
 import { RevisionHistory } from '../components/RevisionHistory.jsx';
 import { trapFocus } from '../lib/focusTrap.js';
 import { formatDate, formatDateTime, formatDuration } from '../lib/format.js';
@@ -33,6 +34,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useApp } from '../AppContext.js';
+import { lateText } from '../shared/dateText.js';
 
 export function TaskDrawer() {
   const {
@@ -79,6 +81,8 @@ export function TaskDrawer() {
   return (
     <div
       className="drawer-overlay"
+      // Üstünde form açıkken ayrıntı paneli etkileşimsiz: ekran okuyucu tek iletişim penceresi görür (M54)
+      inert={!!modal}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) {
           setOpenTaskId('');
@@ -235,6 +239,7 @@ export function TaskDrawer() {
                   : selectedTask.date
                     ? formatDate(selectedTask.date)
                     : 'Belirlenmedi'}
+                {isLate(selectedTask) && lateText(selectedTask, now)}
               </span>
             </div>
             {selectedTask.project && (
@@ -414,7 +419,7 @@ export function TaskDrawer() {
                   }
                 >
                   <PlusIcon size={13} />
-                  {' Engel bildir'}
+                  {' Engel kaydı ekle'}
                 </button>
               )}
             </header>
@@ -426,7 +431,7 @@ export function TaskDrawer() {
                   <span>
                     <strong>{blocker.title}</strong>
                     <small>
-                      {blocker.resolved ? 'Çözüldü' : 'Çözüm bekliyor'}
+                      {BLOCKER_STATE_LABELS[blockerState(blocker, workspace)]}
                       {' · '}
                       {blocker.owner || 'Çözüm sorumlusu yok'}
                     </small>

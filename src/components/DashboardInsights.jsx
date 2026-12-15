@@ -81,7 +81,7 @@ export function DashboardInsights(e) {
       <div className={'dashboard-controls ' + (e.compact ? 'daily-secondary' : '')}>
         <div>
           <select
-            aria-label="Dashboard proje filtresi"
+            aria-label="Pano proje filtresi"
             value={e.project}
             onChange={(event) => e.onProject(event.target.value)}
           >
@@ -166,7 +166,7 @@ export function DashboardInsights(e) {
                   {r.late.length}
                   {' geciken iş'}
                 </strong>
-                {' var. İlk hedef tarih ve tüm revizyonlar korunur.'}
+                {' var. İlk termin ve tüm revizyonlar korunur.'}
               </>
             ) : (
               <>

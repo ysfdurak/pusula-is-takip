@@ -1,5 +1,6 @@
 import { BoardsPage } from './screens/BoardsPage.jsx';
-import { tMessage, LANG, setLang } from './i18n.js';
+import { tMessage, LANG, SCREEN_HASH, screenAfterLangSwitch, screenFromHash, setLang } from './i18n.js';
+import { matchesSearch } from './shared/search.js';
 import { apiFetch } from './lib/net.js';
 import { TaskListPage } from './screens/TaskListPage.jsx';
 import { TeamPage } from './screens/TeamPage.jsx';
@@ -65,10 +66,12 @@ import {
 import {
   DEFAULT_NOTIFY_POLICY,
   EMPTY_STATE,
+  MAX_ESTIMATED_MINUTES,
   poolTasks,
   taskFromTemplate,
   taskSchema,
   taskTeamIds,
+  teamNameClash,
   validateSchedule,
 } from './shared/workspaceModel.js';
 export function App({ demo = false, preview = false }) {
@@ -88,7 +91,7 @@ export function App({ demo = false, preview = false }) {
   let [teamScope, setTeamScope] = useState('all');
   let [focusView, setFocusView] = useState('today');
   let [groupNotifications, setGroupNotifications] = useState(true);
-  let [page, setPage] = useState('mine');
+  let [page, setPage] = useState(screenAfterLangSwitch);
   let [taskFilter, setTaskFilter] = useState('all');
   let [searchQuery, setSearchQuery] = useState('');
   let [filtersOpen, setFiltersOpen] = useState(false);
@@ -106,8 +109,12 @@ export function App({ demo = false, preview = false }) {
   // Girişsiz demo: guestOn giriş ekranındaki düğme için (sunucu açık mı), guestInfo misafir oturumundaki şerit için
   let [guestOn, setGuestOn] = useState(false);
   let [guestInfo, setGuestInfo] = useState(null);
+  // Demo giriş ekranı: alan ömürleri sunucudan (gün, misafir için saat)
+  let [lifetimes, setLifetimes] = useState({ demoDays: 7, guestHours: 24 });
   let [error, setError] = useState('');
   let [toast, setToast] = useState('');
+  // Geri alınabilir son işlem (yalnız aynı iletiyle birlikte gösterilir): sorumluların toplu değişimi (M71)
+  let [undo, setUndo] = useState(null);
   let [modal, setModal] = useState(null);
   let [openTaskId, setOpenTaskId] = useState('');
   let [comments, setComments] = useState([]);
@@ -380,6 +387,7 @@ export function App({ demo = false, preview = false }) {
     if (!i.session) {
       setGuestOn(!!i.misafir);
       setAuthRequired(i.demo ? 'demo' : true);
+      if (i.demoDays) setLifetimes({ demoDays: i.demoDays, guestHours: i.guestHours || 24 });
       return null;
     }
     setGuestInfo(i.guest || null);
@@ -445,6 +453,8 @@ export function App({ demo = false, preview = false }) {
   }
   async function saveState(e, r = '') {
     let space;
+    // Önceki kaydın başarı iletisi bu kayıt başarısız olursa hatanın yanında kalmamalı (M4)
+    setToast('');
     try {
       // İş bazlı kayıt: yalnız değişen işler gider; sunucu farkı döner
       space = await postAction({
@@ -580,10 +590,14 @@ export function App({ demo = false, preview = false }) {
     loadTaskDetails(e);
   }
   function openModal(e, t = {}) {
+    modalDirty.current = false;
     returnFocusRef.current = document.activeElement;
     setError('');
+    let openedAt = new Date().toISOString();
     setModal({
       type: e,
+      // Yeni işte Başlangıç kullanıcı değiştirene kadar termine uyar (autoStartFor)
+      ...(e === 'task' && !t.plannedStart ? { autoStart: openedAt } : {}),
       item:
         e === 'task'
           ? taskSchema.parse({
@@ -591,7 +605,7 @@ export function App({ demo = false, preview = false }) {
               project: '',
               title: 'Yeni iş',
               status: 'todo',
-              plannedStart: new Date().toISOString(),
+              plannedStart: openedAt,
               teamId: myTeams.some((team) => team.id === teamScope) ? teamScope : '',
               assignees: assignableMembers.some((member) => member.email === user) ? [user] : [],
               ...t,
@@ -671,10 +685,22 @@ export function App({ demo = false, preview = false }) {
       setError(err.message);
     }
   }
+  // Yeni iş / iş düzenleme formuna yazı yazıldıysa Escape, dış tıklama ve × onay ister (M59: taslak sessizce siliniyordu)
+  let modalDirty = useRef(false);
+  function requestCloseModal() {
+    if (modalDirty.current && modal?.type === 'task' && !window.confirm('Yazdıkların kaydedilmedi. Taslak silinsin mi?')) {
+      return;
+    }
+    closeModal();
+  }
   function closeModal() {
+    modalDirty.current = false;
     setModal(null);
     setError('');
-    returnFocusRef.current?.focus();
+    let opener = returnFocusRef.current;
+    opener?.focus();
+    // Açan düğme ayrıntı panelindeyse panel form kapanınca etkileşime döner (inert, M54); odak çizimden sonra verilir
+    if (opener && document.activeElement !== opener) setTimeout(() => opener.isConnected && opener.focus(), 0);
   }
   function showFilteredTasks(e, t = 'all') {
     setMetricFilter('all');
@@ -698,6 +724,22 @@ export function App({ demo = false, preview = false }) {
   useEffect(() => {
     if (isDemoSpace && page === 'tasks') trackEvent('gorunum:' + taskView);
   }, [taskView, page, isDemoSpace]);
+  // Ekranın adresi (#/ekipler): yenileme aynı ekranı açar, geri tuşu önceki ekrana döner (M34).
+  // Tutanak aktarımı (#tutanak=…) main.jsx'te ilk çizimden önce adresten alınır.
+  useEffect(() => {
+    let hash = '#/' + SCREEN_HASH[page];
+    if (!SCREEN_HASH[page] || window.location.hash === hash) return;
+    if (screenFromHash()) window.history.pushState(null, '', hash);
+    else window.history.replaceState(null, '', window.location.pathname + window.location.search + hash);
+  }, [page]);
+  useEffect(() => {
+    let onPop = () => {
+      let screen = screenFromHash();
+      if (screen) navigate(screen);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   function navigate(e) {
     setMetricFilter('all');
     setDueDayFilter('');
@@ -881,7 +923,7 @@ export function App({ demo = false, preview = false }) {
   }, []);
   useEffect(() => {
     if (toast) {
-      let e = setTimeout(() => setToast(''), 4e3);
+      let e = setTimeout(() => setToast(''), undo?.text === toast ? 8e3 : 4e3);
       return () => clearTimeout(e);
     }
   }, [toast]);
@@ -894,7 +936,7 @@ export function App({ demo = false, preview = false }) {
     let t = (event) => {
       if (event.key === 'Escape' && !busy) {
         if (modal) {
-          closeModal();
+          requestCloseModal();
         } else {
           setOpenTaskId('');
           setError('');
@@ -945,7 +987,14 @@ export function App({ demo = false, preview = false }) {
         if (openTaskId === e.id) {
           await loadTaskDetails(e.id);
         }
-        setToast('Sorumlular kaydedildi');
+        let removed = e.assignees.filter((email) => !n.includes(email));
+        let message = !removed.length
+          ? 'Sorumlular kaydedildi'
+          : removed.length === 1
+            ? `Sorumlu değişti: ${memberName(removed[0])} çıkarıldı`
+            : `Sorumlu değişti: ${removed.length} kişi çıkarıldı`;
+        setUndo(removed.length ? { text: message, taskId: e.id, assignees: e.assignees } : null);
+        setToast(message);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -1127,7 +1176,8 @@ export function App({ demo = false, preview = false }) {
     event.preventDefault();
     setBusy(true);
     setError('');
-    let form = new FormData(event.currentTarget);
+    let formElement = event.currentTarget;
+    let form = new FormData(formElement);
     let r = (e) => String(form.get(e) || '');
     let { type: i, item: member } = modal;
     try {
@@ -1199,6 +1249,10 @@ export function App({ demo = false, preview = false }) {
           name: member.name.trim(),
           workTypes: [...new Set(member.workTypes.map((type) => type.trim()).filter(Boolean))],
         };
+        let clash = teamNameClash(workspace.teams, e);
+        if (clash) {
+          throw Error(`Bu adla bir ekip var: ${clash.name}. Başka bir ad seç.`);
+        }
         await saveState({
           ...workspace,
           teams: workspace.teams.some((team) => team.id === e.id)
@@ -1355,6 +1409,18 @@ export function App({ demo = false, preview = false }) {
           requireApproval: form.get('requireApproval') === 'on',
           depends: form.getAll('depends').map(String),
         };
+        if (!Number.isInteger(a.estimatedMinutes) || a.estimatedMinutes < 0 || a.estimatedMinutes > MAX_ESTIMATED_MINUTES) {
+          let estimateInput = formElement.querySelector('[name="estimatedMinutes"]');
+          estimateInput?.closest('details')?.setAttribute('open', '');
+          estimateInput?.focus();
+          throw Error('Planlanan toplam emek 0 ile 144.000 dakika arasında tam sayı olmalı.');
+        }
+        if (a.plannedStart && a.dueAt && Date.parse(a.plannedStart) > Date.parse(a.dueAt)) {
+          let startInput = formElement.querySelector('[name="plannedStart"]');
+          startInput?.closest('details')?.setAttribute('open', '');
+          startInput?.focus();
+          throw Error(`Termin, başlangıç tarihinden (${formatDateTime(a.plannedStart)}) önce olamaz. Başlangıcı “Diğer seçenekler”de değiştir.`);
+        }
         let s = workspace.tasks.some((task) => task.id === a.id);
         await saveState(
           {
@@ -1507,7 +1573,7 @@ export function App({ demo = false, preview = false }) {
     try {
       await postAction({ action: 'archive_days', id: workspaceId, days });
       await refresh();
-      setToast('Arşiv süresi ' + days + ' gün olarak kaydedildi');
+      setToast(`Arşiv süresi ${days} gün olarak kaydedildi`);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -1580,10 +1646,7 @@ export function App({ demo = false, preview = false }) {
         (statusFilter === 'all' || task.status === statusFilter) &&
         (assigneeFilter === 'all' || task.assignees.includes(assigneeFilter)) &&
         (projectFilter === 'all' || task.project === projectFilter) &&
-        [task.title, task.description, task.phase, ...task.assignees.map(memberName)]
-          .join(' ')
-          .toLocaleLowerCase('tr')
-          .includes(searchQuery.toLocaleLowerCase('tr')),
+        matchesSearch(searchQuery, task.title, task.description, task.phase, task.assignees.map(memberName)),
     )
     .sort(
       (a, b) => Number(isLate(b)) - Number(isLate(a)) || (a.dueAt || '9999').localeCompare(b.dueAt || '9999'),
@@ -1601,10 +1664,7 @@ export function App({ demo = false, preview = false }) {
       (dashboardProject === 'all' || task.project === dashboardProject),
   );
   let focusTasks = filterFocusTasks(focusPool, workspace, focusSettings, now, todayKey()).filter((task) =>
-    [task.title, task.description, ...task.assignees.map(memberName)]
-      .join(' ')
-      .toLocaleLowerCase('tr')
-      .includes(searchQuery.toLocaleLowerCase('tr')),
+    matchesSearch(searchQuery, task.title, task.description, task.assignees.map(memberName)),
   );
   let focusFilters = [
     ['all', 'Tümü'],
@@ -1712,6 +1772,8 @@ export function App({ demo = false, preview = false }) {
     canWrite,
     changeAssignees,
     closeModal,
+    requestCloseModal,
+    modalDirty,
     commentDraft,
     commentRequestId,
     comments,
@@ -1833,7 +1895,11 @@ export function App({ demo = false, preview = false }) {
             <br />
             Ekibin aynı sayfada.
           </h1>
-          <p>Pusula’ya giriş yap ve kaldığın yerden devam et.</p>
+          <p>
+            {authRequired === 'demo'
+              ? 'Ekibinin işlerini, engellerini ve terminlerini tek panoda izle.'
+              : 'Pusula’ya giriş yap ve kaldığın yerden devam et.'}
+          </p>
           {authRequired === 'demo' && (
             <section className="auth-demo" aria-label="Pusula nedir?">
               <ul>
@@ -1843,8 +1909,8 @@ export function App({ demo = false, preview = false }) {
               </ul>
               <p className="auth-demo-not">
                 {guestOn
-                  ? 'Canlı demo: sana ait, örnek verili bir çalışma alanı açılır; başkası göremez. Girişsiz alan 24 saat, Google ile açılan alan birkaç gün kalır; Claude bağlantısı için Google ile gir.'
-                  : 'Canlı demo: giriş yapınca sana ait, örnek verili bir çalışma alanı açılır; başkası göremez, birkaç gün sonra silinir.'}{' '}
+                  ? `Canlı demo: sana ait, örnek verili bir çalışma alanı açılır; başkası göremez. Girişsiz alan ${lifetimes.guestHours} saat, Google ile açılan alan ${lifetimes.demoDays} gün kalır; Claude bağlantısı için Google ile gir.`
+                  : `Canlı demo: giriş yapınca sana ait, örnek verili bir çalışma alanı açılır; başkası göremez, ${lifetimes.demoDays} gün sonra silinir.`}{' '}
                 <a href="https://ysfdurak.com/tr/gizlilik/" rel="noopener">Gizlilik</a>
               </p>
             </section>
@@ -1873,6 +1939,17 @@ export function App({ demo = false, preview = false }) {
         </main>
       ) : (
         <div className="shell">
+          <a
+            className="skip-link"
+            href="#icerik"
+            onClick={(event) => {
+              // Adres değişmez (ekran adresi ve dil düğmesi #'e bağlı); yalnız odak içeriğe geçer
+              event.preventDefault();
+              document.getElementById('icerik')?.focus();
+            }}
+          >
+            İçeriğe geç
+          </a>
           <aside className="sidebar">
             <a
               href="/"
@@ -1966,7 +2043,7 @@ export function App({ demo = false, preview = false }) {
                 <Settings2Icon size={17} />
                 {' Ayarlar'}
               </button>
-              <button type="button" className="lang-switch" lang={LANG === 'en' ? 'tr' : 'en'} onClick={() => setLang(LANG === 'en' ? 'tr' : 'en')}>
+              <button type="button" className="lang-switch" lang={LANG === 'en' ? 'tr' : 'en'} onClick={() => setLang(LANG === 'en' ? 'tr' : 'en', page)}>
                 {LANG === 'en' ? 'Türkçe' : 'English'}
               </button>
               <div className="account">
@@ -2007,7 +2084,7 @@ export function App({ demo = false, preview = false }) {
                   <a href="/auth/login?return_to=%2F" target="_top">
                     Google ile gir
                   </a>
-                  {`: ${guestInfo.ttlDays || 7} gün kalan yeni bir alan açılır ve Claude'a bağlanabilirsin.`}
+                  {`: ${guestInfo.googleDays || 7} gün kalan yeni bir alan açılır ve Claude'a bağlanabilirsin.`}
                 </span>
               </section>
             )}
@@ -2123,6 +2200,8 @@ export function App({ demo = false, preview = false }) {
                     timeZone: 'Europe/Istanbul',
                     day: 'numeric',
                     month: 'long',
+                    year: 'numeric',
+                    weekday: 'long',
                   })}
                 </span>
                 <button
@@ -2173,9 +2252,24 @@ export function App({ demo = false, preview = false }) {
                   {'Çalışma alanı ekle '}
                   <PlusIcon size={14} />
                 </button>
+                {/* Telefonda kenar çubuğu yok: dil ve çıkış bu menüde (çok gözlü tarama M27) */}
+                <button
+                  type="button"
+                  lang={LANG === 'en' ? 'tr' : 'en'}
+                  onClick={() => setLang(LANG === 'en' ? 'tr' : 'en', page)}
+                >
+                  {LANG === 'en' ? 'Türkçe' : 'English'}
+                  <ChevronRightIcon size={14} />
+                </button>
+                {!demo && (
+                  <a href="/auth/logout">
+                    Oturumu kapat
+                    <LogOutIcon size={14} />
+                  </a>
+                )}
               </div>
             )}
-            <main className={'content ' + (page === 'mine' && focusView !== 'board' ? 'personal-focus' : '')}>
+            <main id="icerik" tabIndex={-1} className={'content ' + (page === 'mine' && focusView !== 'board' ? 'personal-focus' : '')}>
               {remoteChanged && (
                 <div className="sync-notice" role="status">
                   <RefreshCwIcon size={17} />
@@ -2351,6 +2445,20 @@ export function App({ demo = false, preview = false }) {
             <div className="toast" role="status">
               <CheckIcon size={16} />
               {toast}
+              {undo?.text === toast && (
+                <button
+                  type="button"
+                  className="toast-undo"
+                  onClick={() => {
+                    let task = workspace.tasks.find((t) => t.id === undo.taskId);
+                    setUndo(null);
+                    setToast('');
+                    if (task) changeAssignees(task, undo.assignees);
+                  }}
+                >
+                  Geri al
+                </button>
+              )}
             </div>
           )}
         </div>

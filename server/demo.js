@@ -29,9 +29,10 @@ const OWNER = DEMO_USERS[0];
  * @param {number} o.max
  * @param {(msg: string) => void} [o.log]
  * @param {'ornek'|'portfoy'} [o.dataset]  ornek: kurgusal depo ekibi (varsayılan) · portfoy: gerçek proje geçmişi
+ * @param {(workspaceId: string, now: number) => void} [o.archive]  yeni alanda arşiv kuralını uygular (servis.archiveNow)
  */
-export function createDemoSandboxes({ store, ttlDays = 7, max = 300, log = () => {}, dataset = 'ornek', guestHours = 24, guestMax = 200 }) {
-  const makeData = dataset === 'portfoy' ? () => createPortfolioData() : (now) => createSampleData(now);
+export function createDemoSandboxes({ store, ttlDays = 7, max = 300, log = () => {}, dataset = 'ornek', guestHours = 24, guestMax = 200, archive = () => {} }) {
+  const makeData = dataset === 'portfoy' ? (now) => createPortfolioData(now) : (now) => createSampleData(now);
   const isDemo = (workspaceId) => !!store.load().workspaces.find((w) => w.id === workspaceId)?.demo;
   const sandboxOf = (email) => store.load().workspaces.find((w) => w.demo?.owner === email) || null;
 
@@ -63,6 +64,8 @@ export function createDemoSandboxes({ store, ttlDays = 7, max = 300, log = () =>
     for (const key of ['notifications', 'comments', 'activities', 'times']) data[key].push(...scoped(sample[key] || []));
     // Yalnız yeni alan yazılır (belgeleri, işleri, geçmişi) ve alan listesi
     store.persist(id, { tasks: { upsert: data.states[id].tasks || [] } });
+    // Örnek verideki süresi dolmuş kapanmış işler alan açılırken arşive gider (ilk kayıtta değil; M7)
+    archive(id, now);
     store.audit(user.email, guest ? 'demo_guest_created' : 'demo_created', id);
     log(`Demo alanı açıldı: ${user.email}`);
     return id;

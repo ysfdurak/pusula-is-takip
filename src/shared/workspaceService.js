@@ -1,6 +1,7 @@
 // Çalışma alanı servisi: /api/workspace sözleşmesinin uygulaması.
 // Verinin nerede saklandığını bilmez (load/persist) ve işlemi yapan kişiyi (actor) parametre olarak alır.
 // Tarayıcı demosu (src/demo/demoServer.js, localStorage) ve pilot sunucusu (server/, SQLite) aynı servisi kullanır.
+import { matchesSearch } from './search.js';
 import {
   normalizeTask,
   DEFAULT_NOTIFY_POLICY,
@@ -208,6 +209,23 @@ export function createWorkspaceService({
     return { tasks: { upsert, remove }, archive: { add: moved, remove: [] } };
   }
 
+  /**
+   * Engellerin bağlı olduğu, arşive taşınmış işler (erişim denetimi ve proje için gereken alanlar).
+   * Bağlı işi arşive giden engel listeden düşmemeli ve doğrulamada "bilinmeyen iş" sayılmamalı (M1, M8).
+   */
+  function linkedArchived(d, ws, st) {
+    return cached(d, ws, 'linkedArchived', () => {
+      const active = new Set(st.tasks.map((t) => t.id));
+      const memory = new Map((d.archives[ws] || []).map((t) => [t.id, t]));
+      const out = [];
+      for (const id of new Set(st.blockers.map((b) => b.task).filter((id) => id && !active.has(id)))) {
+        const t = memory.get(id) || (archive ? archive.get(ws, id) : null);
+        if (t) out.push(t);
+      }
+      return out;
+    });
+  }
+
   /** Görünür arşiv özetleri: rapor dönemi (son 31 gün) için */
   function archivedRecent(d, ws, actor, role, st, since = -1) {
     // Son 31 günde kapananlar alan başına bir kez süzülür; kişiye göre erişim ayrıca önbellekte
@@ -228,7 +246,7 @@ export function createWorkspaceService({
     const tomb = d.tombstones[ws] || { from: 0, list: [] };
     const sr = d.sectionRevs[ws] || {};
     if (since > d.revisions[ws] || since < tomb.from || (sr.teams || 0) > since || (sr.access || 0) > sinceVersion) return null;
-    const visible = visibleStateFor(st, actor, role);
+    const visible = visibleStateFor(st, actor, role, linkedArchived(d, ws, st));
     const revs = d.taskRevs[ws] || {};
     const tasks = visible.tasks.filter((t) => (revs[t.id] || 0) > since);
     const visibleIds = new Set(visible.tasks.map((t) => t.id));
@@ -255,6 +273,19 @@ export function createWorkspaceService({
       return null;
     }
     return writes;
+  }
+
+  /**
+   * Tek alanda arşiv kuralını hemen uygular (yeni açılan örnek alan): süresi dolmuş kapanmış işler ilk kayıtta ya da
+   * saatlik taramada değil, alan açılırken arşive gider. Böylece sayılar ve Arşiv ekranı açılıştan itibaren aynıdır (M7).
+   * Döner: taşınan iş sayısı.
+   */
+  function archiveNow(ws, now = Date.now()) {
+    const d = prep(load());
+    const writes = commitArchive(d, ws, now);
+    if (!writes) return 0;
+    persist(ws, writes);
+    return writes.archive.add.length;
   }
 
   /** Tüm alanlarda arşiv taraması ve eski bildirimlerin temizliği (sunucu saatlik çağırır) */
@@ -327,7 +358,7 @@ export function createWorkspaceService({
     if (polling && opts.v === version && opts.since === revision) {
       return { unchanged: true, revision, version };
     }
-    let visible = cached(demoData, workspaceId, actor + '|visible', () => visibleStateFor(st, actor, role));
+    let visible = cached(demoData, workspaceId, actor + '|visible', () => visibleStateFor(st, actor, role, linkedArchived(demoData, workspaceId, st)));
     let taskIds = cached(demoData, workspaceId, actor + '|ids', () => new Set(visible.tasks.map((task) => task.id)));
     if (taskId && !taskIds.has(taskId)) {
       throw Error('Bu işe erişimin yok.');
@@ -385,10 +416,9 @@ export function createWorkspaceService({
 
   /** Arşiv listesi: en yeni kapananlar önce, arama ve sayfalama ile */
   function archiveList(d, ws, actor, role, st, { q = '', offset = 0, limit = 50 } = {}) {
-    const needle = String(q).trim().toLocaleLowerCase('tr');
     const items = archiveAll(d, ws)
       .filter((t) => canAccessTask(t, st, actor, role))
-      .filter((t) => !needle || t.title.toLocaleLowerCase('tr').includes(needle) || (t.description || '').toLocaleLowerCase('tr').includes(needle))
+      .filter((t) => matchesSearch(q, t.title, t.description))
       .sort((a, b) => closedTime(b) - closedTime(a));
     const start = Math.max(0, Number(offset) || 0);
     const size = Math.min(Math.max(Number(limit) || 50, 1), 200);
@@ -497,7 +527,14 @@ export function createWorkspaceService({
       if (!request.name?.trim() || !/^\S+@\S+\.\S+$/.test(request.email)) {
         throw Error('Ad ve geçerli e-posta gerekli.');
       }
-      let existingMember = demoData.members[request.id].find((t) => t.email === request.email);
+      let existingMember = demoData.members[request.id].find((t) => String(t.email).toLowerCase() === request.email);
+      // "Üye ekle" formu (originalEmail boş) var olan üyeyi güncellemez: adres büyük/küçük harf farkıyla girilse de
+      // aynı kişidir; adı, bölümü ve rolü sessizce ezilmemeli (M3). Düzenleme üyenin kartından yapılır.
+      if (existingMember && request.originalEmail === '') {
+        throw Error(
+          `Bu e-posta zaten ${existingMember.name} adlı üyeye ait. Bilgilerini değiştirmek için üyenin kartındaki Düzenle'yi kullan.`,
+        );
+      }
       let memberRecord = {
         email: request.email,
         name: request.name,
@@ -572,7 +609,7 @@ export function createWorkspaceService({
     let patchedIds = null;
     let patchedSections = false;
     if (request.action === 'patch') {
-      const { state, conflicts } = applyPatch(visibleStateFor(current, actor, membership.role), request.patch);
+      const { state, conflicts } = applyPatch(visibleStateFor(current, actor, membership.role, linkedArchived(demoData, request.id, current)), request.patch);
       if (conflicts.length) {
         const err = Error('Kayıt değişti. Yenileyerek tekrar dene.');
         err.conflicts = conflicts;
@@ -607,7 +644,8 @@ export function createWorkspaceService({
           created: now,
           mail,
           detail: mailMode() === 'demo' ? 'Örnek bildirim. Gerçek e-posta gönderilmez.' : '',
-          read_at: null,
+          // Kişinin kendi işlemi kayıtta kalır ama okunmuş gelir: kendine atadığı iş "1 okunmamış" yapıyordu (M39)
+          read_at: email === actor ? now : null,
         });
       }
     };
@@ -619,7 +657,8 @@ export function createWorkspaceService({
       const prevById = new Map(current.tasks.map((t) => [t.id, t]));
       // İş bazlı kayıtta yalnız değişen işler doğrulanır (diğerleri zaten kayıtlı ve doğrulanmış)
       const proposed = fromPatch && !patchedSections ? normalizeChanged(request.state, patchedIds) : normalizeState(request.state);
-      let merged = assertPermittedChanges(current, proposed, actor, membership.role, fromPatch ? patchedIds : null);
+      const archivedLinks = linkedArchived(demoData, request.id, current);
+      let merged = assertPermittedChanges(current, proposed, actor, membership.role, fromPatch ? patchedIds : null, archivedLinks);
       let membershipError = validateMembership(merged, current, demoData.members[request.id]);
       if (membershipError) {
         throw Error(membershipError);
@@ -639,7 +678,7 @@ export function createWorkspaceService({
           eachTask.plannedStart = new Date(now).toISOString();
         }
       }
-      let error = validateStructure(merged) || validateSchedule(merged, current);
+      let error = validateStructure(merged, { current, archivedTasks: archivedLinks }) || validateSchedule(merged, current);
       if (error) {
         throw Error(error);
       }
@@ -799,7 +838,7 @@ export function createWorkspaceService({
       }
       return structuredClone({
         ok: true,
-        state: { ...visibleStateFor(demoData.states[request.id], actor, membership.role), archivedRecent: archivedRecent(demoData, request.id, actor, membership.role, demoData.states[request.id]) },
+        state: { ...visibleStateFor(demoData.states[request.id], actor, membership.role, linkedArchived(demoData, request.id, demoData.states[request.id])), archivedRecent: archivedRecent(demoData, request.id, actor, membership.role, demoData.states[request.id]) },
         revision: demoData.revisions[request.id],
         version: demoData.versions[request.id],
       });
@@ -1011,5 +1050,5 @@ export function createWorkspaceService({
     persist(n.workspace);
   }
 
-  return { get, post, pendingMail, markMail, sweep };
+  return { get, post, pendingMail, markMail, sweep, archiveNow };
 }

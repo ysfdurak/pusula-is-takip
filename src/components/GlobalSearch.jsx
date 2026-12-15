@@ -1,23 +1,19 @@
 import { useState } from 'react';
+import { foldSearch, matchesSearch } from '../shared/search.js';
 import { ArrowUpRightIcon, LayersIcon, PlusIcon, SearchIcon, UserRoundIcon, UsersIcon } from 'lucide-react';
 
 export function GlobalSearch({ state, name, onTask, onProject, onNavigate, onNew, writable }) {
   let [s, c] = useState('');
-  let l = s.toLocaleLowerCase('tr').trim();
+  let l = foldSearch(s).trim();
   let u = state.tasks
-    .filter((task) =>
-      [task.title, task.description, ...task.assignees.map(name)]
-        .join(' ')
-        .toLocaleLowerCase('tr')
-        .includes(l),
-    )
+    .filter((task) => matchesSearch(l, task.title, task.description, task.assignees.map(name)))
     .sort(
       (a, b) =>
-        Number(b.title.toLocaleLowerCase('tr').includes(l)) -
-          Number(a.title.toLocaleLowerCase('tr').includes(l)) || b.createdAt.localeCompare(a.createdAt),
+        Number(foldSearch(b.title).includes(l)) - Number(foldSearch(a.title).includes(l)) ||
+        b.createdAt.localeCompare(a.createdAt),
     )
     .slice(0, 20);
-  let d = state.projects.filter((project) => project.name.toLocaleLowerCase('tr').includes(l)).slice(0, 5);
+  let d = state.projects.filter((project) => matchesSearch(l, project.name)).slice(0, 5);
   return (
     <div className="global-search">
       <label className="global-search-input">
