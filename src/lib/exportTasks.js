@@ -3,6 +3,7 @@ import { buildXlsx } from './xlsx.js';
 import { PRIORITY_LABELS, TASK_STATUS_LABELS } from './labels.js';
 import { RECURRENCE_LABELS } from '../shared/recurrence.js';
 import { teamName } from '../shared/workspaceModel.js';
+import { lateLabel, waitingAndBlockers } from '../shared/exportRules.js';
 
 const asDate = (value) => (value ? new Date(value) : null);
 
@@ -33,13 +34,13 @@ export function tasksWorkbook(tasks, { workspace, memberName, projectName, isLat
     task.project ? projectName(task.project) : '',
     asDate(task.plannedStart),
     asDate(task.dueAt || (task.date ? task.date + 'T20:59:59Z' : '')),
-    isLate(task) ? 'Evet' : '',
+    lateLabel(task, isLate),
     asDate(task.completedAt),
     task.checklist.length ? task.checklist.filter((s) => s.done).length + '/' + task.checklist.length : '',
     task.revisionCount,
     task.dueRevisionCount,
     task.recurrence ? RECURRENCE_LABELS[task.recurrence] : '',
-    task.waitingNote,
+    waitingAndBlockers(task, workspace),
   ]);
   return buildXlsx(workspaceName || 'İşler', columns, rows);
 }

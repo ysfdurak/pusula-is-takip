@@ -1271,5 +1271,7 @@
  "Bağlı iş arşivde": "Linked task is archived",
  "Arşivdeki bağlı iş": "Linked task (archived)",
  "Bu e-posta zaten {0} adlı üyeye ait. Bilgilerini değiştirmek için üyenin kartındaki Düzenle'yi kullan.": "This email already belongs to {0}. To change their details, use Edit on their card.",
- "Bağlı iş kapandı": "Linked task closed"
+ "Bağlı iş kapandı": "Linked task closed",
+ "Engel: ": "Blocker: ",
+ " (Çözüm sorumlusu: ": " (Person to resolve: "
 }
