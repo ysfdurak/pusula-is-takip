@@ -93,12 +93,15 @@ export function RecordsPage() {
                     {' · '}
                     {blocker.owner || 'Sorumlu atanmadı'}
                   </p>
-                  {blocker.task && (
-                    <button className="text-button" onClick={() => openTaskDetails(blocker.task)}>
-                      {'Bağlı işi aç '}
-                      <ArrowUpRightIcon size={13} />
-                    </button>
-                  )}
+                  {blocker.task &&
+                    (workspace.tasks.some((task) => task.id === blocker.task) ? (
+                      <button className="text-button" onClick={() => openTaskDetails(blocker.task)}>
+                        {'Bağlı işi aç '}
+                        <ArrowUpRightIcon size={13} />
+                      </button>
+                    ) : (
+                      <p className="muted">Bağlı iş arşivde</p>
+                    ))}
                   {canWrite && (
                     <button className="text-button" onClick={() => openModal('blocker', blocker)}>
                       Düzenle

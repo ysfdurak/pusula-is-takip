@@ -167,7 +167,14 @@ export function normalizeTask(task) {
   return taskSchema.parse(taskDefaults(task));
 }
 
-export function validateStructure(state) {
+/**
+ * @param {object} state  denetlenecek durum
+ * @param {object} [o]
+ * @param {object} [o.current]  kayıtlı durum: ondaki değişmemiş engel yeniden denetlenmez (bağlı işi sonradan arşive
+ *   gitmiş eski bir engel, başka bir kaydı kilitlememeli)
+ * @param {object[]} [o.archivedTasks]  arşivdeki işler (en az id ve project): engel arşivdeki işe bağlı olabilir
+ */
+export function validateStructure(state, { current = null, archivedTasks = [] } = {}) {
   if (new Set(state.teams.map((team) => team.id)).size !== state.teams.length) {
     return 'Ekip kimliği tekrarlanamaz.';
   }
@@ -273,13 +280,17 @@ export function validateStructure(state) {
       return 'Göreve bağlı açık engeli önce çözün.';
     }
   }
-  for (let blocker of state.blockers)
-    if (
-      blocker.task &&
-      (!taskById.has(blocker.task) || taskById.get(blocker.task).project !== blocker.project)
-    ) {
+  let archivedById = new Map(archivedTasks.map((task) => [task.id, task]));
+  let savedBlockers = new Map((current?.blockers || []).map((blocker) => [blocker.id, JSON.stringify(blocker)]));
+  for (let blocker of state.blockers) {
+    if (!blocker.task) continue;
+    let linked = taskById.get(blocker.task) || archivedById.get(blocker.task);
+    // Değişmemiş engelin bağlı işi bulunamıyorsa (eski kayıt) bu kayıt kilitlenmez; bulunuyorsa proje yine denetlenir
+    if (!linked && savedBlockers.get(blocker.id) === JSON.stringify(blocker)) continue;
+    if (!linked || linked.project !== blocker.project) {
       return 'Engel görevi aynı projede olmalı.';
     }
+  }
   return null;
 }
 
@@ -386,9 +397,14 @@ export function canAccessTask(task, merged, actor, role) {
   );
 }
 
-export function visibleStateFor(merged, actor, role) {
+/**
+ * @param {object[]} [archivedTasks]  arşivdeki işler (erişim alanlarıyla): bağlı işi arşive giden engel, o işi
+ *   görebilen kişiye görünmeye devam eder (engel çözülmeden listeden düşmez)
+ */
+export function visibleStateFor(merged, actor, role, archivedTasks = []) {
   let matchingTasks = merged.tasks.filter((task) => canAccessTask(task, merged, actor, role));
   let taskIds = new Set(matchingTasks.map((task) => task.id));
+  for (let task of archivedTasks) if (canAccessTask(task, merged, actor, role)) taskIds.add(task.id);
   return {
     ...merged,
     tasks: matchingTasks,
@@ -399,8 +415,9 @@ export function visibleStateFor(merged, actor, role) {
 
 /**
  * @param {Set<string>|null} [only] verilirse yalnız bu işlerin yetkisi denetlenir (diğerleri değişmemiş, kayıtlı işlerdir)
+ * @param {object[]} [archivedTasks] engellerin bağlı olduğu arşivdeki işler (görünürlük visibleStateFor ile aynı)
  */
-export function assertPermittedChanges(current, proposed, actor, role, only = null) {
+export function assertPermittedChanges(current, proposed, actor, role, only = null, archivedTasks = []) {
   if (role !== 'owner') {
     for (let teamId of new Set([
       ...current.teams.map((team) => team.id),
@@ -419,7 +436,7 @@ export function assertPermittedChanges(current, proposed, actor, role, only = nu
   // Önerilen durum zaten yeni nesnelerden oluşur (doğrulama çıktısı); derin kopya gerekmez
   let merged = { ...proposed, tasks: [...proposed.tasks], templates: [...proposed.templates], blockers: [...proposed.blockers] };
   for (let collection of ['tasks', 'templates', 'blockers']) {
-    let visible = visibleStateFor(current, actor, role)[collection];
+    let visible = visibleStateFor(current, actor, role, archivedTasks)[collection];
     let visibleIds = new Set(visible.map((e) => e.id));
     let hidden = current[collection].filter((e) => !visibleIds.has(e.id));
     let hiddenIds = new Set(hidden.map((e) => e.id));

@@ -1219,6 +1219,9 @@ export function ModalHost() {
                       Bağlı iş
                       <select name="task" defaultValue={modal.item.task || ''}>
                         <option value="">İş seç (isteğe bağlı)</option>
+                        {modal.item.task && !workspace.tasks.some((task) => task.id === modal.item.task) && (
+                          <option value={modal.item.task}>Arşivdeki bağlı iş</option>
+                        )}
                         {workspace.tasks.map((task) => (
                           <option value={task.id} key={task.id}>
                             {task.title}

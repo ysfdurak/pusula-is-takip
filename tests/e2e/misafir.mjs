@@ -58,7 +58,34 @@ async function run(name, viewport, lang) {
   await context.close();
 }
 
+// Başarısız kayıt, önceki kaydın başarı iletisiyle birlikte görünmemeli (çok gözlü tarama M4, 15 Aralık 2026):
+// ikinci hızlı ekleme 400 alınca hata ile "İş eklendi…" aynı anda ekrandaydı.
+async function failedSave() {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'tr-TR' });
+  const page = await context.newPage();
+  await page.goto(base + '/');
+  const button = page.getByRole('button', { name: 'Örnek veriyle dene' });
+  await button.waitFor({ timeout: 15000 });
+  await Promise.all([page.waitForURL(base + '/', { timeout: 20000 }), button.click({ noWaitAfter: true })]);
+  const input = page.locator('input[placeholder^="Ne yapılacak?"]');
+  await input.waitFor({ timeout: 15000 });
+  const success = page.locator('.toast', { hasText: 'İş eklendi' });
+  await input.fill('Birinci iş');
+  await input.press('Enter');
+  await success.waitFor({ timeout: 5000 });
+  await page.route('**/api/workspace', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Deneme: kayıt reddedildi.' }) })
+      : route.continue());
+  await input.fill('İkinci iş');
+  await input.press('Enter');
+  await page.getByText('Deneme: kayıt reddedildi.').first().waitFor({ timeout: 5000 });
+  check(!(await success.count()), 'başarısız kayıtta önceki "İş eklendi" iletisi görünmez');
+  await context.close();
+}
+
 try {
+  await failedSave();
   await run('masaustu', { width: 1440, height: 900 }, 'tr');
   await run('telefon', { width: 390, height: 844 }, 'tr');
   await run('ingilizce', { width: 1280, height: 800 }, 'en');

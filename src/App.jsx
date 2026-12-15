@@ -445,6 +445,8 @@ export function App({ demo = false, preview = false }) {
   }
   async function saveState(e, r = '') {
     let space;
+    // Önceki kaydın başarı iletisi bu kayıt başarısız olursa hatanın yanında kalmamalı (M4)
+    setToast('');
     try {
       // İş bazlı kayıt: yalnız değişen işler gider; sunucu farkı döner
       space = await postAction({
