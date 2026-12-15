@@ -1,6 +1,7 @@
 // Projeler, kararlar ve engeller. App.jsx'ten ayrıldı; değerleri AppContext üzerinden alır.
 import { ProjectPortfolio } from '../components/ProjectPortfolio.jsx';
 import { formatDate } from '../lib/format.js';
+import { BLOCKER_STATE_LABELS, blockerState } from '../shared/taskRules.js';
 import { ArrowUpRightIcon, LayersIcon, PlusIcon } from 'lucide-react';
 import { useApp } from '../AppContext.js';
 
@@ -84,8 +85,8 @@ export function RecordsPage() {
               ))
             : workspace.blockers.map((blocker) => (
                 <article className="record-card" key={blocker.id}>
-                  <span className={'record-tag ' + (blocker.resolved ? 'resolved' : '')}>
-                    {blocker.resolved ? 'Çözüldü' : 'Çözüm bekliyor'}
+                  <span className={'record-tag ' + (blockerState(blocker, workspace) === 'open' ? '' : 'resolved')}>
+                    {BLOCKER_STATE_LABELS[blockerState(blocker, workspace)]}
                   </span>
                   <h2>{blocker.title}</h2>
                   <p>

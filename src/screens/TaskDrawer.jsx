@@ -2,6 +2,7 @@
 import { Avatar } from '../components/Avatar.jsx';
 import { TaskAttachments } from '../components/TaskAttachments.jsx';
 import { RECURRENCE_LABELS } from '../shared/recurrence.js';
+import { BLOCKER_STATE_LABELS, blockerState } from '../shared/taskRules.js';
 import { RevisionHistory } from '../components/RevisionHistory.jsx';
 import { trapFocus } from '../lib/focusTrap.js';
 import { formatDate, formatDateTime, formatDuration } from '../lib/format.js';
@@ -426,7 +427,7 @@ export function TaskDrawer() {
                   <span>
                     <strong>{blocker.title}</strong>
                     <small>
-                      {blocker.resolved ? 'Çözüldü' : 'Çözüm bekliyor'}
+                      {BLOCKER_STATE_LABELS[blockerState(blocker, workspace)]}
                       {' · '}
                       {blocker.owner || 'Çözüm sorumlusu yok'}
                     </small>
