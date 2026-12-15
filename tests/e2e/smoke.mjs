@@ -151,6 +151,15 @@ try {
   check(await d.locator('.modal select:near(:text("Proje"))').first().isDisabled(), 'İşten açılan engelde Proje işin projesine kilitli (M11)');
   await d.click('.modal button[aria-label="Formu kapat"]');
   await d.keyboard.press('Escape');
+  // M26: dil değişince her ekrandan Benim panom'a dönülüyordu
+  await d.click('.sidebar nav button:has-text("Ekipler")');
+  await Promise.all([d.waitForEvent('load'), d.click('.sidebar .lang-switch')]);
+  await d.waitForSelector('.sidebar nav button.active', { timeout: 10000 });
+  const activeEn = await d.innerText('.sidebar nav button.active');
+  check(/Teams/.test(activeEn) && (await d.isVisible('.team-hub')), `Dil değişince bulunulan ekran korunur (etkin: ${activeEn.trim()}) (M26)`);
+  await Promise.all([d.waitForEvent('load'), d.click('.sidebar .lang-switch')]);
+  await d.waitForSelector('.sidebar nav button.active', { timeout: 10000 });
+  check(/Ekipler/.test(await d.innerText('.sidebar nav button.active')), 'Türkçeye dönünce de ekran korunur (M26)');
   const roleSelect = d.locator('select:has(option:text("Selin Aydın · Görüntüleyici"))');
   await roleSelect.selectOption({ label: 'Selin Aydın · Görüntüleyici' });
   await d.click('.sidebar nav button:has-text("Benim panom")');

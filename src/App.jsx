@@ -1,5 +1,5 @@
 import { BoardsPage } from './screens/BoardsPage.jsx';
-import { tMessage, LANG, setLang } from './i18n.js';
+import { tMessage, LANG, screenAfterLangSwitch, setLang } from './i18n.js';
 import { matchesSearch } from './shared/search.js';
 import { apiFetch } from './lib/net.js';
 import { TaskListPage } from './screens/TaskListPage.jsx';
@@ -90,7 +90,7 @@ export function App({ demo = false, preview = false }) {
   let [teamScope, setTeamScope] = useState('all');
   let [focusView, setFocusView] = useState('today');
   let [groupNotifications, setGroupNotifications] = useState(true);
-  let [page, setPage] = useState('mine');
+  let [page, setPage] = useState(screenAfterLangSwitch);
   let [taskFilter, setTaskFilter] = useState('all');
   let [searchQuery, setSearchQuery] = useState('');
   let [filtersOpen, setFiltersOpen] = useState(false);
@@ -1980,7 +1980,7 @@ export function App({ demo = false, preview = false }) {
                 <Settings2Icon size={17} />
                 {' Ayarlar'}
               </button>
-              <button type="button" className="lang-switch" lang={LANG === 'en' ? 'tr' : 'en'} onClick={() => setLang(LANG === 'en' ? 'tr' : 'en')}>
+              <button type="button" className="lang-switch" lang={LANG === 'en' ? 'tr' : 'en'} onClick={() => setLang(LANG === 'en' ? 'tr' : 'en', page)}>
                 {LANG === 'en' ? 'Türkçe' : 'English'}
               </button>
               <div className="account">

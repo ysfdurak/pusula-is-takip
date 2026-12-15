@@ -38,8 +38,24 @@ export const __L = () => (LANG === 'en' ? 'en-GB' : 'tr-TR');
 /** Sunucudan gelen hazır Türkçe iletileri (hata vb.) çevirir */
 export const tMessage = (s) => (D ? translateText(D, s) : s);
 
-/** Dili değiştirip sayfayı yeniden yükler */
-export function setLang(l) {
+const SCREENS = ['mine', 'dashboard', 'tasks', 'team', 'notifications', 'projects', 'decisions', 'blockers', 'archive', 'settings'];
+
+/** Dil değişiminden önce bulunulan ekran (bir kez okunur); yoksa Benim panom. */
+export function screenAfterLangSwitch() {
+  try {
+    const screen = sessionStorage.getItem('pusula_ekran');
+    sessionStorage.removeItem('pusula_ekran');
+    return SCREENS.includes(screen) ? screen : 'mine';
+  } catch {
+    return 'mine';
+  }
+}
+
+/** Dili değiştirip sayfayı yeniden yükler; `screen` verilirse yenilemeden sonra aynı ekran açılır (M26). */
+export function setLang(l, screen = '') {
+  try {
+    if (screen) sessionStorage.setItem('pusula_ekran', screen);
+  } catch {}
   document.cookie = `pusula_dil=${l}; Path=/; Max-Age=31536000; SameSite=Lax`;
   const u = new URL(location.href);
   u.searchParams.delete('lang');
