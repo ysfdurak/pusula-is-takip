@@ -36,6 +36,12 @@ async function run(name, viewport, lang) {
   const button = page.getByRole('button', { name: lang === 'en' ? 'Try with sample data' : 'Örnek veriyle dene' });
   await button.waitFor({ timeout: 15000 });
   check(await page.getByRole('link', { name: lang === 'en' ? 'Sign in with Google' : 'Google ile gir' }).isVisible(), `${name}: Google ile giriş ikinci seçenek olarak görünür`);
+  if (lang === 'tr') {
+    // M37: giriş ekranı "birkaç gün" derken şerit "7 gün" diyordu; ilk kez gelene "kaldığın yerden devam et" yazıyordu
+    const landing = await page.locator('main.auth-page').innerText();
+    check(/24 saat/.test(landing) && /7 gün kalır/.test(landing) && !/birkaç gün|kaldığın yerden/.test(landing),
+      `${name}: giriş ekranı alan ömrünü sayıyla söyler, yeni gelene "kaldığın yerden" demez (M37)`);
+  }
   if (shots) await page.screenshot({ path: join(shots, `${name}-giris.png`) });
   await Promise.all([page.waitForURL(base + '/', { timeout: 20000 }), button.click({ noWaitAfter: true })]);
   const banner = page.locator('.guest-banner');
@@ -52,6 +58,18 @@ async function run(name, viewport, lang) {
   check(tasks > 0, `${name}: örnek verili alan açıldı (${tasks} iş)`);
   check(!(await page.locator('a[href="/oauth/baglantilar"]').count()), `${name}: Claude bağlantısı görünmez`);
   if (name === 'masaustu') {
+    // M38: kişi rehberi misafirin teknik adresini (misafir-…@misafir.example.test) gösteriyordu
+    await page.locator('.sidebar nav button', { hasText: 'Ekipler' }).click();
+    await page.getByRole('heading', { name: 'Kişi rehberi.' }).waitFor();
+    const people = await page.locator('main').innerText();
+    check(!people.includes('misafir.example.test') && people.includes('Misafir hesabı (e-posta yok)'), `${name}: kişi rehberinde misafirin teknik adresi yok (M38)`);
+    // M48: e-posta gönderimi bağlı değilken e-posta anahtarları açılıp kapanabiliyordu
+    await page.locator('.sidebar').getByRole('button', { name: 'Ayarlar' }).click();
+    const mailToggle = page.locator('.switch-row', { hasText: 'İş güncellemelerini e-postayla al' }).locator('input');
+    await mailToggle.waitFor();
+    check(await mailToggle.isDisabled() && (await page.getByText('E-posta bağlantısı kurulunca açılır.').isVisible()),
+      `${name}: e-posta bağlı değilken e-posta anahtarları kapalı ve nedeni yazılı (M48)`);
+    await page.locator('.sidebar nav button', { hasText: 'Benim panom' }).click();
     // Çok gözlü tarama M40: Geri bildirim penceresi Escape ile kapanınca odak BODY'ye düşüyordu
     await page.locator('.sidebar').getByRole('button', { name: 'Geri bildirim' }).click();
     await page.getByRole('dialog').waitFor();

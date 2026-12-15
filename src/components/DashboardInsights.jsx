@@ -166,7 +166,7 @@ export function DashboardInsights(e) {
                   {r.late.length}
                   {' geciken iş'}
                 </strong>
-                {' var. İlk hedef tarih ve tüm revizyonlar korunur.'}
+                {' var. İlk termin ve tüm revizyonlar korunur.'}
               </>
             ) : (
               <>

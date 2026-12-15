@@ -128,7 +128,9 @@ export function PeoplePicker({
                 <Avatar name={member.name || member.email} />
                 <span>
                   <strong>{member.name || member.email}</strong>
-                  <small>{member.department || member.email}</small>
+                  <small>
+                    {member.department || (member.email.endsWith('@misafir.example.test') ? 'Misafir hesabı' : member.email)}
+                  </small>
                 </span>
                 <span className="select-check">
                   {selected.includes(member.email) && <CheckIcon size={13} />}

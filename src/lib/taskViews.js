@@ -15,6 +15,10 @@ export function autoStartFor(openedAt, dueAt) {
   return dueAt && Date.parse(dueAt) < Date.parse(openedAt) ? dueAt : openedAt;
 }
 
+/** Kararlar en yeniden eskiye; tarihsiz karar sonda (M50: kayıt sırası tarih sırası değildi) */
+export const decisionsNewestFirst = (decisions) =>
+  [...decisions].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
 const isOpenTask = (task) => !['done', 'cancelled'].includes(task.status);
 
 const dueTimestamp = (task) =>

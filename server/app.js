@@ -557,7 +557,9 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       if (req.method !== 'GET') return json(res, 405, { error: 'Yöntem desteklenmiyor.' });
       const session = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
       // misafir: giriş ekranı "Örnek veriyle dene" (girişsiz demo) düğmesini gösterir
-      if (!session) return json(res, 200, { session: false, demo: !!demo, misafir: guestOn });
+      // Demo giriş ekranı alanların ne kadar kaldığını bu değerlerden yazar (sabit "birkaç gün" yazıyordu, M37)
+      const lifetimes = demo ? { demoDays: config.demoTtlDays, guestHours: config.demoGuestHours } : {};
+      if (!session) return json(res, 200, { session: false, demo: !!demo, misafir: guestOn, ...lifetimes });
       const email = session.email;
       if (!admins.has(email) && !isMember(email)) {
         store.sessions.deleteForEmail(email);
@@ -567,7 +569,9 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         const guest = isGuestEmail(email);
         // Misafir: arayüz alanın ne zaman silineceğini ve Google ile girince neler açıldığını gösterir; Claude bağlantısı yok.
         const box = guest ? demo?.sandboxOf(email) : null;
-        const extra = guest ? { guest: { expires: box ? demo.expiresAt(box) : 0, ttlDays: config.demoTtlDays } } : {};
+        // expires: bu misafir alanının silineceği an; googleDays: Google ile girince açılan alanın ömrü (önceki adı
+        // ttlDays misafir alanının ömrü gibi okunuyordu, M37)
+        const extra = guest ? { guest: { expires: box ? demo.expiresAt(box) : 0, googleDays: config.demoTtlDays } } : {};
         return json(res, 200, { session: true, ...service.get(email, ''), mcpEnabled: !!mcp && !guest, ...extra });
       } catch (err) {
         log(`API hatası: ${err?.stack || err}`);

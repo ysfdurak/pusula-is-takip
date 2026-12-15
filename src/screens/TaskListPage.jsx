@@ -255,7 +255,7 @@ export function TaskListPage() {
                     unassigned: 'Aktif sorumlu bekleyen işler',
                     blocked: 'Engeli / ön koşulu olan işler',
                     review: 'Kontrol bekleyen işler',
-                    undated: 'Hedef tarihi olmayan işler',
+                    undated: 'Termini olmayan işler',
                     periodDone: 'Son ' + reportDays + ' günde tamamlanan işler',
                   }[metricFilter]}
             </span>
@@ -372,7 +372,7 @@ export function TaskListPage() {
               <div className="table-heading">
                 <span>İŞ</span>
                 <span>SORUMLU</span>
-                <span>HEDEF TARİH</span>
+                <span>TERMİN</span>
                 <span>DURUM</span>
               </div>
               {listedTasks.map((task) => (

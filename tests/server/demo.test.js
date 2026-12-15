@@ -55,7 +55,7 @@ test('demo: oturumsuz açılış ucu 200 + demo:true (giriş ekranı demoyu anla
   const { base, close } = await start();
   const r = await fetch(base + '/api/session');
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { session: false, demo: true, misafir: true });
+  assert.deepEqual(await r.json(), { session: false, demo: true, misafir: true, demoDays: 7, guestHours: 24 });
   assert.equal((await fetch(base + '/api/workspace')).status, 401);
   await close();
 });
@@ -171,7 +171,7 @@ test('girişsiz demo: hesap istemeden 24 saatlik alan açılır, doğrudan uygul
   assert.equal(s.workspaces.length, 1);
   assert.equal(s.workspaces[0].role, 'owner');
   assert.ok(s.guest.expires > Date.now() + 23 * 3600e3 && s.guest.expires <= Date.now() + 24 * 3600e3);
-  assert.equal(s.guest.ttlDays, 7);
+  assert.equal(s.guest.googleDays, 7, 'Google ile açılan alanın ömrü; misafir alanınınki expires (M37)');
   const w = store.load().workspaces.find((x) => x.id === s.workspaces[0].id);
   assert.equal(w.demo.guest, true);
   assert.match(w.demo.owner, /^misafir-[0-9a-f]{18}@misafir\.example\.test$/);
@@ -197,7 +197,7 @@ test('girişsiz demo: yalnız POST ve yalnız bu siteden; şirket kurulumunda ve
   assert.equal(a.store.load().workspaces.filter((x) => x.demo).length, 0);
   const b = await start({ DEMO_GUEST: 'false' });
   assert.equal((await openGuest(b.base)).status, 404);
-  assert.deepEqual(await (await fetch(b.base + '/api/session')).json(), { session: false, demo: true, misafir: false });
+  assert.deepEqual(await (await fetch(b.base + '/api/session')).json(), { session: false, demo: true, misafir: false, demoDays: 7, guestHours: 24 });
   const c = await start({ DEMO_MODE: 'false' });
   assert.equal((await openGuest(c.base)).status, 404);
   // Kurum kurulumu (ayar verilmeden): demo, girişsiz demo, MCP ve ölçüm panelinin okuması kapalı

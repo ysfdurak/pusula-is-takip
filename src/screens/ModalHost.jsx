@@ -470,7 +470,7 @@ export function ModalHost() {
                       ? 'Bu önizleme pilotu denemek içindir. Veriler yalnızca bu tarayıcıda durur; kişiler aynı anda farklı cihazlardan bağlanamaz. Gerçek pilot sunucusunda herkes kendi Microsoft hesabıyla girer.'
                       : demo
                       ? 'Bu dosya tasarımı denemek içindir. Rol değiştirme, aynı tarayıcıda örnek senaryo gösterir; birden fazla cihazı eşzamanlı bağlamaz.'
-                      : 'Bu yayının gerçek veri ve çok kullanıcılı kurulum sınırlarını ekip yöneticisiyle netleştir.'}
+                      : 'Herkes kendi hesabıyla girer ve yalnız yetkili olduğu işleri görür. Kişisel ya da gizli bilgi girmeden önce ekibinin kuralını alan yöneticisine sor.'}
                   </span>
                 </div>
               </div>
@@ -740,7 +740,7 @@ export function ModalHost() {
                   </label>
                 </details>
                 <p className="form-footnote">
-                  Bu tanım davet e-postası göndermez. Siteye giriş erişimi ayrıca açılmalı.
+                  Davet e-postası gitmez: kişi bu e-postanın hesabıyla giriş yapınca alanı görür. Pusula adresini ona sen ilet.
                 </p>
               </>
             )}

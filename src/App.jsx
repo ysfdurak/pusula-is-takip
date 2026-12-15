@@ -108,6 +108,8 @@ export function App({ demo = false, preview = false }) {
   // Girişsiz demo: guestOn giriş ekranındaki düğme için (sunucu açık mı), guestInfo misafir oturumundaki şerit için
   let [guestOn, setGuestOn] = useState(false);
   let [guestInfo, setGuestInfo] = useState(null);
+  // Demo giriş ekranı: alan ömürleri sunucudan (gün, misafir için saat)
+  let [lifetimes, setLifetimes] = useState({ demoDays: 7, guestHours: 24 });
   let [error, setError] = useState('');
   let [toast, setToast] = useState('');
   let [modal, setModal] = useState(null);
@@ -382,6 +384,7 @@ export function App({ demo = false, preview = false }) {
     if (!i.session) {
       setGuestOn(!!i.misafir);
       setAuthRequired(i.demo ? 'demo' : true);
+      if (i.demoDays) setLifetimes({ demoDays: i.demoDays, guestHours: i.guestHours || 24 });
       return null;
     }
     setGuestInfo(i.guest || null);
@@ -1847,7 +1850,11 @@ export function App({ demo = false, preview = false }) {
             <br />
             Ekibin aynı sayfada.
           </h1>
-          <p>Pusula’ya giriş yap ve kaldığın yerden devam et.</p>
+          <p>
+            {authRequired === 'demo'
+              ? 'Ekibinin işlerini, engellerini ve terminlerini tek panoda izle.'
+              : 'Pusula’ya giriş yap ve kaldığın yerden devam et.'}
+          </p>
           {authRequired === 'demo' && (
             <section className="auth-demo" aria-label="Pusula nedir?">
               <ul>
@@ -1857,8 +1864,8 @@ export function App({ demo = false, preview = false }) {
               </ul>
               <p className="auth-demo-not">
                 {guestOn
-                  ? 'Canlı demo: sana ait, örnek verili bir çalışma alanı açılır; başkası göremez. Girişsiz alan 24 saat, Google ile açılan alan birkaç gün kalır; Claude bağlantısı için Google ile gir.'
-                  : 'Canlı demo: giriş yapınca sana ait, örnek verili bir çalışma alanı açılır; başkası göremez, birkaç gün sonra silinir.'}{' '}
+                  ? `Canlı demo: sana ait, örnek verili bir çalışma alanı açılır; başkası göremez. Girişsiz alan ${lifetimes.guestHours} saat, Google ile açılan alan ${lifetimes.demoDays} gün kalır; Claude bağlantısı için Google ile gir.`
+                  : `Canlı demo: giriş yapınca sana ait, örnek verili bir çalışma alanı açılır; başkası göremez, ${lifetimes.demoDays} gün sonra silinir.`}{' '}
                 <a href="https://ysfdurak.com/tr/gizlilik/" rel="noopener">Gizlilik</a>
               </p>
             </section>
@@ -2032,7 +2039,7 @@ export function App({ demo = false, preview = false }) {
                   <a href="/auth/login?return_to=%2F" target="_top">
                     Google ile gir
                   </a>
-                  {`: ${guestInfo.ttlDays || 7} gün kalan yeni bir alan açılır ve Claude'a bağlanabilirsin.`}
+                  {`: ${guestInfo.googleDays || 7} gün kalan yeni bir alan açılır ve Claude'a bağlanabilirsin.`}
                 </span>
               </section>
             )}

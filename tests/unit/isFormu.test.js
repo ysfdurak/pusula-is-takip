@@ -34,3 +34,14 @@ test('engel iletileri gerçek kuralı söyler: proje uyuşmazlığı ve tamamlan
   const closing = { ...open, tasks: open.tasks.map((t) => (t.id === 'acik' ? { ...t, status: 'done' } : t)) };
   assert.equal(validateStructure(closing, { current: open }), 'Göreve bağlı açık engeli önce çözün.');
 });
+
+test('Kararlar en yeniden eskiye sıralanır; portföy verisinde de (M50)', async () => {
+  const { decisionsNewestFirst } = await import('../../src/lib/taskViews.js');
+  const { createPortfolioData } = await import('../../src/shared/portfolioData.js');
+  assert.deepEqual(decisionsNewestFirst([{ date: '2026-11-11' }, { date: '2026-11-16' }, { date: '' }, { date: '2026-11-15' }]).map((d) => d.date),
+    ['2026-11-16', '2026-11-15', '2026-11-11', '']);
+  const data = createPortfolioData(Date.parse('2026-12-15T09:00:00+03:00'));
+  const decisions = Object.values(data.states)[0].decisions;
+  const dates = decisionsNewestFirst(decisions).map((d) => d.date);
+  assert.deepEqual(dates, [...dates].sort().reverse());
+});
