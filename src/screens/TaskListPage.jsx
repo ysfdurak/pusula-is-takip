@@ -84,7 +84,7 @@ export function TaskListPage() {
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">{workspaces.find((space) => space.id === workspaceId)?.name}</span>
+          <span className="eyebrow as-typed">{workspaces.find((space) => space.id === workspaceId)?.name}</span>
           <h1>İşlerin tamamı.</h1>
           <p>İşleri filtrele, sorumlulara ve statülere göre izle.</p>
         </div>

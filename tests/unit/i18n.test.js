@@ -52,3 +52,29 @@ test('İngilizcede sayı 1 ise çoğul isim tekile döner', async () => {
   assert.equal(singularize('People'), 'Person');
   assert.equal(singularize('In progress'), 'In progress');
 });
+
+// Çok gözlü tarama M25 (15 Aralık 2026): Ayarlar'daki Arşiv bölümü ve Arşiv ekranı İngilizcede Türkçe kalmıştı;
+// sözlükte karşılığı olmayan Türkçe arayüz metni derlemede sessizce Türkçe kalır.
+test('arayüzdeki Türkçe harfli her metnin İngilizce karşılığı var', async () => {
+  const { readdirSync } = await import('node:fs');
+  const { join, relative } = await import('node:path');
+  const { candidates, isNatural, TR } = await import('../../ceviri/ortak.js');
+  const root = new URL('../../', import.meta.url).pathname;
+  // Kişi adları ve dil adı çevrilmez
+  const keep = new Set(['Türkçe', 'Deniz Yılmaz', 'Selin Aydın']);
+  const files = [];
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    const p = join(d, e.name);
+    if (e.isDirectory()) { if (e.name !== 'mcp-app' && e.name !== 'i18n') walk(p); }
+    else if (/\.(js|jsx)$/.test(e.name) && e.name !== 'i18n.js') files.push(p);
+  });
+  walk(join(root, 'src'));
+  const missing = [];
+  for (const f of files) {
+    for (const it of candidates(readFileSync(f, 'utf8'))) {
+      const probe = it.kind === 'tpl' ? it.key.replace(/\{\d+\}/g, ' ') : it.key;
+      if (EN[it.key] === undefined && isNatural(probe) && TR.test(it.key) && !keep.has(it.key)) missing.push(`${relative(root, f)}: ${it.key}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});

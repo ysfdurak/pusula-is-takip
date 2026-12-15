@@ -532,7 +532,7 @@ export function createWorkspaceService({
       // aynı kişidir; adı, bölümü ve rolü sessizce ezilmemeli (M3). Düzenleme üyenin kartından yapılır.
       if (existingMember && request.originalEmail === '') {
         throw Error(
-          'Bu e-posta zaten ' + existingMember.name + ' adlı üyeye ait. Bilgilerini değiştirmek için üyenin kartındaki Düzenle\'yi kullan.',
+          `Bu e-posta zaten ${existingMember.name} adlı üyeye ait. Bilgilerini değiştirmek için üyenin kartındaki Düzenle'yi kullan.`,
         );
       }
       let memberRecord = {

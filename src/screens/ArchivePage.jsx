@@ -63,8 +63,7 @@ export function ArchivePage() {
           <span className="eyebrow">ARŞİV</span>
           <h1>Kapanmış işler.</h1>
           <p>
-            Kapanan işler {archiveDays} gün sonra (çok kalabalık ekiplerde daha erken) panoyu yavaşlatmasın diye buraya
-            taşınır. Silinmez; raporlarda sayılır, aranır ve gerekirse yeniden açılır.
+            {`Kapanan işler ${archiveDays} gün sonra (çok kalabalık ekiplerde daha erken) panoyu yavaşlatmasın diye buraya taşınır. Silinmez; raporlarda sayılır, aranır ve gerekirse yeniden açılır.`}
           </p>
         </div>
         <div className="dashboard-heading-actions">
@@ -114,7 +113,7 @@ export function ArchivePage() {
                         ))}
                       </ul>
                     )}
-                    <h3>Yorumlar ({detail.comments.length})</h3>
+                    <h3>{`Yorumlar (${detail.comments.length})`}</h3>
                     {detail.comments.slice(0, 20).map((c) => (
                       <p key={c.id} className="archive-comment">
                         <strong>{memberName(c.author)}</strong> · {formatDateTime(c.created)}
@@ -122,7 +121,7 @@ export function ArchivePage() {
                         {c.body}
                       </p>
                     ))}
-                    <h3>Geçmiş ({detail.activities.length})</h3>
+                    <h3>{`Geçmiş (${detail.activities.length})`}</h3>
                     <small className="muted">
                       Açıldı: {formatDateTime(detail.archivedTask.createdAt)} · Arşive taşındı:{' '}
                       {formatDateTime(detail.archivedTask.archivedAt)}

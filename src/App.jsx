@@ -1527,7 +1527,7 @@ export function App({ demo = false, preview = false }) {
     try {
       await postAction({ action: 'archive_days', id: workspaceId, days });
       await refresh();
-      setToast('Arşiv süresi ' + days + ' gün olarak kaydedildi');
+      setToast(`Arşiv süresi ${days} gün olarak kaydedildi`);
     } catch (err) {
       setError(err.message);
     } finally {
