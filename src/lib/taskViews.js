@@ -7,6 +7,14 @@ import { taskObstacles, completionIssues } from '../shared/taskRules.js';
 export { taskObstacles, completionIssues };
 export { projectSummaries } from '../shared/projectStats.js';
 
+/**
+ * Yeni işte otomatik başlangıç (kullanıcı Başlangıç'a dokunmadıysa): form açıldığı an; termin bundan önceyse termin.
+ * Geçmiş terminli iş "başlangıç termin sonrası" hatasıyla kaydedilemiyordu (çok gözlü tarama M21).
+ */
+export function autoStartFor(openedAt, dueAt) {
+  return dueAt && Date.parse(dueAt) < Date.parse(openedAt) ? dueAt : openedAt;
+}
+
 const isOpenTask = (task) => !['done', 'cancelled'].includes(task.status);
 
 const dueTimestamp = (task) =>

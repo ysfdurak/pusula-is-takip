@@ -8,7 +8,7 @@ import { TeamEditor } from '../components/TeamEditor.jsx';
 import { trapFocus } from '../lib/focusTrap.js';
 import { formatDateTime, fromDateTimeInput, toDateTimeInput } from '../lib/format.js';
 import { PRIORITY_LABELS, TASK_STATUS_LABELS } from '../lib/labels.js';
-import { completionIssues, taskObstacles } from '../lib/taskViews.js';
+import { autoStartFor, completionIssues, taskObstacles } from '../lib/taskViews.js';
 import { WAITING_REASON_LABELS, taskTeamIds } from '../shared/workspaceModel.js';
 import {
   ArrowUpRightIcon,
@@ -24,6 +24,10 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useApp } from '../AppContext.js';
+
+/** Yeni işte, Başlangıç elle değiştirilmediyse başlangıcı termine uydurur (M21). */
+const withAutoStart = (modal, item) =>
+  modal.autoStart ? { ...item, plannedStart: autoStartFor(modal.autoStart, item.dueAt) } : item;
 
 export function ModalHost() {
   const {
@@ -873,11 +877,11 @@ export function ModalHost() {
                       onChange={(event) =>
                         setModal({
                           ...modal,
-                          item: {
+                          item: withAutoStart(modal, {
                             ...modal.item,
                             dueAt: fromDateTimeInput(event.target.value),
                             date: event.target.value.slice(0, 10),
-                          },
+                          }),
                         })
                       }
                     />
@@ -917,7 +921,7 @@ export function ModalHost() {
                   onSelect={(e) =>
                     setModal({
                       ...modal,
-                      item: withDueDate(modal.item, e),
+                      item: withAutoStart(modal, withDueDate(modal.item, e)),
                     })
                   }
                 />
@@ -972,6 +976,7 @@ export function ModalHost() {
                       onChange={(event) =>
                         setModal({
                           ...modal,
+                          autoStart: '',
                           item: {
                             ...modal.item,
                             plannedStart: fromDateTimeInput(event.target.value),
@@ -979,7 +984,7 @@ export function ModalHost() {
                         })
                       }
                     />
-                    <small>Yeni işte bugün otomatik doldurulur.</small>
+                    <small>Yeni işte şimdiki an; termin geçmişteyse termin günü.</small>
                   </label>
 
                   <div className="form-two">

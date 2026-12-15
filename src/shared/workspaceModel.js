@@ -241,7 +241,7 @@ export function validateStructure(state, { current = null, archivedTasks = [] } 
       return 'Tekrarlanan iş için termin tarihi seçin.';
     }
     if (task.plannedStart && task.dueAt && task.plannedStart > task.dueAt) {
-      return 'Bitiş zamanı başlangıçtan önce olamaz.';
+      return 'Termin başlangıçtan önce olamaz.';
     }
     if (
       task.depends.some(

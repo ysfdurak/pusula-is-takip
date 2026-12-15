@@ -584,8 +584,11 @@ export function App({ demo = false, preview = false }) {
   function openModal(e, t = {}) {
     returnFocusRef.current = document.activeElement;
     setError('');
+    let openedAt = new Date().toISOString();
     setModal({
       type: e,
+      // Yeni işte Başlangıç kullanıcı değiştirene kadar termine uyar (autoStartFor)
+      ...(e === 'task' && !t.plannedStart ? { autoStart: openedAt } : {}),
       item:
         e === 'task'
           ? taskSchema.parse({
@@ -593,7 +596,7 @@ export function App({ demo = false, preview = false }) {
               project: '',
               title: 'Yeni iş',
               status: 'todo',
-              plannedStart: new Date().toISOString(),
+              plannedStart: openedAt,
               teamId: myTeams.some((team) => team.id === teamScope) ? teamScope : '',
               assignees: assignableMembers.some((member) => member.email === user) ? [user] : [],
               ...t,
@@ -1129,7 +1132,8 @@ export function App({ demo = false, preview = false }) {
     event.preventDefault();
     setBusy(true);
     setError('');
-    let form = new FormData(event.currentTarget);
+    let formElement = event.currentTarget;
+    let form = new FormData(formElement);
     let r = (e) => String(form.get(e) || '');
     let { type: i, item: member } = modal;
     try {
@@ -1357,6 +1361,12 @@ export function App({ demo = false, preview = false }) {
           requireApproval: form.get('requireApproval') === 'on',
           depends: form.getAll('depends').map(String),
         };
+        if (a.plannedStart && a.dueAt && Date.parse(a.plannedStart) > Date.parse(a.dueAt)) {
+          let startInput = formElement.querySelector('[name="plannedStart"]');
+          startInput?.closest('details')?.setAttribute('open', '');
+          startInput?.focus();
+          throw Error(`Termin, başlangıç tarihinden (${formatDateTime(a.plannedStart)}) önce olamaz. Başlangıcı “Diğer seçenekler”de değiştir.`);
+        }
         let s = workspace.tasks.some((task) => task.id === a.id);
         await saveState(
           {

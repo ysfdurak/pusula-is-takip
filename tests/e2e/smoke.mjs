@@ -69,6 +69,31 @@ try {
   check((await current.innerText()) === before && (await dueInput.inputValue()) !== dueBefore,
     `Revize et: hazır seçim yalnız yeni termini değiştirir, mevcut termin kalır (${before} → ${await current.innerText()}) (M20)`);
   await d.click('.modal button[aria-label="Formu kapat"]');
+  // M21: geçmiş terminli yeni iş kaydedilemiyordu (gizli Başlangıç = şimdi, ileti "Bitiş zamanı başlangıçtan önce olamaz.")
+  await d.click('.sidebar nav button:has-text("İş listesi")');
+  await d.click('.content button.primary:has-text("Yeni iş")');
+  const pastTitle = `Geçmiş terminli iş ${Date.now()}`;
+  await d.fill('.modal input[name="title"]', pastTitle);
+  const yesterday = new Date(Date.now() - 864e5 + 3 * 36e5).toISOString().slice(0, 10);
+  await d.fill('.modal input[name="dueAt"]', `${yesterday}T10:00`);
+  await d.click('.modal button[type="submit"]');
+  await d.waitForSelector('.modal', { state: 'detached', timeout: 5000 }).catch(() => {});
+  const pastError = (await d.locator('.modal .error-banner').count()) ? await d.innerText('.modal .error-banner') : '';
+  check(!pastError && (await d.isVisible(`text=${pastTitle}`)), `Geçmiş terminli yeni iş kaydedilir ${pastError} (M21)`);
+  // M21: Başlangıç elle termin sonrasına alınırsa ileti formdaki adları kullanır ve Başlangıç alanını gösterir
+  await d.click('.content button.primary:has-text("Yeni iş")');
+  await d.fill('.modal input[name="title"]', 'Başlangıcı sonra olan iş');
+  await d.click('.modal summary:has-text("Diğer seçenekler")');
+  const tomorrow = new Date(Date.now() + 864e5 + 3 * 36e5).toISOString().slice(0, 10);
+  await d.fill('.modal input[name="plannedStart"]', `${tomorrow}T09:00`);
+  await d.click('.modal summary:has-text("Diğer seçenekler")');
+  await d.fill('.modal input[name="dueAt"]', `${yesterday}T10:00`);
+  await d.click('.modal button[type="submit"]');
+  await d.waitForSelector('.modal .error-banner', { timeout: 5000 }).catch(() => {});
+  const startError = (await d.locator('.modal .error-banner').count()) ? await d.innerText('.modal .error-banner') : '';
+  const startFocused = await d.evaluate(() => document.activeElement?.getAttribute('name') === 'plannedStart' && document.activeElement.closest('details').open);
+  check(/^Termin, başlangıç tarihinden/.test(startError) && startFocused, `Başlangıç termin sonrası: ileti alan adlarıyla, Başlangıç açık ve odakta (${startError}) (M21)`);
+  await d.click('.modal button[aria-label="Formu kapat"]');
   const roleSelect = d.locator('select:has(option:text("Selin Aydın · Görüntüleyici"))');
   await roleSelect.selectOption({ label: 'Selin Aydın · Görüntüleyici' });
   await d.click('.sidebar nav button:has-text("Benim panom")');
