@@ -514,7 +514,14 @@ export function createWorkspaceService({
       if (!request.name?.trim() || !/^\S+@\S+\.\S+$/.test(request.email)) {
         throw Error('Ad ve geçerli e-posta gerekli.');
       }
-      let existingMember = demoData.members[request.id].find((t) => t.email === request.email);
+      let existingMember = demoData.members[request.id].find((t) => String(t.email).toLowerCase() === request.email);
+      // "Üye ekle" formu (originalEmail boş) var olan üyeyi güncellemez: adres büyük/küçük harf farkıyla girilse de
+      // aynı kişidir; adı, bölümü ve rolü sessizce ezilmemeli (M3). Düzenleme üyenin kartından yapılır.
+      if (existingMember && request.originalEmail === '') {
+        throw Error(
+          'Bu e-posta zaten ' + existingMember.name + ' adlı üyeye ait. Bilgilerini değiştirmek için üyenin kartındaki Düzenle\'yi kullan.',
+        );
+      }
       let memberRecord = {
         email: request.email,
         name: request.name,

@@ -1269,5 +1269,6 @@
  "Misafir": "Guest",
  "Örnek veriyle dene ": "Try with sample data ",
  "Bağlı iş arşivde": "Linked task is archived",
- "Arşivdeki bağlı iş": "Linked task (archived)"
+ "Arşivdeki bağlı iş": "Linked task (archived)",
+ "Bu e-posta zaten {0} adlı üyeye ait. Bilgilerini değiştirmek için üyenin kartındaki Düzenle'yi kullan.": "This email already belongs to {0}. To change their details, use Edit on their card."
 }
