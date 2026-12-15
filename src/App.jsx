@@ -2137,6 +2137,8 @@ export function App({ demo = false, preview = false }) {
                     timeZone: 'Europe/Istanbul',
                     day: 'numeric',
                     month: 'long',
+                    year: 'numeric',
+                    weekday: 'long',
                   })}
                 </span>
                 <button

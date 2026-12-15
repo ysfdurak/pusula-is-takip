@@ -34,6 +34,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useApp } from '../AppContext.js';
+import { lateText } from '../shared/dateText.js';
 
 export function TaskDrawer() {
   const {
@@ -236,6 +237,7 @@ export function TaskDrawer() {
                   : selectedTask.date
                     ? formatDate(selectedTask.date)
                     : 'Belirlenmedi'}
+                {isLate(selectedTask) && lateText(selectedTask, now)}
               </span>
             </div>
             {selectedTask.project && (

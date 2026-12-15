@@ -1,4 +1,5 @@
 import { ArrowUpRightIcon, CalendarDaysIcon, CheckIcon, FlagIcon, UserRoundIcon } from 'lucide-react';
+import { isTaskLate, lateText, shortDate } from '../shared/dateText.js';
 import { WAITING_REASON_LABELS, taskTeamIds, teamName } from '../shared/workspaceModel.js';
 
 export function FocusQueue({
@@ -13,6 +14,7 @@ export function FocusQueue({
   onStatus,
   onWait,
   mode,
+  now = Date.now(),
 }) {
   return (
     <section className="focus-queue">
@@ -75,15 +77,10 @@ export function FocusQueue({
                   Engel / bekleme
                 </button>
               )}
-              <span className="focus-date">
+              <span className={'focus-date' + (isTaskLate(task, now) ? ' late' : '')}>
                 <CalendarDaysIcon size={13} />
-                {task.dueAt || task.date
-                  ? new Date(task.dueAt || task.date + 'T12:00:00+03:00').toLocaleDateString('tr-TR', {
-                      timeZone: 'Europe/Istanbul',
-                      day: 'numeric',
-                      month: 'short',
-                    })
-                  : 'Termin yok'}
+                {task.dueAt || task.date ? shortDate(task.dueAt || task.date, { now }) : 'Termin yok'}
+                {isTaskLate(task, now) && lateText(task, now)}
               </span>
               {writable &&
                 !['done', 'cancelled'].includes(task.status) &&

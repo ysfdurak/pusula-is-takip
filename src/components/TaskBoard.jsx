@@ -11,6 +11,7 @@ import {
   UsersIcon,
 } from 'lucide-react';
 import { RECURRENCE_LABELS } from '../shared/recurrence.js';
+import { isTaskLate, lateText, shortDate } from '../shared/dateText.js';
 import { CardAssigneeControl } from './CardAssigneeControl.jsx';
 import { completionIssues, taskObstacles } from '../lib/taskViews.js';
 import { WAITING_REASON_LABELS, taskTeamIds, teamName } from '../shared/workspaceModel.js';
@@ -28,25 +29,9 @@ export function TaskBoard(e) {
   let [a, o] = useState({});
   let s = useRef(null);
   let c = useRef(null);
-  let l = (task) =>
-    !['done', 'cancelled'].includes(task.status) &&
-    !!(task.dueAt
-      ? Date.parse(task.dueAt) < e.now
-      : task.date && Date.parse(task.date + 'T23:59:59+03:00') < e.now);
+  let l = (task) => isTaskLate(task, e.now);
   let u = (task) =>
-    task.dueAt
-      ? new Date(task.dueAt).toLocaleDateString('tr-TR', {
-          day: 'numeric',
-          month: 'short',
-          timeZone: 'Europe/Istanbul',
-        })
-      : task.date
-        ? new Date(task.date + 'T12:00:00+03:00').toLocaleDateString('tr-TR', {
-            day: 'numeric',
-            month: 'short',
-            timeZone: 'Europe/Istanbul',
-          })
-        : 'Termin yok';
+    task.dueAt ? shortDate(task.dueAt, { now: e.now }) : task.date ? shortDate(task.date, { now: e.now }) : 'Termin yok';
   let d = (t, boardStatus) => {
     let task = e.tasks.find((task) => task.id === t);
     i('');
@@ -303,7 +288,7 @@ export function TaskBoard(e) {
                         <CalendarDaysIcon size={13} />
                         <span>
                           {u(task)}
-                          {l(task) ? ' · gecikti' : ''}
+                          {l(task) ? lateText(task, e.now) : ''}
                           {task.recurrence ? ' · ' + RECURRENCE_LABELS[task.recurrence].toLocaleLowerCase('tr') : ''}
                         </span>
                         {e.writable && l(task) && (

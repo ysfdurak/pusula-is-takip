@@ -24,6 +24,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useApp } from '../AppContext.js';
+import { lateText } from '../shared/dateText.js';
 
 export function TaskListPage() {
   const {
@@ -455,7 +456,7 @@ export function TaskListPage() {
                         : task.plannedStart
                           ? 'Başlangıç ' + formatDate(toDateTimeInput(task.plannedStart).slice(0, 10))
                           : ''}
-                      {isLate(task) && ' · gecikti'}
+                      {isLate(task) && lateText(task, now)}
                     </small>
                     {showTrackedTime && task.trackTime && (
                       <small>
