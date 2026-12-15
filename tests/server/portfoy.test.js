@@ -71,3 +71,15 @@ test('kendi hesaba yükleme: tek üye, tekrar çalıştırınca dokunmaz, --yeni
   assert.throws(() => loadPortfolio(st, 'gecersiz'), /e-posta/);
   st.close();
 });
+
+test('Fikir havuzu: terminsiz fikirler gecikmiş sayılmaz, proje "Gecikme var" değil (M18)', async () => {
+  // Sırası gelmemiş fikirlere sahte termin (24 Kasım) verilmişti: 8 iş "Geciken", proje "müdahale gerekiyor"daydı
+  const { projectSummaries } = await import('../../src/shared/projectStats.js');
+  const s = portfolioState();
+  const ideas = s.tasks.filter((t) => t.project === 'havuz' && !['done', 'cancelled'].includes(t.status));
+  assert.ok(ideas.length >= 5);
+  for (const t of ideas) assert.equal(t.dueAt, '', `${t.id} fikrin termini olmamalı`);
+  const havuz = projectSummaries(s, Date.parse('2026-12-15T12:00:00Z')).find((p) => p.id === 'havuz');
+  assert.equal(havuz.late, 0);
+  assert.notEqual(havuz.health, 'late');
+});

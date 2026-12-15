@@ -2299,8 +2299,6 @@
    "priority": "low",
    "description": "Tarih yaklaşıktır: konuşma notlarındaki güne göre.",
    "createdAt": "2026-11-16T07:00:00Z",
-   "plannedStart": "2026-11-24T05:00:00Z",
-   "dueAt": "2026-11-24T20:59:59Z",
    "teamId": "ogrenme"
   },
   {
@@ -2312,8 +2310,6 @@
    "priority": "low",
    "description": "Tarih yaklaşıktır: konuşma notlarındaki güne göre.",
    "createdAt": "2026-11-16T07:00:00Z",
-   "plannedStart": "2026-11-24T05:00:00Z",
-   "dueAt": "2026-11-24T20:59:59Z",
    "teamId": "ogrenme"
   },
   {
@@ -2325,8 +2321,6 @@
    "priority": "low",
    "description": "Tarih yaklaşıktır: konuşma notlarındaki güne göre.",
    "createdAt": "2026-11-16T07:00:00Z",
-   "plannedStart": "2026-11-24T05:00:00Z",
-   "dueAt": "2026-11-24T20:59:59Z",
    "teamId": "ogrenme"
   },
   {
@@ -2338,8 +2332,6 @@
    "priority": "low",
    "description": "Tarih yaklaşıktır: konuşma notlarındaki güne göre.",
    "createdAt": "2026-11-16T07:00:00Z",
-   "plannedStart": "2026-11-24T05:00:00Z",
-   "dueAt": "2026-11-24T20:59:59Z",
    "teamId": "ogrenme"
   },
   {
@@ -2351,8 +2343,6 @@
    "priority": "low",
    "description": "Tarih yaklaşıktır: konuşma notlarındaki güne göre.",
    "createdAt": "2026-11-16T07:00:00Z",
-   "plannedStart": "2026-11-24T05:00:00Z",
-   "dueAt": "2026-11-24T20:59:59Z",
    "teamId": "ogrenme"
   },
   {
@@ -2364,8 +2354,6 @@
    "priority": "low",
    "description": "Tarih yaklaşıktır: konuşma notlarındaki güne göre.",
    "createdAt": "2026-11-16T07:00:00Z",
-   "plannedStart": "2026-11-24T05:00:00Z",
-   "dueAt": "2026-11-24T20:59:59Z",
    "teamId": "ogrenme"
   },
   {
@@ -2377,8 +2365,6 @@
    "priority": "low",
    "description": "Tarih yaklaşıktır: konuşma notlarındaki güne göre.",
    "createdAt": "2026-11-16T07:00:00Z",
-   "plannedStart": "2026-11-24T05:00:00Z",
-   "dueAt": "2026-11-24T20:59:59Z",
    "teamId": "ogrenme"
   },
   {
@@ -2390,8 +2376,6 @@
    "priority": "low",
    "description": "Tarih yaklaşıktır: konuşma notlarındaki güne göre.",
    "createdAt": "2026-11-16T07:00:00Z",
-   "plannedStart": "2026-11-24T05:00:00Z",
-   "dueAt": "2026-11-24T20:59:59Z",
    "teamId": "ogrenme"
   }
  ],
