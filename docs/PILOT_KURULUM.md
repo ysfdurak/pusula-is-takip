@@ -93,7 +93,7 @@ Gerekenler:
 
 1. `PUSULA_ADMINS` içindeki yönetici adresi açar ve "Şirket hesabınla giriş yap" ile girer.
 2. **Ekipler** ekranından ekipleri ve üyeleri ekler. Rol seçenekleri:
-   - **Yönetici:** her şeyi düzenler.
+   - **Alan yöneticisi:** her şeyi düzenler.
    - **Ekip üyesi:** iş açar ve günceller.
    - **Görüntüleyici:** yalnızca okur.
 3. Eklenen kişi kendi Microsoft hesabıyla girebilir. Eklenmemiş biri "Pusula erişimin yok" sayfasını görür. İlk girişte üye kaydı Microsoft hesabının değişmeyen kimliğine bağlanır; aynı adresle başka bir hesap giremez.

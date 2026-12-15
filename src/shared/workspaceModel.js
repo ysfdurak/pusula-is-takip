@@ -4,6 +4,22 @@ import { foldSearch } from './search.js';
 
 const longText = z.string().max(4e3);
 
+/**
+ * İş adının üst sınırı. Şemada değil kayıt kuralında denetlenir (titleError): sınırdan önce yazılmış uzun adlar
+ * kısaltılmaz ve işin diğer alanları kaydedilmeye devam eder.
+ */
+export const MAX_TITLE = 200;
+/** Alanın `maxLength` değeri: yeni adda sınır, sınırı zaten aşan eski adda kendi uzunluğu */
+export const titleLimit = (title = '') => Math.max(MAX_TITLE, title.length);
+/** Yeni ya da adı değişmiş işlerde sınırı aşan varsa ileti, yoksa '' */
+export function titleError(tasks, previousById) {
+  const long = tasks.find((t) => t.title.length > MAX_TITLE && previousById.get(t.id)?.title !== t.title);
+  return long ? `İş adı en fazla ${MAX_TITLE} karakter olabilir; ayrıntıyı iş tarifine yaz.` : '';
+}
+
+/** Projenin aşaması: boşsa sürüyor. Fikir ve beklemedeki proje "müdahale gerekiyor" sayısına girmez. */
+export const PROJECT_STAGES = ['idea', 'waiting'];
+
 const idString = z.string().min(1).max(100);
 
 const utcTimestamp = z
@@ -109,6 +125,8 @@ const workspaceStateSchema = z.object({
         scope: longText,
         excluded: longText,
         date: longText,
+        // Varsayılan yazılmaz: eski projeler değişmiş görünmesin
+        stage: z.enum(PROJECT_STAGES).optional(),
       }),
     )
     .max(100),

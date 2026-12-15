@@ -10,8 +10,11 @@ export const PRIORITY_LABELS = {
   urgent: 'Acil',
 };
 
+/** İş adı sınırına (MAX_TITLE) gelince alanın altında görünür: yapıştırılan metin sessizce kesilmesin */
+export const TITLE_HINT = 'İş adı en fazla 200 karakter; gerisini iş tarifine yaz.';
+
 export const ROLE_LABELS = {
-  owner: 'Yönetici',
+  owner: 'Alan yöneticisi',
   editor: 'Ekip üyesi',
   viewer: 'Görüntüleyici',
 };

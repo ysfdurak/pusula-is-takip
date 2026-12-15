@@ -287,3 +287,18 @@ test('girişsiz demo: başka yerel adla (127.0.0.1) açılan sayfa APP_URL adres
   assert.ok((await denied.text()).includes(`href="${base}/"`));
   await close();
 });
+
+// Karar (15 Aralık 2026, M14): girişsiz misafir her zaman kurgusal depo ekibini görür; portföy verisi yalnız Google ile girende.
+test('DEMO_DATASET=portfoy iken misafir kurgusal depo ekibini kendi dilinde görür; portföy ayrı kalır', async () => {
+  const { base, api, app, cookieOf, close } = await start({ DEMO_DATASET: 'portfoy' });
+  for (const [lang, title] of [['tr', 'Sabah sevkiyat kontrolü'], ['en', 'Morning shipping check']]) {
+    const cookie = cookieOf(await openGuest(base, { Cookie: 'pusula_dil=' + lang }));
+    const space = (await (await api(cookie)).json()).workspaces[0];
+    const titles = app.service.get(space.demo.owner, space.id).state.tasks.map((t) => t.title);
+    assert.ok(titles.includes(title), `${lang}: ${titles.join(', ')}`);
+    assert.ok(!space.name.includes('Portföy'));
+    const page = await (await fetch(`${base}/api/workspace?id=${space.id}&history=comments`, { headers: { Cookie: cookie } })).json();
+    assert.equal(page.history.items.length, 1, 'yorumlar sunucudan da dışa aktarılır');
+  }
+  await close();
+});

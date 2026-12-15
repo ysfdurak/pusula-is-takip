@@ -6,7 +6,7 @@
 
 | Kişi | Rol | Ekip |
 |---|---|---|
-| Deniz Yılmaz | Yönetici | Operasyon |
+| Deniz Yılmaz | Alan yöneticisi | Operasyon |
 | Ece Kaya | Ekip üyesi, Sevkiyat ekip yöneticisi | Sevkiyat |
 | Mert Aras | Ekip üyesi, Stok Kontrol ekip yöneticisi | Stok Kontrol |
 | Selin Aydın | Görüntüleyici | Planlama |

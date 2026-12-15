@@ -86,7 +86,7 @@ export function DashboardInsights(e) {
             onChange={(event) => e.onProject(event.target.value)}
           >
             <option value="all">Tüm operasyon</option>
-            <option value="">Günlük operasyon</option>
+            <option value="">Projesiz</option>
             {e.projects.map((project) => (
               <option value={project.id} key={project.id}>
                 {project.name}

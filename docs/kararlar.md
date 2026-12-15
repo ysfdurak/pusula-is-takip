@@ -31,3 +31,13 @@ ilk dakikada ziyaretçinin çoğunu kaçırıyordu. Portföydeki diğer demolar�
 **Sonuç:** pusula #68 ve ysfdurak.com #317 ile 15 Aralık 2026'da canlıya çıktı. Yük testi 1000 kişide hatasız geçti
 (misafir senaryosu dahil). İş sırasında bulunan iki hata hata defterinde: demo alanının tam yazımı ve sayfa içi CSP'nin
 form gönderimini engellemesi.
+
+## 2026-12-15 · Çok gözlü tarama soruları
+
+- **Misafir verisi (M14):** Girişsiz misafir kurgusal depo ekibini görür. Portföy verisi silinmedi; `DEMO_DATASET=portfoy` yalnız Google ile giren ziyaretçiye uygulanır. Neden: ürünü tanımayan biri kişisel proje geçmişiyle başlamamalı.
+- **Arşiv (M7):** Proje sayıları arşivi de sayar; iş arşive gidince yüzde düşmez. Kişi yalnız görebildiği işleri sayar. Arşivin tamamı yalnız arşiv değişince okunur, erişim alanları aynı işler toplanarak bellekte tutulur. Excel'de ayrı sayfa: kişi, ekip, proje ve arama filtresi uygulanır; durum ve tarih filtreleri uygulanmaz.
+- **Fikir ve bekleme (M18):** Projeye isteğe bağlı `stage` alanı. Geciken iş sayısı gizlenmez, yalnız proje müdahale sayısından çıkar. Seçilmeyen: aşamayı işlerden tahmin etmek (yanlış tahmin gerçek gecikmeyi gizler).
+- **Projesiz (M61):** "Günlük operasyon" gerçek bir proje değildi; boş seçim adıyla söylenir.
+- **İş adı (M68):** En fazla 200 karakter. Kural şemada değil kayıtta: eski uzun adlı iş düzenlenebilir, adı kısaltılmaz.
+- **Yetki (M64):** Üye ekleme ve yetki seçimi yalnız alan yöneticisinde. Formdan ikinci bir alan yöneticisi atanamaz: bu rol `PUSULA_ADMINS` ile verilir ve listede olmayan yönetici her açılışta üyeye düşürülür. Tek ekibi yönetecek kişi için "Ekip yöneticisi" var.
+- **JSON dışa aktarımı:** Üyeler, yorumlar ve geçmiş eklendi; 1000'erlik sayfalarla okunur, kişinin göremediği işlerin kayıtları verilmez.

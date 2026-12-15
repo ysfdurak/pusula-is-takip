@@ -46,11 +46,11 @@ Operasyon ekiplerinde işler WhatsApp, e-posta ve Excel arasında dağılır. Ki
 |---|---|
 | Panolar | Benim panom, Ekip panosu, 7 günlük plan, ekip havuzu, ortak işler, takip edilenler |
 | İş | Hızlı ekleme (yaz + Enter), şablondan iş, bireysel / ortak iş, tek veya çoklu sorumlu, öncelik, termin ve revizyon gerekçesi, kontrol listesi, onay (doğrulama) adımı, süre takibi, tekrarlanan iş (her gün, hafta içi, haftalık, aylık), dosya ve fotoğraf ekleme |
-| Görünümler | Statü panosu (sürükle-bırak kanban), liste, toplu işlem, arama (Ctrl/⌘ K), filtreler, Excel'e aktarma (filtrelenmiş liste) |
+| Görünümler | Statü panosu (sürükle-bırak kanban), liste, toplu işlem, arama (Ctrl/⌘ K), filtreler, Excel'e aktarma (filtrelenmiş liste, arşiv ayrı sayfada) |
 | Kayıtlar | Projeler, engeller, kararlar, yorumlar, işlem geçmişi |
 | Ekip | Birden fazla ekip, kişi rehberi, roller (yönetici, ekip üyesi, görüntüleyici) |
 | Bildirim | Uygulama içi bildirimler ve Jira benzeri Outlook e-postaları: atama, durum, tamamlama, yorum; hafta içi sabah özeti ([kurulum](docs/OUTLOOK_BILDIRIMLERI.md)) |
-| Veri | JSON dışa aktarma, örnek verileri sıfırlama |
+| Veri | JSON dışa aktarma (üyeler, yorumlar ve geçmiş dahil), örnek verileri sıfırlama |
 | Claude (MCP) | 15 araç: 13 iş aracı (7 okuma, 6 yazma), sohbet içinde açılan pano ve geri bildirim (yöneticiye ayrıca kullanım istatistikleri); web arayüzüyle aynı kurallar ve yetkiler. Üye yönetimi, silme ve ekler bilerek yapay zekâya açılmadı. Bağlanırken kullanıcı bağlantıyı **seçtiği çalışma alanlarıyla** sınırlayabilir ve **yalnız okuma** verebilir ([aşağıda](#claude-bağlantısının-kapsamı), [docs/MCP.md](docs/MCP.md)) |
 | Dil | Türkçe ve İngilizce web arayüzü (`?lang=en`); MCP araçları ve e-postalar şimdilik Türkçe |
 

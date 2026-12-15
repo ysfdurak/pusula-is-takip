@@ -254,6 +254,49 @@ try {
   check(await m.isVisible('.bottom-nav'), 'Telefonda alt menü görünüyor');
   await m.click('button[aria-label="Diğer araçlar ve ayarlar"]');
   check(await m.isVisible('.mobile-more button:has-text("English")'), 'Telefon menüsünde dil düğmesi var (M27)');
+  // Ürün kararları (15 Aralık 2026): Projesiz, iş adı sınırı, Excel'de arşiv, JSON içeriği, proje aşaması, rol alanı
+  const k = await page({ width: 1366, height: 900 });
+  const fileText = async (download) => (await readFile(await download.path())).toString('utf8');
+  await k.goto(`${base}/`);
+  await k.waitForSelector('text=Bugün benim gündemim');
+  await k.fill('input[placeholder^="Ne yapılacak?"]', 'u'.repeat(230));
+  check((await k.inputValue('input[placeholder^="Ne yapılacak?"]')).length === 200 || await k.isVisible('text=İş adı en fazla 200 karakter'), 'Hızlı eklemede 200 karakter sınırı söyleniyor');
+  await k.fill('input[placeholder^="Ne yapılacak?"]', 'Projesiz deneme işi');
+  await k.keyboard.press('Enter');
+  await k.waitForSelector('text=Projesiz deneme işi');
+  await k.evaluate(() => {
+    const key = 'pusula-offline-design-v5';
+    const data = JSON.parse(localStorage.getItem(key));
+    const old = { ...data.states.design.tasks.find((t) => t.id === 'd9'), id: 'arsivlik', title: 'Arşivlik eski sevkiyat' };
+    (data.archives ||= {}).design = [{ ...old, archivedAt: new Date().toISOString(), archivedRev: 1 }];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await k.reload();
+  await k.click('.sidebar nav button:has-text("İş listesi")');
+  const [excel] = await Promise.all([k.waitForEvent('download'), k.click('button:has-text("Excel\'e aktar")')]);
+  const xlsx = await fileText(excel);
+  check(xlsx.includes('name="Arşiv"') && xlsx.includes('Arşivlik eski sevkiyat'), "Excel'de arşivdeki işler ayrı sayfada");
+  check(xlsx.includes('>Projesiz<') && xlsx.includes('name="Örnek Operasyon Merkezi"'), "Excel'de projesiz işin Proje sütunu dolu");
+  await k.goto(`${base}/#/ayarlar`);
+  const [json] = await Promise.all([k.waitForEvent('download'), k.click('button:has-text("Kayıtları indir (JSON)")')]);
+  const records = JSON.parse(await fileText(json));
+  check(records.members.length === 4 && records.comments.length >= 1 && records.activities.length >= 5 && records.archived.length === 1 && !('archivedCounts' in records), 'JSON: üyeler, yorumlar, geçmiş ve arşiv var');
+  await k.goto(`${base}/#/projeler`);
+  const attention = () => k.textContent('.portfolio-summary .risk b');
+  const attentionBefore = Number(await attention());
+  check(await k.isVisible('.project-overview:has-text("Günlük depo operasyonu") .project-counters span:has-text("Açık engel")'), 'Proje kartında açık engel sayısı var');
+  if (process.env.KARAR_GORSEL) await k.screenshot({ path: process.env.KARAR_GORSEL + '/projeler.png' });
+  await k.click('[aria-label="Günlük depo operasyonu projesini düzenle"]');
+  await k.selectOption('select[name=stage]', 'idea');
+  if (process.env.KARAR_GORSEL) await k.screenshot({ path: process.env.KARAR_GORSEL + '/proje-form.png' });
+  await k.click('.modal button[type=submit], form button[type=submit]:visible');
+  await k.waitForSelector('.project-health.idea');
+  check(Number(await attention()) === attentionBefore - 1, 'Fikir aşamasındaki proje müdahale sayısından düşüyor');
+  await k.goto(`${base}/#/ekipler`);
+  await k.click('button:has-text("Üye ekle")');
+  check(await k.isVisible('select[name=role]'), 'Üye ekle formunda yetki alanı açıkta');
+  if (process.env.KARAR_GORSEL) await k.screenshot({ path: process.env.KARAR_GORSEL + '/uye.png' });
+  check(!k.errors.length, `Karar akışlarında sayfa hatası yok ${k.errors.join(' | ')}`);
 } catch (e) {
   check(false, `Beklenmeyen hata: ${e.message}`);
 } finally {

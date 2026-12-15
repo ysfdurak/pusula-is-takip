@@ -74,7 +74,7 @@ export function applyPatch(current, patch) {
 /**
  * Sunucudan gelen farkı (stateDelta) istemcideki duruma uygular.
  * delta: { tasks: değişen/yeni görünür işler, removed: kaldırılan iş kimlikleri, sections: değişen bölümler,
- *          archived: arşive yeni taşınan işlerin özetleri }
+ *          archived: arşive yeni taşınan işlerin özetleri, archivedCounts: proje başına arşivdeki iş sayısı }
  */
 export function applyDelta(state, delta) {
   const removed = new Set(delta.removed || []);
@@ -90,7 +90,7 @@ export function applyDelta(state, delta) {
   tasks.push(...changed.values());
   const activeIds = new Set(tasks.map((t) => t.id));
   const archivedRecent = mergeArchived(state.archivedRecent, delta.archived).filter((t) => !activeIds.has(t.id));
-  return { ...state, ...(delta.sections || {}), tasks, archivedRecent };
+  return { ...state, ...(delta.sections || {}), tasks, archivedRecent, archivedCounts: delta.archivedCounts || state.archivedCounts };
 }
 
 /** Rapor için tutulan arşiv özetleri: son 30 gün */

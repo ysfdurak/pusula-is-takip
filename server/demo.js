@@ -28,11 +28,14 @@ const OWNER = DEMO_USERS[0];
  * @param {number} o.ttlDays
  * @param {number} o.max
  * @param {(msg: string) => void} [o.log]
- * @param {'ornek'|'portfoy'} [o.dataset]  ornek: kurgusal depo ekibi (varsayılan) · portfoy: gerçek proje geçmişi
+ * @param {'ornek'|'portfoy'} [o.dataset]  ornek: kurgusal depo ekibi (varsayılan) · portfoy: gerçek proje geçmişi (misafir hariç)
  * @param {(workspaceId: string, now: number) => void} [o.archive]  yeni alanda arşiv kuralını uygular (servis.archiveNow)
  */
 export function createDemoSandboxes({ store, ttlDays = 7, max = 300, log = () => {}, dataset = 'ornek', guestHours = 24, guestMax = 200, archive = () => {} }) {
-  const makeData = dataset === 'portfoy' ? (now) => createPortfolioData(now) : (now) => createSampleData(now);
+  // Misafir (girişsiz demo) her zaman kurgusal depo ekibini görür: ürünü tanımayan biri kişisel bir proje geçmişiyle
+  // başlamamalı (çok gözlü tarama M14). Portföy verisi ayrı kalır: yalnız Google ile giren ziyaretçiye, ayar açıksa.
+  const usesPortfolio = (guest) => dataset === 'portfoy' && !guest;
+  const makeData = (now, guest) => (usesPortfolio(guest) ? createPortfolioData(now) : createSampleData(now));
   const isDemo = (workspaceId) => !!store.load().workspaces.find((w) => w.id === workspaceId)?.demo;
   const sandboxOf = (email) => store.load().workspaces.find((w) => w.demo?.owner === email) || null;
 
@@ -47,7 +50,7 @@ export function createDemoSandboxes({ store, ttlDays = 7, max = 300, log = () =>
     const guest = isGuestEmail(user.email);
     if (data.workspaces.filter((w) => w.demo).length >= max) throw Object.assign(new Error('Demo şu an dolu.'), { code: 'full' });
     if (guest && guestCount() >= guestMax) throw Object.assign(new Error('Girişsiz demo şu an dolu.'), { code: 'full' });
-    const sample = translateSample(lang, makeData(now));
+    const sample = translateSample(lang, makeData(now, guest));
     const id = randomUUID();
     const name = user.name || user.email.split('@')[0];
     // Örnek veride Deniz'in adresi ve adı geçen her yer ziyaretçiye çevrilir (atamalar, yorumlar, geçmiş)
@@ -56,7 +59,7 @@ export function createDemoSandboxes({ store, ttlDays = 7, max = 300, log = () =>
 
     const info = { owner: user.email, created: now, lang: lang === 'en' ? 'en' : 'tr' };
     if (guest) Object.assign(info, { guest: true, expires: now + guestHours * 3600e3 });
-    data.workspaces.push({ id, name: dataset === 'portfoy' ? sample.workspaces[0].name : `Demo · ${name}`, demo: info });
+    data.workspaces.push({ id, name: usesPortfolio(guest) ? sample.workspaces[0].name : `Demo · ${name}`, demo: info });
     data.members[id] = swap(sample.members.design).map((m) => ({ ...m, active: 1, mail_enabled: 0, oid: m.email === user.email ? user.oid || '' : '' }));
     data.states[id] = swap(sample.states.design);
     data.revisions[id] = 0;

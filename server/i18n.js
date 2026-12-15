@@ -18,7 +18,14 @@ export function langOf(req, url) {
 export const tx = (lang, s) => (lang === 'en' ? translateText(EN, s) : s);
 
 /** Örnek veriyi dile çevirir (anahtar ve kimliklere dokunmaz; yalnız sözlükte karşılığı olan dizgiler değişir). */
-export const translateSample = (lang, data) => (lang === 'en' ? translateDeep(EN, data, new Set(['id', 'email', 'status', 'kind', 'workspace'])) : data);
+export function translateSample(lang, data) {
+  if (lang !== 'en') return data;
+  const skip = new Set(['id', 'email', 'status', 'kind', 'workspace']);
+  const out = translateDeep(EN, data, skip);
+  // Revizyon kaydı gerekçeyi ve alan adlarını JSON metni olarak taşır; içi ayrıca çevrilir
+  for (const a of out.activities || []) if (a.kind === 'revision') a.after = JSON.stringify(translateDeep(EN, JSON.parse(a.after), skip));
+  return out;
+}
 
 const decode = (s) => s.replace(/&(#39|quot|lt|gt|amp);/g, (m, e) => ({ '#39': "'", quot: '"', lt: '<', gt: '>', amp: '&' })[e]);
 const encode = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

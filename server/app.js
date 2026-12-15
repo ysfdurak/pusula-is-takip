@@ -616,6 +616,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
             archive: q.get('archive') === '1' ? { q: String(q.get('q') || '').slice(0, 100), offset: int('offset') || 0, limit: int('limit') || 50 } : undefined,
             archived: q.get('archived') || '',
             detail: q.get('detail') === '1',
+            history: q.get('history') ? { kind: q.get('history'), offset: int('offset') || 0 } : undefined,
           };
           const result = service.get(email, q.get('id') || '', q.get('task') || '', q.get('file') || '', opts);
           // Değişiklik yoksa kısa cevap: ek alan eklenmez
@@ -634,7 +635,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         const body = await readJson(req);
         if (body.action === 'flush') {
           const member = store.load().members[body.id]?.find((m) => m.email === email && m.active);
-          if (member?.role !== 'owner') return json(res, 403, { error: 'Bu işlemi yalnızca yönetici yapabilir.' });
+          if (member?.role !== 'owner') return json(res, 403, { error: 'Bu işlemi yalnızca alan yöneticisi yapabilir.' });
           const r = await flushMail();
           return json(res, 200, { configured: !!mailer, accepted: r.accepted || 0 });
         }

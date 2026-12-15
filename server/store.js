@@ -273,6 +273,7 @@ export function openStore(file) {
 
   /** Geçmiş erişimi: tablodaki kayıtlar + henüz yazılmamış yeniler */
   const historyQuery = db.prepare('SELECT json FROM history WHERE kind = ? AND ws = ? AND task = ? ORDER BY created DESC');
+  const historyPageQuery = db.prepare('SELECT json FROM history WHERE kind = ? AND ws = ? ORDER BY created, id LIMIT ? OFFSET ?');
   const historyHas = db.prepare('SELECT 1 FROM history WHERE kind = ? AND id = ?');
   const history = {
     /** Bir işin yorumları ya da geçmişi, en yeni önce */
@@ -280,6 +281,11 @@ export function openStore(file) {
       const fresh = data[kind].filter((x) => x.workspace === ws && x.task === task);
       const rows = historyQuery.all(kind, ws, task).map((r) => JSON.parse(r.json));
       return [...fresh, ...rows].sort((a, b) => (b.created || 0) - (a.created || 0));
+    },
+    /** Alanın bütün yorumları ya da geçmişi, eskiden yeniye, sayfa sayfa (JSON dışa aktarımı) */
+    page(ws, kind, offset, limit) {
+      if (data[kind].some((x) => x.workspace === ws)) persist(ws);
+      return historyPageQuery.all(kind, ws, limit, offset).map((r) => JSON.parse(r.json));
     },
     has(kind, id) {
       return data[kind].some((x) => x.id === id) || !!historyHas.get(kind, id);

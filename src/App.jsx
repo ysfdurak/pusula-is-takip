@@ -55,6 +55,7 @@ import { formatDateTime, fromDateTimeInput, newId, toDateTimeInput, todayKey } f
 import { prepareUpload } from './lib/upload.js';
 import { matchMember, minutesDescription, takePendingMinutes } from './lib/minutesImport.js';
 import { formatBytes } from './components/TaskAttachments.jsx';
+import { downloadBlob, safeFileName, tasksWorkbook } from './lib/exportTasks.js';
 import { NAV_ITEMS, ROLE_LABELS, TASK_STATUS_LABELS } from './lib/labels.js';
 import {
   DEFAULT_FOCUS_SETTINGS,
@@ -164,7 +165,7 @@ export function App({ demo = false, preview = false }) {
   let selectedTask = workspace.tasks.find((task) => task.id === openTaskId);
   let currentMember = members.find((member) => member.email === user);
   let memberName = (email) => members.find((member) => member.email === email)?.name || email;
-  let projectName = (e) => workspace.projects.find((project) => project.id === e)?.name || 'Günlük operasyon';
+  let projectName = (e) => workspace.projects.find((project) => project.id === e)?.name || 'Projesiz';
   let isOpen = (task) => !['done', 'cancelled'].includes(task.status);
   let isLate = (task) =>
     isOpen(task) && !!(task.dueAt ? Date.parse(task.dueAt) < now : task.date && task.date < todayKey());
@@ -363,7 +364,8 @@ export function App({ demo = false, preview = false }) {
             (o.detail ? '&detail=1' : '') +
             (Number.isInteger(o.since) ? '&since=' + o.since + '&v=' + o.v : '') +
             (o.archive ? '&archive=1&q=' + encodeURIComponent(o.archive.q || '') + '&offset=' + (o.archive.offset || 0) + '&limit=' + (o.archive.limit || 50) : '') +
-            (o.archived ? '&archived=' + encodeURIComponent(o.archived) : '')
+            (o.archived ? '&archived=' + encodeURIComponent(o.archived) : '') +
+            (o.history ? '&history=' + o.history.kind + '&offset=' + (o.history.offset || 0) : '')
           : ''),
     );
     if (task.status === 401) {
@@ -1494,6 +1496,7 @@ export function App({ demo = false, preview = false }) {
                 scope: r('scope'),
                 excluded: r('excluded'),
                 date: r('date'),
+                ...(r('stage') ? { stage: r('stage') } : {}),
               }
             : i === 'decision'
               ? {
@@ -1580,18 +1583,61 @@ export function App({ demo = false, preview = false }) {
       setBusy(false);
     }
   }
-  async function exportRecords() {
-    // Arşivdeki işler de dışa aktarılır (özet olarak)
-    let archived = [];
-    if (!demo) {
-      try {
-        for (let offset = 0; offset < 50000; offset += 200) {
-          let r = await fetchWorkspace(workspaceId, '', '', { archive: { offset, limit: 200 } });
-          archived = archived.concat(r.archive.items);
-          if (archived.length >= r.archive.total || !r.archive.items.length) break;
-        }
-      } catch {}
+  /** Arşivdeki bütün görünür işler (özet). Eksik dosya sessizce inmesin: hata çağırana gider. */
+  async function fetchArchive() {
+    let items = [];
+    for (;;) {
+      let { archive } = await fetchWorkspace(workspaceId, '', '', { archive: { offset: items.length, limit: 200 } });
+      items = items.concat(archive.items);
+      if (items.length >= archive.total || !archive.items.length) return items;
     }
+  }
+  async function fetchHistory(kind) {
+    let items = [];
+    for (let offset = 0; offset !== null; ) {
+      let { history } = await fetchWorkspace(workspaceId, '', '', { history: { kind, offset } });
+      items = items.concat(history.items);
+      offset = history.next;
+    }
+    return items;
+  }
+  /** İş listesinin Excel'i: görünen işler ve aynı kişi, ekip, proje ve arama filtresine uyan arşiv (ayrı sayfa) */
+  async function exportTaskList() {
+    setBusy(true);
+    setError('');
+    try {
+      let name = workspaces.find((space) => space.id === workspaceId)?.name || 'Pusula';
+      let archived = (await fetchArchive()).filter(
+        (task) =>
+          inTeamScope(task) &&
+          (assigneeFilter === 'all' || task.assignees.includes(assigneeFilter)) &&
+          (projectFilter === 'all' || task.project === projectFilter) &&
+          matchesSearch(searchQuery, task.title, task.assignees.map(memberName)),
+      );
+      trackEvent('is:excel');
+      downloadBlob(
+        tasksWorkbook(listedTasks, { workspace, memberName, projectName, isLate, workspaceName: name, archived }),
+        safeFileName('pusula-' + name + '-' + todayKey()) + '.xlsx',
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function exportRecords() {
+    setBusy(true);
+    setError('');
+    let archived, comments, activities;
+    try {
+      [archived, comments, activities] = [await fetchArchive(), await fetchHistory('comments'), await fetchHistory('activities')];
+    } catch (err) {
+      setError(err.message);
+      return;
+    } finally {
+      setBusy(false);
+    }
+    let { archivedRecent, archivedCounts, ...records } = workspace;
     let e = URL.createObjectURL(
       new Blob(
         [
@@ -1599,8 +1645,11 @@ export function App({ demo = false, preview = false }) {
             {
               workspace: workspaces.find((space) => space.id === workspaceId)?.name,
               exportedAt: new Date().toISOString(),
-              ...workspace,
+              ...records,
               archived,
+              members: members.map(({ email, name, department, role, active }) => ({ email, name, department, role, active })),
+              comments,
+              activities,
             },
             null,
             2,
@@ -1787,6 +1836,7 @@ export function App({ demo = false, preview = false }) {
     dueDayFilter,
     error,
     exportRecords,
+    exportTaskList,
     filtersActive,
     filtersOpen,
     focusFilters,
