@@ -23,6 +23,15 @@ test('veri seti şemaya ve yapı kurallarına uyar; tarihler geçerli UTC', () =
   assert.ok(s.decisions.length > 10);
 });
 
+test('veri seti tutarlı: her işin sabit oluşturma tarihi, tamamlananın tamamlanma tarihi var (M47)', () => {
+  // Eksik createdAt açılışta "şimdi" ile doluyor, tamamlanan iş tarihsiz kalıyordu (Excel "Tamamlanma" boş)
+  for (const t of portfolioState().tasks) {
+    assert.ok(t.createdAt, `${t.id} oluşturma tarihi yok`);
+    if (t.status === 'done') assert.ok(t.completedAt && t.completedAt >= t.createdAt, `${t.id} tamamlanma tarihi yok ya da oluşturmadan önce`);
+    if (t.startedAt) assert.ok(t.startedAt >= t.createdAt, `${t.id} başlangıç oluşturmadan önce`);
+  }
+});
+
 test('varsayılan demo verisi değişmez; DEMO_DATASET=portfoy açıkça seçilmeli', () => {
   assert.equal(loadConfig({ AUTH_MODE: 'dev' }).demoDataset, 'ornek');
   assert.equal(loadConfig({ AUTH_MODE: 'dev', DEMO_DATASET: 'portfoy' }).demoDataset, 'portfoy');
