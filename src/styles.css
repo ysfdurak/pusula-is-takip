@@ -148,3 +148,7 @@
 .auth-actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px}.auth-actions form{margin:0}.guest-banner{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;background:#f4f8ed;border-bottom:1px solid var(--line);color:#4f6448;padding:10px 38px;font-size:12.5px;line-height:1.6}.guest-banner strong{color:#2c6549}.guest-banner a{color:#2c6549;font-weight:600;text-decoration:underline}@media (max-width:900px){.guest-banner{padding:10px 16px}}
 /* Kullanıcının yazdığı ad (çalışma alanı) büyük harfe çevrilmez: İngilizce arayüzde Türkçe "i" yanlış büyüyordu (M46) */
 .eyebrow.as-typed{text-transform:none;letter-spacing:.3px}
+/* Ekip panosu satırı: açık engel çipi ve "Tümünü gör" (M19, M52) */
+.focus-queue-main .card-blocker{width:auto;max-width:100%;margin:3px 0 9px;display:block}.focus-queue>.board-show-more{width:100%;margin-top:10px}
+/* Klavye: kenar çubuğunu atlayıp içeriğe geç (M65); ekip havuzu ipucu (M58) */
+.skip-link{z-index:50;color:#fff;background:#193d33;border-radius:6px;padding:10px 14px;font-weight:600;position:fixed;top:8px;left:8px;transform:translateY(-200%)}.skip-link:focus{transform:none}main#icerik:focus{outline:none}.pool-hint{margin:-4px 0 10px;font-size:12px;display:block}

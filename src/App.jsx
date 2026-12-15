@@ -1887,6 +1887,17 @@ export function App({ demo = false, preview = false }) {
         </main>
       ) : (
         <div className="shell">
+          <a
+            className="skip-link"
+            href="#icerik"
+            onClick={(event) => {
+              // Adres değişmez (ekran adresi ve dil düğmesi #'e bağlı); yalnız odak içeriğe geçer
+              event.preventDefault();
+              document.getElementById('icerik')?.focus();
+            }}
+          >
+            İçeriğe geç
+          </a>
           <aside className="sidebar">
             <a
               href="/"
@@ -2206,7 +2217,7 @@ export function App({ demo = false, preview = false }) {
                 )}
               </div>
             )}
-            <main className={'content ' + (page === 'mine' && focusView !== 'board' ? 'personal-focus' : '')}>
+            <main id="icerik" tabIndex={-1} className={'content ' + (page === 'mine' && focusView !== 'board' ? 'personal-focus' : '')}>
               {remoteChanged && (
                 <div className="sync-notice" role="status">
                   <RefreshCwIcon size={17} />

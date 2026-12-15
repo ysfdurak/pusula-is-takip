@@ -1,6 +1,10 @@
+import { useState } from 'react';
 import { ArrowUpRightIcon, CalendarDaysIcon, CheckIcon, FlagIcon, UserRoundIcon } from 'lucide-react';
 import { isTaskLate, lateText, shortDate } from '../shared/dateText.js';
+import { taskObstacles } from '../shared/taskRules.js';
 import { WAITING_REASON_LABELS, taskTeamIds, teamName } from '../shared/workspaceModel.js';
+
+const FOCUS_LIMIT = 10;
 
 export function FocusQueue({
   tasks,
@@ -16,6 +20,9 @@ export function FocusQueue({
   mode,
   now = Date.now(),
 }) {
+  // Uzun listede sayfa binlerce piksel uzuyordu (M52): ilk 10 iş, gerisi isteğe bağlı
+  const [showAll, setShowAll] = useState(false);
+  const obstaclesOf = (task) => (['done', 'cancelled'].includes(task.status) ? [] : taskObstacles(task, state));
   return (
     <section className="focus-queue">
       <header>
@@ -46,7 +53,7 @@ export function FocusQueue({
         </div>
       )}
       <div className="focus-queue-list">
-        {tasks.map((task) => (
+        {(showAll ? tasks : tasks.slice(0, FOCUS_LIMIT)).map((task) => (
           <article key={task.id}>
             <div className="focus-queue-main">
               <small>
@@ -70,11 +77,23 @@ export function FocusQueue({
                   {task.waitingNote ? ' · ' + task.waitingNote : ''}
                 </button>
               )}
+              {obstaclesOf(task).length > 0 && (
+                <button className="card-blocker" title={obstaclesOf(task).join(' · ')} onClick={() => onOpen(task.id)}>
+                  <span>!</span> {obstaclesOf(task).length}
+                  {' engel / ön koşul'}
+                  <small>{obstaclesOf(task)[0]}</small>
+                </button>
+              )}
             </div>
             <div className="focus-queue-end">
               {writable && !task.waitingReason && !['done', 'cancelled'].includes(task.status) && (
-                <button className="text-button" disabled={busy} onClick={() => onWait(task)}>
-                  Engel / bekleme
+                <button
+                  className="text-button"
+                  disabled={busy}
+                  aria-label={`${task.title}: engel / bekleme bildir`}
+                  onClick={() => onWait(task)}
+                >
+                  Engel / bekleme bildir
                 </button>
               )}
               <span className={'focus-date' + (isTaskLate(task, now) ? ' late' : '')}>
@@ -88,6 +107,7 @@ export function FocusQueue({
                   <button
                     className="button primary small-button"
                     disabled={busy}
+                    aria-label={`${task.title}: üzerime al`}
                     onClick={() => onClaim(task)}
                   >
                     <UserRoundIcon size={14} />
@@ -97,6 +117,7 @@ export function FocusQueue({
                   <button
                     className="button small-button"
                     disabled={busy}
+                    aria-label={task.status === 'todo' ? `${task.title}: başlat` : `${task.title}: tamamla`}
                     onClick={() => onStatus(task, task.status === 'todo' ? 'doing' : 'done')}
                   >
                     {task.status === 'todo' ? 'Başlat' : 'Tamamla'}
@@ -106,6 +127,11 @@ export function FocusQueue({
           </article>
         ))}
       </div>
+      {tasks.length > FOCUS_LIMIT && (
+        <button className="board-show-more" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+          {showAll ? 'İlk 10 işi göster' : `Tümünü gör (${tasks.length})`}
+        </button>
+      )}
     </section>
   );
 }

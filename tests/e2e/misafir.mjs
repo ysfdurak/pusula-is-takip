@@ -51,6 +51,14 @@ async function run(name, viewport, lang) {
   });
   check(tasks > 0, `${name}: örnek verili alan açıldı (${tasks} iş)`);
   check(!(await page.locator('a[href="/oauth/baglantilar"]').count()), `${name}: Claude bağlantısı görünmez`);
+  if (name === 'masaustu') {
+    // Çok gözlü tarama M40: Geri bildirim penceresi Escape ile kapanınca odak BODY'ye düşüyordu
+    await page.locator('.sidebar').getByRole('button', { name: 'Geri bildirim' }).click();
+    await page.getByRole('dialog').waitFor();
+    await page.keyboard.press('Escape');
+    const focused = await page.evaluate(() => document.activeElement?.textContent?.trim() || document.activeElement?.tagName);
+    check(focused === 'Geri bildirim', `${name}: Geri bildirim kapanınca odak açan düğmeye döner (${focused}) (M40)`);
+  }
   if (viewport.width < 500) {
     // Çok gözlü tarama M27: telefonda dil düğmesi ve çıkış hiçbir yerde yoktu (kenar çubuğu gizli)
     await page.getByRole('button', { name: 'Diğer araçlar ve ayarlar' }).click();

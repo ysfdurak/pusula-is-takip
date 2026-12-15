@@ -147,10 +147,37 @@ try {
   check(!(await d.locator('.modal').count()) && (await d.isVisible('text=Etiket yazıcısı bekleniyor')), 'Engel seçilen projedeki işe bağlanıp kaydedilir (M11)');
   await d.click('.sidebar nav button:has-text("İş listesi")');
   await d.click('text=Eksik koli bildirimlerini tamamla');
-  await d.click('.task-drawer button:has-text("Engel bildir")');
+  await d.click('.task-drawer button:has-text("Engel kaydı ekle")');
   check(await d.locator('.modal select:near(:text("Proje"))').first().isDisabled(), 'İşten açılan engelde Proje işin projesine kilitli (M11)');
   await d.click('.modal button[aria-label="Formu kapat"]');
   await d.keyboard.press('Escape');
+  // M30: Ekip panosu satırındaki düğmeler ("Başlat", "Engel / bekleme bildir") hangi işe ait olduğunu söylemiyordu
+  await d.click('.sidebar nav button:has-text("Ekip panosu")');
+  await d.waitForSelector('.focus-queue-end button');
+  const rowNames = await d.$$eval('.focus-queue-end button', (bs) => bs.map((b) => b.getAttribute('aria-label') || ''));
+  const firstTitle = await d.innerText('.focus-queue-list article .focus-task-title');
+  check(rowNames.length > 0 && rowNames.every((n) => /^.+: /.test(n)) && rowNames.some((n) => n.startsWith(firstTitle.trim() + ':')),
+    `Ekip panosu satır düğmelerinin adında iş başlığı var (${rowNames.slice(0, 2).join(' | ')}) (M30)`);
+  // M58: "Ekip havuzuna" ana ekip seçilmeden açıklamasız kapalıydı
+  await d.getByRole('button', { name: 'Yeni iş', exact: true }).first().click();
+  await d.waitForSelector('.modal');
+  await d.selectOption('.modal select[aria-label="İşin ana ekibi"]', '');
+  const poolHint = await d.evaluate(() => {
+    const b = [...document.querySelectorAll('.modal .type-switch button')].find((x) => x.textContent.includes('Ekip havuzuna'));
+    const id = b?.getAttribute('aria-describedby');
+    return b ? { disabled: b.disabled, hint: id ? document.getElementById(id)?.textContent || '' : '' } : null;
+  });
+  check(!!poolHint && poolHint.disabled && /önce bir ana ekip seç/.test(poolHint.hint),
+    `Kapalı "Ekip havuzuna" nedenini aria-describedby ile söyler (${JSON.stringify(poolHint)}) (M58)`);
+  await d.click('.modal button[aria-label="Formu kapat"]');
+  // M65: kenar çubuğunu atlayan bağlantı yoktu (içeriğe 14 Tab)
+  await d.reload();
+  await d.waitForSelector('text=Bugün benim gündemim');
+  await d.keyboard.press('Tab');
+  const skip = await d.evaluate(() => document.activeElement?.textContent?.trim());
+  await d.keyboard.press('Enter');
+  const landed = await d.evaluate(() => document.activeElement?.id);
+  check(skip === 'İçeriğe geç' && landed === 'icerik', `İlk Tab "İçeriğe geç", Enter içeriğe götürür (${skip} → ${landed}) (M65)`);
   // M26: dil değişince her ekrandan Benim panom'a dönülüyordu
   await d.click('.sidebar nav button:has-text("Ekipler")');
   await Promise.all([d.waitForEvent('load'), d.click('.sidebar .lang-switch')]);

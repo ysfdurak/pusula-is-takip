@@ -814,6 +814,7 @@ export function ModalHost() {
                   <button
                     type="button"
                     disabled={!modal.item.teamId}
+                    aria-describedby={modal.item.teamId ? undefined : 'havuz-ipucu-is'}
                     onClick={() =>
                       setModal({
                         ...modal,
@@ -829,6 +830,11 @@ export function ModalHost() {
                     Ekip havuzuna
                   </button>
                 </div>
+                {!modal.item.teamId && (
+                  <small className="muted pool-hint" id="havuz-ipucu-is">
+                    Ekip havuzu için önce bir ana ekip seç.
+                  </small>
+                )}
                 <PeoplePicker
                   defaultOpen={modal.type === 'people'}
                   teams={workspace.teams}
@@ -1147,6 +1153,7 @@ export function ModalHost() {
                   <button
                     type="button"
                     disabled={!modal.item.teamId}
+                    aria-describedby={modal.item.teamId ? undefined : 'havuz-ipucu-kisi'}
                     onClick={() =>
                       setModal({
                         ...modal,
@@ -1161,6 +1168,11 @@ export function ModalHost() {
                     Ekip havuzuna bırak
                   </button>
                 </div>
+                {!modal.item.teamId && (
+                  <small className="muted pool-hint" id="havuz-ipucu-kisi">
+                    Ekip havuzu için önce bir ana ekip seç.
+                  </small>
+                )}
                 <PeoplePicker
                   defaultOpen={modal.type === 'people'}
                   teams={workspace.teams}

@@ -417,7 +417,7 @@ export function TaskDrawer() {
                   }
                 >
                   <PlusIcon size={13} />
-                  {' Engel bildir'}
+                  {' Engel kaydı ekle'}
                 </button>
               )}
             </header>

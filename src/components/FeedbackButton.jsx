@@ -12,6 +12,14 @@ export function FeedbackButton({ className = 'settings-link', label = ' Geri bil
   const [state, setState] = useState('idle'); // idle | sending | done
   const [error, setError] = useState('');
   const textRef = useRef(null);
+  const openerRef = useRef(null);
+  const wasOpen = useRef(false);
+
+  // Kapanınca odak açan düğmeye döner (diğer pencerelerdeki gibi); Escape sonrası BODY'de kalıyordu (M40)
+  useEffect(() => {
+    if (wasOpen.current && !open && openerRef.current?.isConnected) openerRef.current.focus();
+    wasOpen.current = open;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -51,7 +59,7 @@ export function FeedbackButton({ className = 'settings-link', label = ' Geri bil
 
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>
+      <button type="button" ref={openerRef} className={className} onClick={() => setOpen(true)}>
         <MessageSquareHeartIcon size={17} />
         {label}
       </button>
