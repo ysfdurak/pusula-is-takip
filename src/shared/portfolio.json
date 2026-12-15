@@ -117,7 +117,8 @@
    "goal": "Yalın yöntemler için yazılım.",
    "scope": "",
    "excluded": "",
-   "date": ""
+   "date": "",
+   "stage": "idea"
   },
   {
    "id": "optimizasyon",
@@ -125,7 +126,8 @@
    "goal": "Çözücünün kararlarını neden / neden değil / ya şöyle olsaydı sorularıyla açıklayan uygulama.",
    "scope": "",
    "excluded": "Rampa çizelgeleme",
-   "date": ""
+   "date": "",
+   "stage": "idea"
   },
   {
    "id": "ivme",
@@ -189,7 +191,8 @@
    "goal": "İlan–beceri eşleştirmeli aday takip sistemi fikri.",
    "scope": "",
    "excluded": "",
-   "date": ""
+   "date": "",
+   "stage": "idea"
   },
   {
    "id": "bilgi-bankasi",
@@ -197,7 +200,8 @@
    "goal": "Yapay zekâsız iş bilgi bankası: kendi dokümanlarım ve soru-cevap araması.",
    "scope": "",
    "excluded": "Şirket verisini yapay zekâya göndermek",
-   "date": ""
+   "date": "",
+   "stage": "idea"
   },
   {
    "id": "hikaye",
@@ -269,7 +273,8 @@
    "goal": "İlanlardaki rol beklentileriyle mevcut pozisyonumun yetkinliklerini karşılaştırmak.",
    "scope": "",
    "excluded": "",
-   "date": ""
+   "date": "",
+   "stage": "idea"
   },
   {
    "id": "kesit",
@@ -309,7 +314,8 @@
    "goal": "Beyin fırtınasından kalan ve sırası gelmemiş fikirler.",
    "scope": "",
    "excluded": "Yapay zekâya sorarak yapılabilecek işler; cevabı baştan belli analizler",
-   "date": ""
+   "date": "",
+   "stage": "idea"
   }
  ],
  "tasks": [

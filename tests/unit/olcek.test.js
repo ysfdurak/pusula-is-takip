@@ -148,7 +148,7 @@ test('arşiv: açık işin bağlı olduğu kapanmış iş arşive gitmez', () =>
 test('arşiv: yetkisiz ayar ve görüntüleyici geri alması reddedilir', () => {
   fresh();
   setDemoActor('selin@example.test');
-  assert.throws(() => demoPost({ action: 'archive_days', id: 'design', days: 7 }), /yalnızca yönetici/);
+  assert.throws(() => demoPost({ action: 'archive_days', id: 'design', days: 7 }), /yalnızca alan yöneticisi/);
   assert.throws(() => demoPost({ action: 'restore', id: 'design', task: 'x' }), /Görüntüleme rolünde/);
 });
 

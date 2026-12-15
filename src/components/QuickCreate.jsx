@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDaysIcon, CornerDownLeftIcon, LayersIcon, PlusIcon } from 'lucide-react';
+import { MAX_TITLE } from '../shared/workspaceModel.js';
+import { TITLE_HINT } from '../lib/labels.js';
 import { EMPTY_QUICK_DRAFT, istanbulDay } from '../lib/taskViews.js';
 
 export function QuickCreate({
@@ -90,7 +92,7 @@ export function QuickCreate({
                   title: event.target.value,
                 })
               }
-              maxLength={4e3}
+              maxLength={MAX_TITLE}
               required={true}
             />
             <button className="button primary" disabled={!d.title.trim() || busy || h} type="submit">
@@ -99,6 +101,11 @@ export function QuickCreate({
               <CornerDownLeftIcon size={13} />
             </button>
           </div>
+          {d.title.length >= MAX_TITLE && (
+            <small className="muted" role="status">
+              {TITLE_HINT}
+            </small>
+          )}
           <details className="quick-config" open={dueRequired || undefined}>
             <summary>
               {'Ekip, sorumlu, tarih ve şablon '}

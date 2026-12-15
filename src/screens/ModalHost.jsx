@@ -7,9 +7,9 @@ import { TaskRouting } from '../components/TaskRouting.jsx';
 import { TeamEditor } from '../components/TeamEditor.jsx';
 import { trapFocus } from '../lib/focusTrap.js';
 import { formatDateTime, fromDateTimeInput, toDateTimeInput } from '../lib/format.js';
-import { PRIORITY_LABELS, TASK_STATUS_LABELS } from '../lib/labels.js';
+import { PRIORITY_LABELS, TASK_STATUS_LABELS, TITLE_HINT } from '../lib/labels.js';
 import { autoStartFor, completionIssues, taskObstacles } from '../lib/taskViews.js';
-import { MAX_ESTIMATED_MINUTES, WAITING_REASON_LABELS, taskTeamIds } from '../shared/workspaceModel.js';
+import { MAX_ESTIMATED_MINUTES, WAITING_REASON_LABELS, taskTeamIds, titleLimit } from '../shared/workspaceModel.js';
 import {
   ArrowUpRightIcon,
   CheckIcon,
@@ -716,16 +716,11 @@ export function ModalHost() {
                   <small>Üye bu e-posta adresiyle giriş yapacak.</small>
                 </label>
                 {inputField('Bölüm (isteğe bağlı)', 'department', 'text', modal.item.department || '')}
-                <details className="form-details">
-                  <summary>
-                    {'Yetki ve erişim '}
-                    <ChevronDownIcon size={14} />
-                  </summary>
                   <label className="form-label">
                     Yetki
                     <select name="role" defaultValue={modal.item.role || 'editor'}>
                       {modal.item.role === 'owner' ? (
-                        <option value="owner">Yönetici</option>
+                        <option value="owner">Alan yöneticisi</option>
                       ) : (
                         <>
                           <option value="editor">Ekip üyesi — iş alır ve günceller</option>
@@ -733,6 +728,10 @@ export function ModalHost() {
                         </>
                       )}
                     </select>
+                    <small>
+                      Bir ekibi yönetecek kişiyi Ekipler'de, ekibin üyeleri arasından “Ekip yöneticisi” olarak seç. Alan
+                      yöneticiliği buradan değil, Pusula kurulum ayarından (PUSULA_ADMINS) verilir.
+                    </small>
                   </label>
                   <label className="check-label">
                     <input
@@ -743,7 +742,6 @@ export function ModalHost() {
                     />
                     {' Aktif ekip üyesi'}
                   </label>
-                </details>
                 <p className="form-footnote">
                   Davet e-postası gitmez: kişi bu e-postanın hesabıyla giriş yapınca alanı görür. Pusula adresini ona sen ilet.
                 </p>
@@ -764,8 +762,13 @@ export function ModalHost() {
                         : modal.item.title
                     }
                     required={true}
-                    maxLength={4e3}
+                    maxLength={titleLimit(modal.item.title)}
+                    onInput={(event) => {
+                      const full = event.target.value.length >= titleLimit(modal.item.title);
+                      if (full !== !!modal.titleFull) setModal({ ...modal, titleFull: full });
+                    }}
                   />
+                  {modal.titleFull && <small role="status">{TITLE_HINT}</small>}
                 </label>
                 <TaskRouting
                   task={modal.item}
@@ -1058,7 +1061,7 @@ export function ModalHost() {
                         })
                       }
                     >
-                      <option value="">Günlük operasyon</option>
+                      <option value="">Projesiz</option>
                       {workspace.projects.map((project) => (
                         <option value={project.id} key={project.id}>
                           {project.name}
@@ -1227,6 +1230,15 @@ export function ModalHost() {
                   {textareaField('Kapsam dışında kalanlar', 'excluded', modal.item.excluded)}
                 </details>
                 {inputField('Hedef tarih', 'date', 'date', modal.item.date)}
+                <label className="form-label">
+                  Aşama
+                  <select name="stage" defaultValue={modal.item.stage || ''}>
+                    <option value="">Sürüyor</option>
+                    <option value="idea">Fikir</option>
+                    <option value="waiting">Beklemede</option>
+                  </select>
+                  <small>Fikir ve beklemedeki proje “müdahale gerekiyor” sayısına girmez.</small>
+                </label>
               </>
             )}
             {['decision', 'blocker'].includes(modal.type) && (
@@ -1252,7 +1264,7 @@ export function ModalHost() {
                       });
                     }}
                   >
-                    <option value="">{modal.type === 'decision' ? 'Proje seç' : 'Günlük operasyon'}</option>
+                    <option value="">{modal.type === 'decision' ? 'Proje seç' : 'Projesiz'}</option>
                     {workspace.projects.map((project) => (
                       <option value={project.id} key={project.id}>
                         {project.name}

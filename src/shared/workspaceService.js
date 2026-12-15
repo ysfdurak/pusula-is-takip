@@ -15,6 +15,7 @@ import {
   validateSchedule,
   validateStructure,
   visibleStateFor,
+  titleError,
 } from './workspaceModel.js';
 import { recurringCopy } from './recurrence.js';
 import { SECTIONS, applyPatch } from './statePatch.js';
@@ -75,8 +76,9 @@ export function createWorkspaceService({
 }) {
   // Geçmiş erişimi: sunucuda veritabanından (server/store.js), tarayıcı demosunda bellekteki dizilerden
   const hist = history
-    ? { forTask: (d, ws, task, kind) => history.forTask(ws, task, kind), has: (d, kind, id) => history.has(kind, id) }
+    ? { forTask: (d, ws, task, kind) => history.forTask(ws, task, kind), has: (d, kind, id) => history.has(kind, id), page: (d, ws, kind, offset, limit) => history.page(ws, kind, offset, limit) }
     : {
+        page: (d, ws, kind, offset, limit) => d[kind].filter((x) => x.workspace === ws).sort((a, b) => a.created - b.created || (a.id < b.id ? -1 : 1)).slice(offset, offset + limit),
         forTask: (d, ws, task, kind) => d[kind].filter((x) => x.workspace === ws && x.task === task).sort((a, b) => b.created - a.created),
         has: (d, kind, id) => d[kind].some((x) => x.id === id),
       };
@@ -157,6 +159,7 @@ export function createWorkspaceService({
     if (!moved.length) return [];
     const ids = new Set(moved.map((t) => t.id));
     state.tasks = state.tasks.filter((t) => !ids.has(t.id));
+    archiveChanged(d, ws);
     const list = (d.archives[ws] ||= []);
     const at = new Date(now).toISOString();
     const full = moved.map((t) => ({ ...t, archivedAt: at, archivedRev: rev }));
@@ -226,6 +229,42 @@ export function createWorkspaceService({
     });
   }
 
+  /**
+   * Proje başına arşivdeki iş sayısı (kişinin görebildikleri): { proje: { done, cancelled } }. Arşivin tamamı yalnız
+   * arşiv değişince okunur ve erişim alanları aynı olan işler tek satırda toplanır; kayıt başına okuma yapılmaz.
+   */
+  const archiveGroups = new WeakMap();
+  const archiveChanged = (d, ws) => archiveGroups.get(d)?.delete(ws);
+  function archivedCounts(d, ws, actor, role, st) {
+    if (!archiveGroups.has(d)) archiveGroups.set(d, new Map());
+    const bySpace = archiveGroups.get(d);
+    if (!bySpace.has(ws)) {
+      const groups = new Map();
+      for (const t of archiveAll(d, ws)) {
+        if (!t.project || !CLOSED.includes(t.status)) continue;
+        const { project, status, teamId, relatedTeamIds, assignees, createdBy, coordinator, watchers } = t;
+        const task = { project, status, teamId, relatedTeamIds, assignees, createdBy, coordinator, watchers };
+        const key = JSON.stringify(task);
+        const group = groups.get(key);
+        if (group) group.count++;
+        else groups.set(key, { task, count: 1 });
+      }
+      bySpace.set(ws, { groups: [...groups.values()], byActor: new Map() });
+    }
+    const { groups, byActor } = bySpace.get(ws);
+    // Erişim yalnız role ve ekiplere bağlı: iş değişikliklerinde yeniden hesaplanmaz
+    const sr = d.sectionRevs[ws] || {};
+    const stamp = `${role}|${sr.teams || 0}|${sr.access || 0}`;
+    const hit = byActor.get(actor);
+    if (hit?.stamp === stamp) return hit.value;
+    const value = {};
+    for (const { task, count } of groups) {
+      if (canAccessTask(task, st, actor, role)) (value[task.project] ||= { done: 0, cancelled: 0 })[task.status] += count;
+    }
+    byActor.set(actor, { stamp, value });
+    return value;
+  }
+
   /** Görünür arşiv özetleri: rapor dönemi (son 31 gün) için */
   function archivedRecent(d, ws, actor, role, st, since = -1) {
     // Son 31 günde kapananlar alan başına bir kez süzülür; kişiye göre erişim ayrıca önbellekte
@@ -255,7 +294,7 @@ export function createWorkspaceService({
     for (const t of st.tasks) if ((revs[t.id] || 0) > since && !visibleIds.has(t.id)) removed.push(t.id);
     const sections = { templates: visible.templates, blockers: visible.blockers };
     for (const name of SECTIONS) if ((sr[name] || 0) > since) sections[name] = visible[name];
-    return { tasks, removed, sections, archived: archivedRecent(d, ws, actor, role, st, since) };
+    return { tasks, removed, sections, archived: archivedRecent(d, ws, actor, role, st, since), archivedCounts: archivedCounts(d, ws, actor, role, st) };
   }
 
   /** Durumu değiştirmeden yalnız arşivleme (ayar değişince ve saatlik taramada) */
@@ -328,6 +367,7 @@ export function createWorkspaceService({
    * @param {number} [opts.v]       istemcinin elindeki değişiklik sayacı (version): değişiklik yoksa kısa cevap
    * @param {{q?: string, offset?: number, limit?: number}} [opts.archive]  arşiv listesi
    * @param {string} [opts.archived]  arşivdeki bir işin ayrıntısı
+   * @param {{kind: 'comments'|'activities', offset?: number}} [opts.history]  dışa aktarım: yorum ya da geçmiş sayfası
    * @param {boolean} [opts.detail]  iş ayrıntısı: yalnız yorum/geçmiş/dosya döner
    */
   function get(actor, workspaceId, taskId = '', fileId = '', opts = {}) {
@@ -353,6 +393,7 @@ export function createWorkspaceService({
     const st = stateOf(demoData, workspaceId);
     if (opts.archive) return archiveList(demoData, workspaceId, actor, role, st, opts.archive);
     if (opts.archived) return archivedDetail(demoData, workspaceId, actor, role, st, opts.archived);
+    if (opts.history) return historyPage(demoData, workspaceId, actor, role, st, opts.history);
     // Yenileme: değişiklik yoksa tek satırlık cevap
     const polling = !taskId && !fileId && Number.isInteger(opts.since) && Number.isInteger(opts.v);
     if (polling && opts.v === version && opts.since === revision) {
@@ -388,7 +429,7 @@ export function createWorkspaceService({
     return structuredClone({
       workspaces: spaces,
       user: actor,
-      ...(delta ? { stateDelta: delta } : { state: { ...visible, archivedRecent: archivedRecent(demoData, workspaceId, actor, role, st) } }),
+      ...(delta ? { stateDelta: delta } : { state: { ...visible, archivedRecent: archivedRecent(demoData, workspaceId, actor, role, st), archivedCounts: archivedCounts(demoData, workspaceId, actor, role, st) } }),
       revision,
       version,
       role,
@@ -423,6 +464,28 @@ export function createWorkspaceService({
     const start = Math.max(0, Number(offset) || 0);
     const size = Math.min(Math.max(Number(limit) || 50, 1), 200);
     return { archive: { total: items.length, offset: start, items: items.slice(start, start + size).map(archiveSummary), days: d.archiveDays[ws] || 30 } };
+  }
+
+  /**
+   * JSON dışa aktarımı için yorumlar ya da geçmiş, sayfa sayfa (büyük alanda tek istek sunucuyu bekletmesin).
+   * Yalnız kişinin görebildiği (aktif ya da arşivdeki) işlerin kayıtları döner; `next` yoksa son sayfadır.
+   */
+  function historyPage(d, ws, actor, role, st, { kind, offset = 0 }) {
+    if (!['comments', 'activities'].includes(kind)) throw Error('Geçersiz istek.');
+    const size = 1000;
+    const start = Math.max(0, Number(offset) || 0);
+    const rows = hist.page(d, ws, kind, start, size);
+    const active = new Map(st.tasks.map((t) => [t.id, t]));
+    const access = new Map();
+    const allowed = (id) => {
+      if (!access.has(id)) {
+        const task = active.get(id) || archiveGet(d, ws, id);
+        access.set(id, !!task && canAccessTask(task, st, actor, role));
+      }
+      return access.get(id);
+    };
+    const items = structuredClone(rows.filter((x) => x.task && allowed(x.task)));
+    return { history: { kind, items, next: rows.length === size ? start + size : null } };
   }
 
   /** Arşivdeki bir işin ayrıntısı (salt okunur): iş, yorumlar, geçmiş, dosyalar */
@@ -498,7 +561,7 @@ export function createWorkspaceService({
     }
     if (request.action === 'policy') {
       if (membership.role !== 'owner') {
-        throw Error('Bu ayarı yalnızca yönetici değiştirebilir.');
+        throw Error('Bu ayarı yalnızca alan yöneticisi değiştirebilir.');
       }
       // Yalnızca tanımlı kurallar, açık/kapalı olarak saklanır
       demoData.policies[request.id] = Object.fromEntries(
@@ -510,7 +573,7 @@ export function createWorkspaceService({
     }
     if (request.action === 'member') {
       if (membership.role !== 'owner') {
-        throw Error('Üyeleri yalnızca yönetici düzenleyebilir.');
+        throw Error('Üyeleri yalnızca alan yöneticisi düzenleyebilir.');
       }
       // E-posta adresleri küçük harfle tutulur; girişte Microsoft'tan gelen adresle eşleşmesi için.
       request = { ...request, email: String(request.email || '').trim().toLowerCase() };
@@ -566,7 +629,7 @@ export function createWorkspaceService({
     }
     if (request.action === 'archive_days') {
       if (membership.role !== 'owner') {
-        throw Error('Bu ayarı yalnızca yönetici değiştirebilir.');
+        throw Error('Bu ayarı yalnızca alan yöneticisi değiştirebilir.');
       }
       if (![7, 30, 90].includes(request.days)) {
         throw Error('Arşiv süresi 7, 30 ya da 90 gün olabilir.');
@@ -592,6 +655,7 @@ export function createWorkspaceService({
       const { archivedAt, archivedRev, ...task } = archived;
       const restored = taskSchema.parse({ ...task, status: 'todo', closedAt: '', completedAt: '', verified: false });
       demoData.archives[request.id] = list.filter((t) => t.id !== archived.id);
+      archiveChanged(demoData, request.id);
       const next = { ...current, tasks: [...current.tasks, restored] };
       demoData.activities.unshift({
         id: newId(), workspace: request.id, task: restored.id, actor, kind: 'status',
@@ -667,8 +731,10 @@ export function createWorkspaceService({
         membership.role !== 'owner' &&
         JSON.stringify(merged.workRules) !== JSON.stringify(current.workRules)
       ) {
-        throw Error('Çalışma kurallarını yalnızca yönetici değiştirebilir.');
+        throw Error('Çalışma kurallarını yalnızca alan yöneticisi değiştirebilir.');
       }
+      const titleTooLong = titleError(merged.tasks, prevById);
+      if (titleTooLong) throw Error(titleTooLong);
       let reason = typeof request.reason == 'string' ? request.reason.trim() : '';
       if (reason.length > 1e3) {
         throw Error('Gerekçe en fazla 1000 karakter olabilir.');
@@ -838,7 +904,7 @@ export function createWorkspaceService({
       }
       return structuredClone({
         ok: true,
-        state: { ...visibleStateFor(demoData.states[request.id], actor, membership.role, linkedArchived(demoData, request.id, demoData.states[request.id])), archivedRecent: archivedRecent(demoData, request.id, actor, membership.role, demoData.states[request.id]) },
+        state: { ...visibleStateFor(demoData.states[request.id], actor, membership.role, linkedArchived(demoData, request.id, demoData.states[request.id])), archivedRecent: archivedRecent(demoData, request.id, actor, membership.role, demoData.states[request.id]), archivedCounts: archivedCounts(demoData, request.id, actor, membership.role, demoData.states[request.id]) },
         revision: demoData.revisions[request.id],
         version: demoData.versions[request.id],
       });
@@ -935,7 +1001,7 @@ export function createWorkspaceService({
         throw Error('Dosya bulunamadı.');
       }
       if (file.author !== actor && membership.role !== 'owner') {
-        throw Error('Dosyayı yalnızca ekleyen kişi ya da yönetici silebilir.');
+        throw Error('Dosyayı yalnızca ekleyen kişi ya da alan yöneticisi silebilir.');
       }
       demoData.files = demoData.files.filter((f) => f !== file);
       blobs.remove(file.id);

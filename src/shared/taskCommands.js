@@ -241,6 +241,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
         acik: p.open,
         geciken: p.late,
         engelli: p.blocked,
+        acikEngel: p.openBlockers,
       }));
     },
 

@@ -7,6 +7,7 @@
 //
 // Bilerek MCP'ye açılmayanlar: üye ve rol yönetimi, çalışma kuralları, iş silme, ek dosya.
 // Yapay zekânın yanlış yorumlamasının bedeli yüksek olan işlemler yalnızca web arayüzünden yapılır.
+import { MAX_TITLE } from '../src/shared/workspaceModel.js';
 import { McpServer } from '@modelcontextprotocol/server';
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import { z } from 'zod';
@@ -62,11 +63,11 @@ const TOOLS = [
   }, READ, (c, actor, a) => c.teamStatus(actor, a)],
   ['engelleri_listele', 'List blocked tasks', 'Lists tasks stopped by an open blocker or an unfinished prerequisite, with the blockers and who is responsible for clearing them.', { calismaAlani: ws }, READ,
     (c, actor, a) => c.listBlockers(actor, a)],
-  ['proje_durumu', 'Project status', 'Project health: percent complete, number of open, overdue and blocked tasks, and status (late, risk, ontrack, done).', { calismaAlani: ws }, READ,
+  ['proje_durumu', 'Project status', 'Project health: percent complete, number of open, overdue and blocked tasks, and status (late, risk, ontrack, done, cancelled, empty; idea and waiting need no action). Archived tasks count toward completion.', { calismaAlani: ws }, READ,
     (c, actor, a) => c.projectStatus(actor, a)],
   ['is_olustur', 'Create a task', 'Creates a new task. Without assignees the task stays unassigned (or goes to the team pool if a team is given). Assignees are notified.', {
     calismaAlani: ws,
-    baslik: z.string().min(1).max(4000).describe('Task title'),
+    baslik: z.string().min(1).max(MAX_TITLE).describe('Task title (max 200 characters; put details in aciklama)'),
     aciklama: z.string().max(4000).optional().describe('Description'),
     ekip: z.string().optional().describe('Team name or ID (from calisma_alanlarim)'),
     sorumlular: people.optional(),

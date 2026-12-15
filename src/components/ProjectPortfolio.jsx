@@ -9,6 +9,8 @@ const PROJECT_HEALTH_LABELS = {
   late: 'Gecikme var',
   risk: 'Dikkat gerekiyor',
   ontrack: 'Planlı ilerliyor',
+  idea: 'Fikir',
+  waiting: 'Beklemede',
 };
 
 export function ProjectPortfolio({ state, now, onOpen, onEdit, onTask, writable }) {
@@ -82,6 +84,10 @@ export function ProjectPortfolio({ state, now, onOpen, onEdit, onTask, writable 
                 <b>{project.blocked}</b>
                 {' Engelli'}
               </span>
+              <span className={project.openBlockers ? 'attention' : ''}>
+                <b>{project.openBlockers}</b>
+                {' Açık engel'}
+              </span>
             </div>
             <div className="project-plan-note">
               <CalendarDaysIcon size={14} />
@@ -110,6 +116,7 @@ export function ProjectPortfolio({ state, now, onOpen, onEdit, onTask, writable 
                 {project.unassigned ? `${project.unassigned} iş sorumlu bekliyor. ` : ''}
                 {project.undated ? `${project.undated} açık işin termini yok. ` : ''}
                 {project.health === 'late' && !project.late ? 'Projenin hedef tarihi geçti. ' : ''}
+                {project.archived ? `${project.archived} iş arşivde, sayıya dahil. ` : ''}
                 {project.health === 'ontrack'
                   ? 'Kayıtlı işlerde gecikme veya açık engel tespit edilmedi.'
                   : ''}

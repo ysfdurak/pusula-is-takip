@@ -149,7 +149,7 @@ Ziyaretçinin e-posta adresi giriş ve güvenlik kaydı (audit) için tutulur. K
 
 | Kullanım | Nasıl | Kim görür |
 |---|---|---|
-| Ziyaretçi demosu | `.env` içinde `DEMO_DATASET=portfoy`, sonra `kurulum-pusula.sh` | Demoyu açan herkes. Ziyaretçi alanın yöneticisi olur, işler "Yusuf Durak" (`yusuf@example.test`) üzerindedir |
+| Ziyaretçi demosu | `.env` içinde `DEMO_DATASET=portfoy`, sonra `kurulum-pusula.sh` | Google ile giren ziyaretçi (girişsiz misafir her zaman kurgusal depo ekibini görür). Ziyaretçi alanın yöneticisi olur, işler "Yusuf Durak" (`yusuf@example.test`) üzerindedir |
 | Kendi hesabında ayrı alan | Aşağıdaki komutlar | Yalnızca verilen e-posta adresi |
 
 Varsayılan `DEMO_DATASET=ornek`tir: ayar değiştirilmedikçe ziyaretçiler kurgusal depo ekibini görür.

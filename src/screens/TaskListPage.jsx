@@ -2,7 +2,6 @@
 import { CardAssigneeControl } from '../components/CardAssigneeControl.jsx';
 import { TaskBoard } from '../components/TaskBoard.jsx';
 import { formatDate, formatDuration, toDateTimeInput, todayKey } from '../lib/format.js';
-import { downloadBlob, safeFileName, tasksWorkbook } from '../lib/exportTasks.js';
 import { TASK_STATUS_LABELS } from '../lib/labels.js';
 import {
   ArrowUpRightIcon,
@@ -79,7 +78,7 @@ export function TaskListPage() {
     workspace,
     workspaceId,
     workspaces,
-    trackEvent,
+    exportTaskList,
   } = useApp();
   return (
     <>
@@ -201,16 +200,9 @@ export function TaskListPage() {
             )}
             <button
               className="button small-button"
-              disabled={!listedTasks.length}
-              title="Listede görünen işleri Excel dosyası olarak indir"
-              onClick={() => {
-                const name = workspaces.find((space) => space.id === workspaceId)?.name || 'Pusula';
-                trackEvent('is:excel');
-                downloadBlob(
-                  tasksWorkbook(listedTasks, { workspace, memberName, projectName, isLate, workspaceName: name }),
-                  safeFileName('pusula-' + name + '-' + todayKey()) + '.xlsx',
-                );
-              }}
+              disabled={!listedTasks.length || busy}
+              title="Listede görünen işleri Excel dosyası olarak indir; arşivdekiler ayrı sayfada"
+              onClick={exportTaskList}
             >
               <FileSpreadsheetIcon size={15} />
               {" Excel'e aktar"}
@@ -335,7 +327,7 @@ export function TaskListPage() {
               onChange={(event) => setProjectFilter(event.target.value)}
             >
               <option value="all">Tüm işler / projeler</option>
-              <option value="">Günlük operasyon</option>
+              <option value="">Projesiz</option>
               {workspace.projects.map((project) => (
                 <option value={project.id} key={project.id}>
                   {project.name}

@@ -71,7 +71,7 @@ export function SettingsPage() {
             </button>
           )}
           <small>
-            İşleri yönetici ve ekip üyeleri oluşturabilir, herkese veya seçili kişilere atayabilir.
+            İşleri alan yöneticisi ve ekip üyeleri oluşturabilir, herkese veya seçili kişilere atayabilir.
           </small>
         </section>
         <section className="settings-card">
@@ -217,8 +217,10 @@ export function SettingsPage() {
             <DownloadIcon size={19} />
             {' Verilerin'}
           </h2>
-          <p>Çalışma alanındaki işleri ve proje kayıtlarını JSON dosyası olarak indir.</p>
-          <button className="button" onClick={exportRecords}>
+          <p>
+            Görebildiğin işleri (arşiv dahil), proje kayıtlarını, üyeleri, yorumları ve iş geçmişini JSON dosyası olarak indir.
+          </p>
+          <button className="button" disabled={busy} onClick={exportRecords}>
             <DownloadIcon size={16} />
             {' Kayıtları indir (JSON)'}
           </button>
