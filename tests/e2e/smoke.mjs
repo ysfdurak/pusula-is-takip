@@ -58,6 +58,17 @@ try {
   await d.click('.sidebar nav button:has-text("Ekipler")');
   const teamText = await d.innerText('.team-hub-grid');
   check(teamText.includes('Ekip yöneticisi:') && !/·\s*Yönetici:/.test(teamText), 'Ekip kartı lideri "Ekip yöneticisi" diye yazar, alan rolüyle karışmaz (M28)');
+  // M20: "Termini revize et"te hazır seçim (Yarın vb.) "Mevcut termin"i kaydedilmemiş yeni tarihle değiştiriyordu
+  await d.click('.sidebar nav button:has-text("İş listesi")');
+  await d.locator('button[aria-label$=" terminini revize et"]').first().click();
+  const current = d.locator('.revision-context strong').first();
+  const before = await current.innerText();
+  const dueInput = d.locator('.modal input[name="dueAt"]');
+  const dueBefore = await dueInput.inputValue();
+  await d.locator('.modal .date-shortcuts button:not([disabled])').first().click();
+  check((await current.innerText()) === before && (await dueInput.inputValue()) !== dueBefore,
+    `Revize et: hazır seçim yalnız yeni termini değiştirir, mevcut termin kalır (${before} → ${await current.innerText()}) (M20)`);
+  await d.click('.modal button[aria-label="Formu kapat"]');
   const roleSelect = d.locator('select:has(option:text("Selin Aydın · Görüntüleyici"))');
   await roleSelect.selectOption({ label: 'Selin Aydın · Görüntüleyici' });
   await d.click('.sidebar nav button:has-text("Benim panom")');

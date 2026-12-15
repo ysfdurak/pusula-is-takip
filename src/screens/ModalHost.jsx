@@ -559,9 +559,11 @@ export function ModalHost() {
                   <span>
                     Mevcut termin
                     <strong>
-                      {formatDateTime(
-                        modal.item.dueAt || (modal.item.date ? modal.item.date + 'T20:59:59Z' : ''),
-                      )}
+                      {(() => {
+                        // Kayıtlı termin: hazır seçim ya da yeni tarih yalnız "Yeni termin"i değiştirir (M20)
+                        const saved = workspace.tasks.find((task) => task.id === modal.item.id) || modal.item;
+                        return formatDateTime(saved.dueAt || (saved.date ? saved.date + 'T20:59:59Z' : ''));
+                      })()}
                     </strong>
                   </span>
                   <span>
