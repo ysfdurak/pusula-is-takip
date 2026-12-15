@@ -272,3 +272,18 @@ test('portföy demosu: süresi dolmuş kapanmış işler alan açılırken arşi
   assert.equal(app.service.get(AYSE, id).state.tasks.length, first.state.tasks.length + 1);
   assert.equal(app.service.get(AYSE, id, '', '', { archive: {} }).archive.total, archived.total);
 });
+
+// Çok gözlü tarama M2 (15 Aralık 2026): APP_URL localhost iken 127.0.0.1 ile açılan girişte "Örnek veriyle dene"
+// 403 "Demo isteği başka bir siteden geldi." veriyordu; sayfa kanonik adrese yönlendirilmeli, ret sayfası doğru adresi vermeli.
+test('girişsiz demo: başka yerel adla (127.0.0.1) açılan sayfa APP_URL adresine yönlenir; ret sayfası doğru adresi verir (M2)', async () => {
+  const { base, close } = await start();
+  const alias = base.replace('localhost', '127.0.0.1');
+  const r = await fetch(alias + '/?lang=tr', { redirect: 'manual' });
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get('location'), base + '/?lang=tr');
+  assert.equal((await fetch(base + '/', { redirect: 'manual' })).status, 200, 'kanonik adres yönlenmez');
+  const denied = await fetch(alias + '/demo/misafir', { method: 'POST', redirect: 'manual', headers: { Origin: alias } });
+  assert.equal(denied.status, 403);
+  assert.ok((await denied.text()).includes(`href="${base}/"`));
+  await close();
+});

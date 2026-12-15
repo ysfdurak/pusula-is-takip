@@ -56,3 +56,16 @@ test('örnek sunucu: yorum, daha önce yorum yazan kişiye de bildirilir', () =>
   const n = demoGet('design').notifications.filter((x) => x.kind === 'comment' && x.body === 'Teşekkürler');
   assert.ok(n.some((x) => x.recipient === 'ece@example.test' && x.mail === 'queued'));
 });
+
+test('örnek sunucu: kişinin kendi işlemi okunmamış bildirim yapmaz; başkasınınki yapar (M39)', () => {
+  configureDemoMail('live');
+  resetDemoData();
+  setDemoActor('deniz@example.test');
+  const ws = demoGet('design');
+  const next = structuredClone(ws.state);
+  next.tasks.find((t) => t.id === 'd6').status = 'doing';
+  demoPost({ action: 'save', id: 'design', revision: ws.revision, state: next, reason: '' });
+  const fresh = demoGet('design').notifications.filter((n) => n.task === 'd6' && n.kind === 'status');
+  assert.ok(fresh.find((n) => n.recipient === 'deniz@example.test').read_at, 'kendi işlemi okunmuş gelir');
+  assert.equal(fresh.find((n) => n.recipient === 'mert@example.test').read_at, null);
+});

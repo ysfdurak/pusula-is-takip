@@ -81,6 +81,8 @@ export function TaskDrawer() {
   return (
     <div
       className="drawer-overlay"
+      // Üstünde form açıkken ayrıntı paneli etkileşimsiz: ekran okuyucu tek iletişim penceresi görür (M54)
+      inert={!!modal}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) {
           setOpenTaskId('');

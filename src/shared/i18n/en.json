@@ -1,4 +1,11 @@
 {
+ "Yazdıkların kaydedilmedi. Taslak silinsin mi?": "What you typed is not saved. Discard the draft?",
+ "Sorumlu değişti: {0} çıkarıldı": "Assignee changed: {0} removed",
+ "Sorumlu değişti: {0} kişi çıkarıldı": "Assignee changed: {0} people removed",
+ "Geri al": "Undo",
+ "Bu adla bir ekip var: {0}. Başka bir ad seç.": "A team with this name already exists: {0}. Choose another name.",
+ "Üyelerden seç ya da ekip dışından birinin adını yaz.": "Choose a member or type the name of someone outside the team.",
+ "Pusula adresinden yeniden dene": "Try again from the Pusula address",
  "Misafir hesabı (e-posta yok)": "Guest account (no email)",
  "Misafir hesabı": "Guest account",
  "E-posta bağlantısı kurulunca açılır.": "Available once the email connection is set up.",

@@ -26,6 +26,9 @@ async function page(viewport) {
   const p = await browser.newPage({ viewport });
   p.errors = [];
   p.on('pageerror', (e) => p.errors.push(String(e)));
+  // Yazılmış iş formu kapatılırken onay sorulur (M59); testler formu bilerek kapatır
+  p.autoAccept = (dialog) => dialog.accept();
+  p.on('dialog', p.autoAccept);
   return p;
 }
 
@@ -148,6 +151,10 @@ try {
   await d.click('.sidebar nav button:has-text("İş listesi")');
   await d.click('text=Eksik koli bildirimlerini tamamla');
   await d.click('.task-drawer button:has-text("Engel kaydı ekle")');
+  // M53: çözüm sorumlusu yalnız serbest metindi; M54: ayrıntı paneli ile form aynı anda iletişim penceresi sayılıyordu
+  const ownerChoices = await d.$$eval('.modal input[name="owner"]', ([el]) => [...(el?.list?.options || [])].map((o) => o.value));
+  check(ownerChoices.includes('Ece Kaya'), `Çözüm sorumlusu üyelerden seçilebilir (${ownerChoices.join(', ')}) (M53)`);
+  check(await d.evaluate(() => document.querySelector('.drawer-overlay')?.inert === true), 'Form açıkken ayrıntı paneli etkileşimsiz; tek iletişim penceresi (M54)');
   check(await d.locator('.modal select:near(:text("Proje"))').first().isDisabled(), 'İşten açılan engelde Proje işin projesine kilitli (M11)');
   await d.click('.modal button[aria-label="Formu kapat"]');
   await d.keyboard.press('Escape');
@@ -170,9 +177,28 @@ try {
   check(!!poolHint && poolHint.disabled && /önce bir ana ekip seç/.test(poolHint.hint),
     `Kapalı "Ekip havuzuna" nedenini aria-describedby ile söyler (${JSON.stringify(poolHint)}) (M58)`);
   await d.click('.modal button[aria-label="Formu kapat"]');
+  // M55: kontrol listesi sayacı yazarken "0 adım" kalıyordu; M59: Escape yazılmış taslağı sorusuz siliyordu
+  await d.getByRole('button', { name: 'Yeni iş', exact: true }).first().click();
+  await d.waitForSelector('.modal');
+  await d.click('.modal summary:has-text("Kontrol listesi ekle")');
+  await d.fill('.modal textarea[name="checklistText"]', 'Adım bir\nAdım iki\n\nAdım üç');
+  const counter = await d.innerText('.modal summary:has-text("Kontrol listesi ekle") span');
+  check(counter.trim() === '3 adım', `Kontrol listesi sayacı yazarken güncellenir (${counter.trim()}) (M55)`);
+  let asked = '';
+  d.off('dialog', d.autoAccept);
+  d.once('dialog', (dialog) => { asked = dialog.message(); dialog.dismiss(); });
+  await d.keyboard.press('Escape');
+  await d.waitForTimeout(200);
+  const keptOpen = (await d.locator('.modal').count()) === 1;
+  d.once('dialog', (dialog) => dialog.accept());
+  await d.keyboard.press('Escape');
+  await d.waitForTimeout(200);
+  d.on('dialog', d.autoAccept);
+  check(/Taslak silinsin mi/.test(asked) && keptOpen && !(await d.locator('.modal').count()),
+    `Yazılmış Yeni iş taslağı Escape'te onay ister; vazgeçince form açık kalır (M59)`);
   // M65: kenar çubuğunu atlayan bağlantı yoktu (içeriğe 14 Tab)
   await d.reload();
-  await d.waitForSelector('text=Bugün benim gündemim');
+  await d.waitForSelector('.sidebar nav button.active');
   await d.keyboard.press('Tab');
   const skip = await d.evaluate(() => document.activeElement?.textContent?.trim());
   await d.keyboard.press('Enter');
@@ -187,6 +213,30 @@ try {
   await Promise.all([d.waitForEvent('load'), d.click('.sidebar .lang-switch')]);
   await d.waitForSelector('.sidebar nav button.active', { timeout: 10000 });
   check(/Ekipler/.test(await d.innerText('.sidebar nav button.active')), 'Türkçeye dönünce de ekran korunur (M26)');
+  // M34: ekranların adresi yoktu; Ekipler'de yenileme Benim panom'a dönüyordu
+  await d.click('.sidebar nav button:has-text("İş listesi")');
+  await d.click('.sidebar nav button:has-text("Ekipler")');
+  const teamUrl = d.url();
+  await d.reload();
+  await d.waitForSelector('.sidebar nav button.active', { timeout: 10000 });
+  const afterReload = await d.innerText('.sidebar nav button.active');
+  await d.goBack();
+  await d.waitForTimeout(300);
+  const afterBack = await d.innerText('.sidebar nav button.active');
+  check(teamUrl.endsWith('#/ekipler') && /Ekipler/.test(afterReload) && /İş listesi/.test(afterBack),
+    `Ekranın adresi var: yenileme ekranı korur, geri tuşu önceki ekrana döner (${teamUrl.split('/').pop()} · ${afterReload.trim()} · ${afterBack.trim()}) (M34)`);
+  // M71: karttaki sorumlu seçimi mevcut sorumluları onaysız ve geri alınamaz biçimde değiştiriyordu
+  await d.click('.sidebar nav button:has-text("İş listesi")');
+  const cardSelect = d.locator('select[aria-label="Eksik koli bildirimlerini tamamla sorumlularını değiştir"]').first();
+  const ownerBefore = await d.locator('.ops-task', { has: cardSelect }).locator('.card-assignee-control span').first().innerText();
+  await cardSelect.selectOption('none');
+  const undoButton = d.locator('.toast button', { hasText: 'Geri al' });
+  await undoButton.waitFor({ timeout: 5000 });
+  const undoText = await d.innerText('.toast');
+  await undoButton.click();
+  await d.waitForFunction((name) => [...document.querySelectorAll('.ops-task')].some((c) => c.textContent.includes('Eksik koli bildirimlerini tamamla') && c.querySelector('.card-assignee-control span')?.textContent === name), ownerBefore, { timeout: 5000 }).catch(() => {});
+  const ownerAfter = await d.locator('.ops-task', { has: cardSelect }).locator('.card-assignee-control span').first().innerText();
+  check(undoText.includes(`${ownerBefore} çıkarıldı`) && ownerAfter === ownerBefore, `Sorumlu değişimi iletisi kimin çıkarıldığını söyler ve "Geri al" eski sorumluyu döndürür (${ownerBefore} → ${ownerAfter}) (M71)`);
   const roleSelect = d.locator('select:has(option:text("Selin Aydın · Görüntüleyici"))');
   await roleSelect.selectOption({ label: 'Selin Aydın · Görüntüleyici' });
   await d.click('.sidebar nav button:has-text("Benim panom")');

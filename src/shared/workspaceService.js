@@ -644,7 +644,8 @@ export function createWorkspaceService({
           created: now,
           mail,
           detail: mailMode() === 'demo' ? 'Örnek bildirim. Gerçek e-posta gönderilmez.' : '',
-          read_at: null,
+          // Kişinin kendi işlemi kayıtta kalır ama okunmuş gelir: kendine atadığı iş "1 okunmamış" yapıyordu (M39)
+          read_at: email === actor ? now : null,
         });
       }
     };

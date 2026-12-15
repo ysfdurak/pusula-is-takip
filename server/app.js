@@ -308,6 +308,21 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
   const secure = config.appUrl.startsWith('https://');
   const appOrigin = new URL(config.appUrl).origin;
   const basePath = new URL(config.appUrl).pathname.replace(/\/$/, '');
+  // Yerel kurulumda aynı sunucuya localhost, 127.0.0.1 ve [::1] ile ulaşılır; çerezler ve köken denetimi yalnız
+  // APP_URL'deki adı tanır. Diğer yerel adla açılan sayfa kanonik adrese yönlendirilir: 127.0.0.1 ile açılan
+  // girişte "Örnek veriyle dene" 403 "Demo isteği başka bir siteden geldi." veriyordu (M2).
+  const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+  const canonical = new URL(appOrigin);
+  function loopbackAlias(req) {
+    const host = req.headers.host;
+    if (!host || host === canonical.host || !LOOPBACK.has(canonical.hostname)) return false;
+    try {
+      const u = new URL('http://' + host);
+      return LOOPBACK.has(u.hostname) && u.port === canonical.port;
+    } catch {
+      return false;
+    }
+  }
 
   function headers(res, extra = {}) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -447,6 +462,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     wrapResponse(res, lang, () => path === '/' || path === '/index.html' || path.startsWith('/yonetim'));
 
     if (path === '/healthz') return json(res, 200, { ok: true });
+    if ((req.method === 'GET' || req.method === 'HEAD') && loopbackAlias(req)) return redirect(res, appOrigin + req.url);
 
     // Misafir (girişsiz demo) Claude bağlantı ekranlarına girmez; ne yapması gerektiği açıkça söylenir.
     // (OAuth sunucusu da misafire izin vermez: isAllowed. Bu yalnız anlaşılır bir sayfa için.)
@@ -481,7 +497,9 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       if (req.method !== 'POST') return redirect(res, `${basePath}/`);
       const origin = req.headers.origin;
       const fetchSite = req.headers['sec-fetch-site'];
-      if (origin ? origin !== appOrigin : fetchSite && fetchSite !== 'same-origin') return page(res, 403, 'İstek reddedildi', 'Demo isteği başka bir siteden geldi.');
+      if (origin ? origin !== appOrigin : fetchSite && fetchSite !== 'same-origin') {
+        return page(res, 403, 'İstek reddedildi', 'Demo isteği başka bir siteden geldi.', { href: config.appUrl, text: 'Pusula adresinden yeniden dene' });
+      }
       const current = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
       if (current && (admins.has(current.email) || isMember(current.email))) return redirect(res, `${basePath}/`);
       if (!guestAllowed(req)) {

@@ -1,5 +1,5 @@
 import { BoardsPage } from './screens/BoardsPage.jsx';
-import { tMessage, LANG, screenAfterLangSwitch, setLang } from './i18n.js';
+import { tMessage, LANG, SCREEN_HASH, screenAfterLangSwitch, screenFromHash, setLang } from './i18n.js';
 import { matchesSearch } from './shared/search.js';
 import { apiFetch } from './lib/net.js';
 import { TaskListPage } from './screens/TaskListPage.jsx';
@@ -71,6 +71,7 @@ import {
   taskFromTemplate,
   taskSchema,
   taskTeamIds,
+  teamNameClash,
   validateSchedule,
 } from './shared/workspaceModel.js';
 export function App({ demo = false, preview = false }) {
@@ -112,6 +113,8 @@ export function App({ demo = false, preview = false }) {
   let [lifetimes, setLifetimes] = useState({ demoDays: 7, guestHours: 24 });
   let [error, setError] = useState('');
   let [toast, setToast] = useState('');
+  // Geri alınabilir son işlem (yalnız aynı iletiyle birlikte gösterilir): sorumluların toplu değişimi (M71)
+  let [undo, setUndo] = useState(null);
   let [modal, setModal] = useState(null);
   let [openTaskId, setOpenTaskId] = useState('');
   let [comments, setComments] = useState([]);
@@ -587,6 +590,7 @@ export function App({ demo = false, preview = false }) {
     loadTaskDetails(e);
   }
   function openModal(e, t = {}) {
+    modalDirty.current = false;
     returnFocusRef.current = document.activeElement;
     setError('');
     let openedAt = new Date().toISOString();
@@ -681,10 +685,22 @@ export function App({ demo = false, preview = false }) {
       setError(err.message);
     }
   }
+  // Yeni iş / iş düzenleme formuna yazı yazıldıysa Escape, dış tıklama ve × onay ister (M59: taslak sessizce siliniyordu)
+  let modalDirty = useRef(false);
+  function requestCloseModal() {
+    if (modalDirty.current && modal?.type === 'task' && !window.confirm('Yazdıkların kaydedilmedi. Taslak silinsin mi?')) {
+      return;
+    }
+    closeModal();
+  }
   function closeModal() {
+    modalDirty.current = false;
     setModal(null);
     setError('');
-    returnFocusRef.current?.focus();
+    let opener = returnFocusRef.current;
+    opener?.focus();
+    // Açan düğme ayrıntı panelindeyse panel form kapanınca etkileşime döner (inert, M54); odak çizimden sonra verilir
+    if (opener && document.activeElement !== opener) setTimeout(() => opener.isConnected && opener.focus(), 0);
   }
   function showFilteredTasks(e, t = 'all') {
     setMetricFilter('all');
@@ -708,6 +724,22 @@ export function App({ demo = false, preview = false }) {
   useEffect(() => {
     if (isDemoSpace && page === 'tasks') trackEvent('gorunum:' + taskView);
   }, [taskView, page, isDemoSpace]);
+  // Ekranın adresi (#/ekipler): yenileme aynı ekranı açar, geri tuşu önceki ekrana döner (M34).
+  // Tutanak aktarımı (#tutanak=…) main.jsx'te ilk çizimden önce adresten alınır.
+  useEffect(() => {
+    let hash = '#/' + SCREEN_HASH[page];
+    if (!SCREEN_HASH[page] || window.location.hash === hash) return;
+    if (screenFromHash()) window.history.pushState(null, '', hash);
+    else window.history.replaceState(null, '', window.location.pathname + window.location.search + hash);
+  }, [page]);
+  useEffect(() => {
+    let onPop = () => {
+      let screen = screenFromHash();
+      if (screen) navigate(screen);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   function navigate(e) {
     setMetricFilter('all');
     setDueDayFilter('');
@@ -891,7 +923,7 @@ export function App({ demo = false, preview = false }) {
   }, []);
   useEffect(() => {
     if (toast) {
-      let e = setTimeout(() => setToast(''), 4e3);
+      let e = setTimeout(() => setToast(''), undo?.text === toast ? 8e3 : 4e3);
       return () => clearTimeout(e);
     }
   }, [toast]);
@@ -904,7 +936,7 @@ export function App({ demo = false, preview = false }) {
     let t = (event) => {
       if (event.key === 'Escape' && !busy) {
         if (modal) {
-          closeModal();
+          requestCloseModal();
         } else {
           setOpenTaskId('');
           setError('');
@@ -955,7 +987,14 @@ export function App({ demo = false, preview = false }) {
         if (openTaskId === e.id) {
           await loadTaskDetails(e.id);
         }
-        setToast('Sorumlular kaydedildi');
+        let removed = e.assignees.filter((email) => !n.includes(email));
+        let message = !removed.length
+          ? 'Sorumlular kaydedildi'
+          : removed.length === 1
+            ? `Sorumlu değişti: ${memberName(removed[0])} çıkarıldı`
+            : `Sorumlu değişti: ${removed.length} kişi çıkarıldı`;
+        setUndo(removed.length ? { text: message, taskId: e.id, assignees: e.assignees } : null);
+        setToast(message);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -1210,6 +1249,10 @@ export function App({ demo = false, preview = false }) {
           name: member.name.trim(),
           workTypes: [...new Set(member.workTypes.map((type) => type.trim()).filter(Boolean))],
         };
+        let clash = teamNameClash(workspace.teams, e);
+        if (clash) {
+          throw Error(`Bu adla bir ekip var: ${clash.name}. Başka bir ad seç.`);
+        }
         await saveState({
           ...workspace,
           teams: workspace.teams.some((team) => team.id === e.id)
@@ -1729,6 +1772,8 @@ export function App({ demo = false, preview = false }) {
     canWrite,
     changeAssignees,
     closeModal,
+    requestCloseModal,
+    modalDirty,
     commentDraft,
     commentRequestId,
     comments,
@@ -2400,6 +2445,20 @@ export function App({ demo = false, preview = false }) {
             <div className="toast" role="status">
               <CheckIcon size={16} />
               {toast}
+              {undo?.text === toast && (
+                <button
+                  type="button"
+                  className="toast-undo"
+                  onClick={() => {
+                    let task = workspace.tasks.find((t) => t.id === undo.taskId);
+                    setUndo(null);
+                    setToast('');
+                    if (task) changeAssignees(task, undo.assignees);
+                  }}
+                >
+                  Geri al
+                </button>
+              )}
             </div>
           )}
         </div>

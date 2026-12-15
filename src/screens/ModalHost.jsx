@@ -38,6 +38,8 @@ export function ModalHost() {
     busy,
     canWrite,
     closeModal,
+    requestCloseModal,
+    modalDirty,
     createFromTemplate,
     demo,
     preview,
@@ -71,7 +73,7 @@ export function ModalHost() {
       className="modal-overlay"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) {
-          closeModal();
+          requestCloseModal();
         }
       }}
     >
@@ -138,12 +140,15 @@ export function ModalHost() {
             aria-label="Formu kapat"
             autoFocus={modal.type !== 'task'}
             disabled={busy}
-            onClick={closeModal}
+            onClick={requestCloseModal}
           >
             <XIcon size={20} />
           </button>
         </header>
         <form
+          onInput={(event) => {
+            if (['text', 'textarea', 'search', 'number'].includes(event.target.type)) modalDirty.current = true;
+          }}
           onSubmit={(e) => {
             if (modal.type === 'search') {
               e.preventDefault();
@@ -953,16 +958,25 @@ export function ModalHost() {
                   <summary>
                     {'Kontrol listesi ekle '}
                     <span>
-                      {modal.item.checklist.length}
+                      {modal.checklistCount ?? modal.item.checklist.length}
                       {' adım'}
                     </span>
                     <ChevronDownIcon size={14} />
                   </summary>
-                  {textareaField(
-                    'Her satıra bir kontrol adımı yaz',
-                    'checklistText',
-                    modal.item.checklist.map((step) => step.text).join('\n'),
-                  )}
+                  {/* Sayaç yazdıkça güncellenir (M55: üç satır yazılınca da "0 adım" kalıyordu) */}
+                  <label className="form-label">
+                    Her satıra bir kontrol adımı yaz
+                    <textarea
+                      name="checklistText"
+                      defaultValue={modal.item.checklist.map((step) => step.text).join('\n')}
+                      rows={3}
+                      maxLength={4e3}
+                      onInput={(event) => {
+                        const count = event.target.value.split('\n').filter((line) => line.trim()).length;
+                        if (count !== modal.checklistCount) setModal({ ...modal, checklistCount: count });
+                      }}
+                    />
+                  </label>
                   <label className="check-label">
                     <input
                       type="checkbox"
@@ -1266,7 +1280,26 @@ export function ModalHost() {
                   </>
                 ) : (
                   <>
-                    {inputField('Çözüm sorumlusu', 'owner', 'text', modal.item.owner)}
+                    {/* Üye listesinden seçilebilir; ekip dışından biri (tedarikçi vb.) yine yazılabilir (M53) */}
+                    <label className="form-label">
+                      Çözüm sorumlusu
+                      <input
+                        name="owner"
+                        type="text"
+                        list="engel-sorumlu-secenekleri"
+                        defaultValue={modal.item.owner}
+                        maxLength={4e3}
+                        autoComplete="off"
+                      />
+                      <datalist id="engel-sorumlu-secenekleri">
+                        {members
+                          .filter((member) => member.active)
+                          .map((member) => (
+                            <option key={member.email} value={member.name || member.email} />
+                          ))}
+                      </datalist>
+                      <small>Üyelerden seç ya da ekip dışından birinin adını yaz.</small>
+                    </label>
                     {(() => {
                       // Bağlı iş: yalnız seçilen projenin açık işleri, aranabilir; kayıtlı bağ (kapanmış ya da
                       // arşivdeki iş) listede kalır ki düzenlemede kaybolmasın (çok gözlü tarama M11)

@@ -72,3 +72,12 @@ test('revizyon: termin değişince sayaçlar artar, ilk termin korunur', () => {
   assert.equal(next.originalDueAt, '2026-11-10T15:00:00.000Z');
   assert.ok(result.changes.some((c) => c.field === 'dueAt'));
 });
+
+test('ekip adı: aynı ad (harf büyüklüğü ve Türkçe harf farkıyla) çakışır, ekibin kendi adı çakışmaz (M29)', async () => {
+  const { teamNameClash } = await import('../../src/shared/workspaceModel.js');
+  const teams = [{ id: 'a', name: 'Öğrenme' }, { id: 'b', name: 'Sevkiyat' }];
+  assert.equal(teamNameClash(teams, { id: 'new', name: ' öğrenme ' })?.id, 'a');
+  assert.equal(teamNameClash(teams, { id: 'new', name: 'OGRENME' })?.id, 'a');
+  assert.equal(teamNameClash(teams, { id: 'a', name: 'Öğrenme' }), undefined, 'kendi adını korur');
+  assert.equal(teamNameClash(teams, { id: 'new', name: 'Mal kabul' }), undefined);
+});

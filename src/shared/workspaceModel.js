@@ -1,5 +1,6 @@
 import { dtf } from './dtf.js';
 import { z } from 'zod';
+import { foldSearch } from './search.js';
 
 const longText = z.string().max(4e3);
 
@@ -616,3 +617,12 @@ export const DEFAULT_NOTIFY_POLICY = {
   completed: true,
   managers: true,
 };
+
+/**
+ * Aynı adlı (büyük/küçük harf ve Türkçe harf farkı gözetmeden) başka bir ekip; yoksa undefined.
+ * "Öğrenme" adıyla ikinci ekip sessizce kaydediliyordu (çok gözlü tarama M29).
+ */
+export function teamNameClash(teams, team) {
+  const name = foldSearch(team.name.trim());
+  return teams.find((other) => other.id !== team.id && foldSearch(other.name.trim()) === name);
+}
