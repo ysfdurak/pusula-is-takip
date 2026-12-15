@@ -1,14 +1,16 @@
 // Geri bildirim: 1-5 puan + kısa metin. Sunucu modunda herkese görünür (demo ziyaretçisi ve şirket pilotu).
 // E-posta yalnızca kişi "bana dönebilirsiniz" kutusunu işaretlerse saklanır (server/analytics.js).
+// Girişsiz misafirin (guest) hesabı yoktur: kutuyu işaretleyince adresi sorulur.
 import { useEffect, useRef, useState } from 'react';
 import { MessageSquareHeartIcon, XIcon } from 'lucide-react';
 import { apiFetch } from '../lib/net.js';
 
-export function FeedbackButton({ className = 'settings-link', label = ' Geri bildirim', screen = '' }) {
+export function FeedbackButton({ className = 'settings-link', label = ' Geri bildirim', screen = '', guest = false }) {
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState(0);
   const [message, setMessage] = useState('');
   const [contact, setContact] = useState(false);
+  const [contactEmail, setContactEmail] = useState('');
   const [state, setState] = useState('idle'); // idle | sending | done
   const [error, setError] = useState('');
   const textRef = useRef(null);
@@ -35,6 +37,7 @@ export function FeedbackButton({ className = 'settings-link', label = ' Geri bil
       setRating(0);
       setMessage('');
       setContact(false);
+      setContactEmail('');
       setState('idle');
     }
   }
@@ -47,7 +50,7 @@ export function FeedbackButton({ className = 'settings-link', label = ' Geri bil
       const { res, body } = await apiFetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rating: rating || null, message, contact, screen }),
+        body: JSON.stringify({ rating: rating || null, message, contact, contactEmail: guest && contact ? contactEmail.trim() : undefined, screen }),
       });
       if (!res.ok) throw new Error(body.error || 'Gönderilemedi.');
       setState('done');
@@ -110,6 +113,12 @@ export function FeedbackButton({ className = 'settings-link', label = ' Geri bil
                   <input type="checkbox" checked={contact} onChange={(e) => setContact(e.target.checked)} />
                   Bu konuda bana e-postayla dönebilirsiniz (e-posta adresim geri bildirimle birlikte saklanır)
                 </label>
+                {guest && contact && (
+                  <label className="form-label" style={{ marginTop: 14 }}>
+                    E-posta adresin
+                    <input type="email" required maxLength={200} autoComplete="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+                  </label>
+                )}
                 {error && <p className="late small">{error}</p>}
                 <footer className="modal-footer">
                   <button type="button" className="button quiet" onClick={close}>Vazgeç</button>

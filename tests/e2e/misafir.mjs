@@ -76,6 +76,18 @@ async function run(name, viewport, lang) {
     await page.keyboard.press('Escape');
     const focused = await page.evaluate(() => document.activeElement?.textContent?.trim() || document.activeElement?.tagName);
     check(focused === 'Geri bildirim', `${name}: Geri bildirim kapanınca odak açan düğmeye döner (${focused}) (M40)`);
+    // 15 Aralık: misafir "bana dönebilirsiniz" deyince teknik adresi kaydediliyordu; artık gerçek adresi sorulur
+    await page.locator('.sidebar').getByRole('button', { name: 'Geri bildirim' }).click();
+    const fbDialog = page.getByRole('dialog');
+    await fbDialog.locator('textarea').fill('Deneme');
+    check((await fbDialog.locator('input[type=email]').count()) === 0, `${name}: kutu işaretli değilken e-posta sorulmaz`);
+    await fbDialog.locator('input[type=checkbox]').check();
+    await fbDialog.locator('input[type=email]').fill('ziyaretci@ornek.test');
+    if (shots) await page.screenshot({ path: join(shots, 'geri-bildirim-misafir.png') });
+    await fbDialog.getByRole('button', { name: 'Gönder' }).click();
+    await page.getByText('Teşekkürler!').waitFor();
+    check(true, `${name}: misafir geri bildirimi adresiyle gönderilir`);
+    await fbDialog.locator('form button[type=submit]').click();
   }
   if (viewport.width < 500 && lang === 'tr') {
     // M70: 390 px'te Benim panom'un ilk ekranında hiç iş satırı görünmüyordu

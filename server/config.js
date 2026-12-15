@@ -71,6 +71,8 @@ export function loadConfig(env = process.env) {
   const demoMode = env.DEMO_MODE === 'true';
   if (demoMode && authMode === 'entra') errors.push('DEMO_MODE şirket girişiyle (AUTH_MODE=entra) birlikte kullanılamaz.');
 
+  if (env.GERI_BILDIRIM_HABER_URL?.trim() && !/^https?:\/\/[^\s]+$/.test(env.GERI_BILDIRIM_HABER_URL.trim())) errors.push('GERI_BILDIRIM_HABER_URL http:// ya da https:// ile başlamalı.');
+
   const admins = list(env.PUSULA_ADMINS);
   const dataDir = resolve(env.DATA_DIR || './data');
   return {
@@ -96,6 +98,8 @@ export function loadConfig(env = process.env) {
     analyticsRetentionDays: Math.min(Math.max(Number(env.ANALYTICS_RETENTION_DAYS) || 180, 7), 730),
     // Ortak ölçüm panelinin (olcum.ysfdurak.com) iç ağdan özet okuma anahtarı; boşsa /ic/istatistik.json kapalı
     statsReadKey: String(env.ISTATISTIK_OKUMA_ANAHTARI || '').trim(),
+    // Yeni geri bildirim haberi: ortak ölçüm servisinin iç ağ adresi (statsReadKey ile). Boşsa (şirket kurulumu) haber gitmez.
+    feedbackNotifyUrl: String(env.GERI_BILDIRIM_HABER_URL || '').trim(),
     demoMax: Math.min(Math.max(Number(env.DEMO_MAX_SANDBOXES) || 300, 1), 5000),
     // Girişsiz (misafir) demo: giriş ekranındaki "Örnek veriyle dene" düğmesi hesap istemeden kısa ömürlü bir alan açar.
     // Yalnız DEMO_MODE açıkken çalışır; DEMO_GUEST=false kapatır. Misafir alanı DEMO_GUEST_HOURS saat yaşar, en fazla

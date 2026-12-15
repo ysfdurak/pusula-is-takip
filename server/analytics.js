@@ -61,8 +61,10 @@ export const label = (key) => LABELS[key] || (key.startsWith('claude:') ? 'Claud
  * @param {(email: string) => boolean} o.shouldTrack   bu kişi ölçülür mü (yalnızca demo ziyaretçileri)
  * @param {number} [o.retentionDays]
  * @param {() => number} [o.now]
+ * @param {(email: string) => boolean} [o.isGuest]  girişsiz demo misafiri mi: adresi teknik bir kimliktir, iletişim adresi sayılmaz
+ * @param {(haber: {puan: number|null, ekran: string, kanal: string, cevap: boolean}) => void} [o.onFeedback]  yeni görüş haberi (metin ve e-posta verilmez)
  */
-export function createAnalytics({ db, shouldTrack, retentionDays = 180, now = () => Date.now() }) {
+export function createAnalytics({ db, shouldTrack, retentionDays = 180, now = () => Date.now(), isGuest = () => false, onFeedback = () => {} }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS analytics_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, visitor TEXT NOT NULL, event TEXT NOT NULL, channel TEXT NOT NULL);
@@ -93,15 +95,23 @@ export function createAnalytics({ db, shouldTrack, retentionDays = 180, now = ()
   }
 
   /** Geri bildirim: herkes gönderebilir (şirket pilotunda da işe yarar); e-posta yalnızca izinle. */
-  function addFeedback(email, { rating, message, screen = '', contact = false, channel = 'web' }) {
+  function addFeedback(email, { rating, message, screen = '', contact = false, contactEmail = '', channel = 'web' }) {
     const text = String(message || '').trim();
     const score = rating === undefined || rating === null || rating === '' ? null : Number(rating);
     if (!text && score === null) throw Error('Bir puan ver ya da birkaç kelime yaz.');
     if (text.length > 2000) throw Error('Geri bildirim en fazla 2.000 karakter olabilir.');
     if (score !== null && !(Number.isInteger(score) && score >= 1 && score <= 5)) throw Error('Puan 1 ile 5 arasında olmalı.');
+    // Misafirin hesabı yok: teknik adresi (misafir-…@misafir.example.test) kaydedilse cevap hiçbir yere gitmezdi.
+    const reply = !contact ? null : isGuest(email) ? String(contactEmail || '').trim() : email;
+    if (contact && isGuest(email) && (reply.length > 200 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(reply) || isGuest(reply))) throw Error('Cevap için geçerli bir e-posta adresi yaz ya da kutunun işaretini kaldır.');
     db.prepare('INSERT INTO feedback (at, visitor, email, rating, message, screen, channel) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(now(), visitorOf(email), contact ? email : null, score, text, String(screen).slice(0, 48), channel === 'claude' ? 'claude' : 'web');
+      .run(now(), visitorOf(email), reply, score, text, String(screen).slice(0, 48), channel === 'claude' ? 'claude' : 'web');
     track(email, 'is:geri_bildirim', channel);
+    try {
+      onFeedback({ puan: score, ekran: String(screen).slice(0, 48), kanal: channel === 'claude' ? 'claude' : 'web', cevap: !!reply });
+    } catch {
+      // Haber verilemese de görüş kaydedildi; gönderen hata görmez.
+    }
     return { ok: true };
   }
 
@@ -164,7 +174,7 @@ export function createAnalytics({ db, shouldTrack, retentionDays = 180, now = ()
       geriBildirim: {
         adet: feedbackRows.length,
         ortalamaPuan: rated.length ? Math.round((rated.reduce((s, f) => s + f.rating, 0) / rated.length) * 10) / 10 : null,
-        son: feedbackRows.slice(0, 50).map((f) => ({ tarih: dayKey(f.at), puan: f.rating, metin: f.message, ekran: f.screen, kanal: f.channel, iletisim: f.email || '' })),
+        son: feedbackRows.slice(0, 50).map((f) => ({ tarih: dayKey(f.at), puan: f.rating, metin: f.message, ekran: f.screen, kanal: f.channel, iletisim: f.email && !isGuest(f.email) ? f.email : '' })),
       },
     };
   }
