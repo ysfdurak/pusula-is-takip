@@ -274,6 +274,19 @@ export function createWorkspaceService({
     return writes;
   }
 
+  /**
+   * Tek alanda arşiv kuralını hemen uygular (yeni açılan örnek alan): süresi dolmuş kapanmış işler ilk kayıtta ya da
+   * saatlik taramada değil, alan açılırken arşive gider. Böylece sayılar ve Arşiv ekranı açılıştan itibaren aynıdır (M7).
+   * Döner: taşınan iş sayısı.
+   */
+  function archiveNow(ws, now = Date.now()) {
+    const d = prep(load());
+    const writes = commitArchive(d, ws, now);
+    if (!writes) return 0;
+    persist(ws, writes);
+    return writes.archive.add.length;
+  }
+
   /** Tüm alanlarda arşiv taraması ve eski bildirimlerin temizliği (sunucu saatlik çağırır) */
   function sweep(now = Date.now()) {
     const d = prep(load());
@@ -1036,5 +1049,5 @@ export function createWorkspaceService({
     persist(n.workspace);
   }
 
-  return { get, post, pendingMail, markMail, sweep };
+  return { get, post, pendingMail, markMail, sweep, archiveNow };
 }

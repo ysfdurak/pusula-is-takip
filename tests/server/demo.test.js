@@ -251,3 +251,23 @@ test('demo alanı açmak yalnız o alanı yazar: başka alanların iş satırlar
   for (const row of before) assert.ok(after.some((x) => x.rowid === row.rowid && x.ws === row.ws && x.id === row.id));
   assert.ok(after.length > before.length);
 });
+
+test('portföy demosu: süresi dolmuş kapanmış işler alan açılırken arşivde; ilk kayıt sayıları değiştirmez (M7)', async () => {
+  // Önceden Arşiv açılışta "0 iş" diyordu; ilk kayıt 22 işi taşıyınca toplamlar 108 → 86 düşüyordu.
+  const { login, cookieOf, api, app } = await start({ DEMO_DATASET: 'portfoy' });
+  const cookie = cookieOf(await login(AYSE));
+  const id = (await (await api(cookie)).json()).workspaces[0].id;
+  const first = app.service.get(AYSE, id);
+  const archived = app.service.get(AYSE, id, '', '', { archive: {} }).archive;
+  const cutoff = Date.now() - 30 * 864e5;
+  assert.ok(archived.total > 0, 'arşiv açılışta boş');
+  for (const t of first.state.tasks) {
+    if (['done', 'cancelled'].includes(t.status)) assert.ok(Date.parse(t.closedAt || t.completedAt) >= cutoff, `${t.id} süresi dolduğu hâlde panoda`);
+  }
+  const r = await api(cookie, { action: 'patch', id, revision: first.revision, since: first.revision, v: first.version, reason: '',
+    patch: { tasks: [{ id: 'yeni-is', base: null, next: { id: 'yeni-is', project: '', title: 'Birinci iş', status: 'todo' } }], sections: {} } });
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.deepEqual((await r.json()).stateDelta.removed, [], 'ilk kayıt işleri arşive taşımamalı');
+  assert.equal(app.service.get(AYSE, id).state.tasks.length, first.state.tasks.length + 1);
+  assert.equal(app.service.get(AYSE, id, '', '', { archive: {} }).archive.total, archived.total);
+});

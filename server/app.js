@@ -113,7 +113,7 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
   // Ziyaretçi demo alanları (DEMO_MODE=true): üye olmayan kişi girince kendine ait örnek verili alan açılır
   const demo = config.demoMode
     ? createDemoSandboxes({ store, ttlDays: config.demoTtlDays, max: config.demoMax, log, dataset: config.demoDataset,
-      guestHours: config.demoGuestHours, guestMax: config.demoGuestMax })
+      guestHours: config.demoGuestHours, guestMax: config.demoGuestMax, archive: (id, now) => service.archiveNow(id, now) })
     : null;
   const guestOn = !!demo && config.demoGuest;
   // Misafir alanı açma sınırı: IP başına günde DEMO_GUEST_PER_IP. IP adresi saklanmaz, yalnız bellekte özeti tutulur
