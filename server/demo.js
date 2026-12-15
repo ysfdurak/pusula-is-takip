@@ -32,7 +32,7 @@ const OWNER = DEMO_USERS[0];
  * @param {(workspaceId: string, now: number) => void} [o.archive]  yeni alanda arşiv kuralını uygular (servis.archiveNow)
  */
 export function createDemoSandboxes({ store, ttlDays = 7, max = 300, log = () => {}, dataset = 'ornek', guestHours = 24, guestMax = 200, archive = () => {} }) {
-  const makeData = dataset === 'portfoy' ? () => createPortfolioData() : (now) => createSampleData(now);
+  const makeData = dataset === 'portfoy' ? (now) => createPortfolioData(now) : (now) => createSampleData(now);
   const isDemo = (workspaceId) => !!store.load().workspaces.find((w) => w.id === workspaceId)?.demo;
   const sandboxOf = (email) => store.load().workspaces.find((w) => w.demo?.owner === email) || null;
 

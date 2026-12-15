@@ -260,7 +260,8 @@ test('portföy demosu: süresi dolmuş kapanmış işler alan açılırken arşi
   const first = app.service.get(AYSE, id);
   const archived = app.service.get(AYSE, id, '', '', { archive: {} }).archive;
   const cutoff = Date.now() - 30 * 864e5;
-  assert.ok(archived.total > 0, 'arşiv açılışta boş');
+  // Demo tarihleri artık açılış gününe göre (M13): süresi dolmuş iş olmayabilir; olan varsa panoda kalmamalı.
+  // Arşiv kancasının açılışta çağrıldığı ayrıca denetlenir (portfoy.test.js).
   for (const t of first.state.tasks) {
     if (['done', 'cancelled'].includes(t.status)) assert.ok(Date.parse(t.closedAt || t.completedAt) >= cutoff, `${t.id} süresi dolduğu hâlde panoda`);
   }

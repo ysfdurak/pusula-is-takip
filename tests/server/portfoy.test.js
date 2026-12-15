@@ -83,3 +83,36 @@ test('Fikir havuzu: terminsiz fikirler gecikmiş sayılmaz, proje "Gecikme var" 
   assert.equal(havuz.late, 0);
   assert.notEqual(havuz.health, 'late');
 });
+
+test('portföy demosu: tarihler açılış gününe göre; birkaç geciken, bugün teslim ve son 7 günde tamamlanan var (M13)', () => {
+  // Sabit tarihlerle açılınca 49 açık işin 42'si gecikmişti, bugün teslim 0, "Tamamlanan · Son 7 günde" 0
+  const trDay = (ms) => new Date(ms + 3 * 36e5).toISOString().slice(0, 10);
+  for (const now of [Date.parse('2026-12-15T09:00:00Z'), Date.parse('2027-03-02T16:30:00Z')]) {
+    const st = store();
+    const id = createDemoSandboxes({ store: st, dataset: 'portfoy' }).create({ email: 'c@gmail.test', name: 'C' }, now);
+    const tasks = st.load().states[id].tasks;
+    const open = tasks.filter((t) => !['done', 'cancelled'].includes(t.status));
+    const late = open.filter((t) => t.dueAt && Date.parse(t.dueAt) < now);
+    const today = open.filter((t) => t.dueAt && trDay(Date.parse(t.dueAt)) === trDay(now));
+    const recent = tasks.filter((t) => t.status === 'done' && Date.parse(t.completedAt) >= now - 7 * 864e5 && Date.parse(t.completedAt) <= now);
+    const label = new Date(now).toISOString();
+    assert.ok(late.length >= 1 && late.length <= 8, `${label}: geciken ${late.length}/${open.length}`);
+    assert.ok(late.length / open.length <= 0.2, `${label}: gecikme oranı gerçekçi değil`);
+    assert.ok(today.length >= 1, `${label}: bugün teslim iş yok`);
+    assert.ok(recent.length >= 1, `${label}: son 7 günde tamamlanan yok`);
+    assert.ok(tasks.every((t) => !t.completedAt || Date.parse(t.completedAt) <= now), `${label}: gelecekte tamamlanmış iş`);
+    for (const t of tasks) if (t.status === 'done') assert.ok(t.completedAt >= t.createdAt, `${t.id} kaydırmada sıra bozuldu`);
+    st.close();
+  }
+  // Kendi hesaba yükleme gerçek tarihleri korur
+  assert.equal(portfolioState().tasks.find((t) => t.id === 'p1').completedAt, '2026-11-12T11:40:51Z');
+});
+
+test('demo alanı açılırken arşiv kuralı o alan ve açılış anıyla çağrılır (M7)', () => {
+  const st = store();
+  const calls = [];
+  const now = Date.parse('2026-12-15T09:00:00Z');
+  const id = createDemoSandboxes({ store: st, dataset: 'portfoy', archive: (...a) => calls.push(a) }).create({ email: 'd@gmail.test', name: 'D' }, now);
+  assert.deepEqual(calls, [[id, now]]);
+  st.close();
+});
