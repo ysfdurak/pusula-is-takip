@@ -1,7 +1,16 @@
 export function TaskRouting({ task, state, teams, members, onChange }) {
+  // Ekiplerde iş türü tanımlı değilse alan gösterilmez: tek seçeneği "Seçilmedi" olan liste kafa karıştırıyordu (M57)
+  const workTypes = [
+    ...new Set(
+      [
+        ...state.teams.filter((team) => teams.some((t) => t.id === team.id)).flatMap((team) => team.workTypes),
+        task.workType,
+      ].filter(Boolean),
+    ),
+  ];
   return (
     <div className="task-routing">
-      <div className="form-two">
+      <div className={workTypes.length ? 'form-two' : ''}>
         <label className="form-label">
           Ana ekip
           <select
@@ -28,40 +37,33 @@ export function TaskRouting({ task, state, teams, members, onChange }) {
               ))}
           </select>
         </label>
-        <label className="form-label">
-          İş türü
-          <select
-            value={task.workType}
-            onChange={(event) => {
-              let team = state.teams.find(
-                (team) =>
-                  team.active &&
-                  team.workTypes.includes(event.target.value) &&
-                  teams.some((t) => t.id === team.id),
-              );
-              onChange({
-                ...task,
-                workType: event.target.value,
-                teamId: team?.id || task.teamId,
-                relatedTeamIds: task.relatedTeamIds.filter((teamId) => teamId !== team?.id),
-              });
-            }}
-          >
-            <option value="">Seçilmedi</option>
-            {[
-              ...new Set(
-                [
-                  ...state.teams
-                    .filter((team) => teams.some((t) => t.id === team.id))
-                    .flatMap((team) => team.workTypes),
-                  task.workType,
-                ].filter(Boolean),
-              ),
-            ].map((e) => (
-              <option key={e}>{e}</option>
-            ))}
-          </select>
-        </label>
+        {workTypes.length > 0 && (
+          <label className="form-label">
+            İş türü
+            <select
+              value={task.workType}
+              onChange={(event) => {
+                let team = state.teams.find(
+                  (team) =>
+                    team.active &&
+                    team.workTypes.includes(event.target.value) &&
+                    teams.some((t) => t.id === team.id),
+                );
+                onChange({
+                  ...task,
+                  workType: event.target.value,
+                  teamId: team?.id || task.teamId,
+                  relatedTeamIds: task.relatedTeamIds.filter((teamId) => teamId !== team?.id),
+                });
+              }}
+            >
+              <option value="">Seçilmedi</option>
+              {workTypes.map((e) => (
+                <option key={e}>{e}</option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       <details className="form-details">
         <summary>Ekipler arası ortak çalışma</summary>

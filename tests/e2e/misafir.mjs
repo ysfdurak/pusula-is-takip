@@ -59,6 +59,34 @@ async function run(name, viewport, lang) {
     const focused = await page.evaluate(() => document.activeElement?.textContent?.trim() || document.activeElement?.tagName);
     check(focused === 'Geri bildirim', `${name}: Geri bildirim kapanınca odak açan düğmeye döner (${focused}) (M40)`);
   }
+  if (viewport.width < 500 && lang === 'tr') {
+    // M70: 390 px'te Benim panom'un ilk ekranında hiç iş satırı görünmüyordu
+    const firstRow = await page.evaluate(() => {
+      const row = document.querySelector('.focus-queue-list article');
+      const nav = document.querySelector('.bottom-nav');
+      return row && nav ? [Math.round(row.getBoundingClientRect().top), Math.round(nav.getBoundingClientRect().top)] : null;
+    });
+    check(!!firstRow && firstRow[0] + 40 < firstRow[1], `${name}: ilk ekranda ilk iş satırı görünür (${firstRow}) (M70)`);
+    // M44: dokunma hedefleri 24 px'ten küçüktü (şeritteki bağlantı 78×16, kart düğmesi 121×22, arama 20×19)
+    const small = async () => page.evaluate(() => [...document.querySelectorAll('.guest-banner a, .card-wait-action, input[aria-label="İşlerde ara"]')]
+      .filter((el) => el.getClientRects().length).map((el) => { const r = el.getBoundingClientRect(); return [el.getAttribute('aria-label') || el.textContent.trim(), Math.round(r.width), Math.round(r.height)]; })
+      .filter(([, w, h]) => w < 24 || h < 24));
+    await page.locator('.bottom-nav button', { hasText: 'İş listesi' }).click();
+    await page.locator('input[aria-label="İşlerde ara"]').waitFor();
+    const tooSmall = await small();
+    check(!tooSmall.length && (await page.locator('.card-wait-action').count()) > 0, `${name}: şerit bağlantısı, kart engel düğmesi ve arama en az 24 px ${JSON.stringify(tooSmall)} (M44)`);
+    // M49: Yeni iş'te "Ana ekip" kesiliyor, atama seçenekleri üç satıra kırılıyordu
+    await page.getByRole('button', { name: 'Yeni iş', exact: true }).first().click();
+    await page.locator('.modal .type-switch').waitFor();
+    const form = await page.evaluate(() => ({
+      team: Math.round(document.querySelector('.modal select[aria-label="İşin ana ekibi"]').getBoundingClientRect().width),
+      heights: [...document.querySelectorAll('.modal .type-switch button')].map((b) => Math.round(b.getBoundingClientRect().height)),
+      overflow: document.querySelector('.modal').scrollWidth - document.querySelector('.modal').clientWidth,
+    }));
+    check(form.team >= 280 && Math.max(...form.heights) <= 48 && form.overflow <= 1, `${name}: Yeni iş'te ana ekip tam genişlik, atama seçenekleri tek satır ${JSON.stringify(form)} (M49)`);
+    await page.keyboard.press('Escape');
+    await page.locator('.bottom-nav button', { hasText: 'Benim panom' }).click();
+  }
   if (viewport.width < 500) {
     // Çok gözlü tarama M27: telefonda dil düğmesi ve çıkış hiçbir yerde yoktu (kenar çubuğu gizli)
     await page.getByRole('button', { name: 'Diğer araçlar ve ayarlar' }).click();
