@@ -122,6 +122,13 @@ try {
   check(/zorunlu/.test(dueLabel) && !/isteğe bağlı|Terminsiz de/.test(dueLabel) && dueRequired && !(await d.locator('.modal button:has-text("Termini kaldır")').count()),
     `Tekrarlanan işte termin "zorunlu" yazar ve alan zorunlu (${dueLabel.replace(/\s+/g, ' ')}) (M60)`);
   await d.click('.modal button[aria-label="Formu kapat"]');
+  // M24: arama Türkçe harfleri katlamıyordu ("isbasi"/"ISBASI" → "Eşleşen iş yok.")
+  await d.click('button[aria-label="Genel aramayı aç"]');
+  await d.fill('input[aria-label="Tüm işlerde ara"]', 'SEVKIYAT KONTROLU');
+  const found = await d.innerText('.global-search-results');
+  check(found.includes('Sabah sevkiyat kontrolü'), 'Genel arama Türkçe harf katlar: "SEVKIYAT KONTROLU" → "Sabah sevkiyat kontrolü" (M24)');
+  await d.keyboard.press('Escape');
+  await d.waitForSelector('.modal', { state: 'detached', timeout: 3000 }).catch(() => {});
   const roleSelect = d.locator('select:has(option:text("Selin Aydın · Görüntüleyici"))');
   await roleSelect.selectOption({ label: 'Selin Aydın · Görüntüleyici' });
   await d.click('.sidebar nav button:has-text("Benim panom")');

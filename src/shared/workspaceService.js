@@ -1,6 +1,7 @@
 // Çalışma alanı servisi: /api/workspace sözleşmesinin uygulaması.
 // Verinin nerede saklandığını bilmez (load/persist) ve işlemi yapan kişiyi (actor) parametre olarak alır.
 // Tarayıcı demosu (src/demo/demoServer.js, localStorage) ve pilot sunucusu (server/, SQLite) aynı servisi kullanır.
+import { matchesSearch } from './search.js';
 import {
   normalizeTask,
   DEFAULT_NOTIFY_POLICY,
@@ -415,10 +416,9 @@ export function createWorkspaceService({
 
   /** Arşiv listesi: en yeni kapananlar önce, arama ve sayfalama ile */
   function archiveList(d, ws, actor, role, st, { q = '', offset = 0, limit = 50 } = {}) {
-    const needle = String(q).trim().toLocaleLowerCase('tr');
     const items = archiveAll(d, ws)
       .filter((t) => canAccessTask(t, st, actor, role))
-      .filter((t) => !needle || t.title.toLocaleLowerCase('tr').includes(needle) || (t.description || '').toLocaleLowerCase('tr').includes(needle))
+      .filter((t) => matchesSearch(q, t.title, t.description))
       .sort((a, b) => closedTime(b) - closedTime(a));
     const start = Math.max(0, Number(offset) || 0);
     const size = Math.min(Math.max(Number(limit) || 50, 1), 200);

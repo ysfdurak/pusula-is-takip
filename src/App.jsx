@@ -1,5 +1,6 @@
 import { BoardsPage } from './screens/BoardsPage.jsx';
 import { tMessage, LANG, setLang } from './i18n.js';
+import { matchesSearch } from './shared/search.js';
 import { apiFetch } from './lib/net.js';
 import { TaskListPage } from './screens/TaskListPage.jsx';
 import { TeamPage } from './screens/TeamPage.jsx';
@@ -1599,10 +1600,7 @@ export function App({ demo = false, preview = false }) {
         (statusFilter === 'all' || task.status === statusFilter) &&
         (assigneeFilter === 'all' || task.assignees.includes(assigneeFilter)) &&
         (projectFilter === 'all' || task.project === projectFilter) &&
-        [task.title, task.description, task.phase, ...task.assignees.map(memberName)]
-          .join(' ')
-          .toLocaleLowerCase('tr')
-          .includes(searchQuery.toLocaleLowerCase('tr')),
+        matchesSearch(searchQuery, task.title, task.description, task.phase, task.assignees.map(memberName)),
     )
     .sort(
       (a, b) => Number(isLate(b)) - Number(isLate(a)) || (a.dueAt || '9999').localeCompare(b.dueAt || '9999'),
@@ -1620,10 +1618,7 @@ export function App({ demo = false, preview = false }) {
       (dashboardProject === 'all' || task.project === dashboardProject),
   );
   let focusTasks = filterFocusTasks(focusPool, workspace, focusSettings, now, todayKey()).filter((task) =>
-    [task.title, task.description, ...task.assignees.map(memberName)]
-      .join(' ')
-      .toLocaleLowerCase('tr')
-      .includes(searchQuery.toLocaleLowerCase('tr')),
+    matchesSearch(searchQuery, task.title, task.description, task.assignees.map(memberName)),
   );
   let focusFilters = [
     ['all', 'Tümü'],
