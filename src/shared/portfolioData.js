@@ -68,6 +68,10 @@ export function shiftStateDates(state, days) {
   return copy;
 }
 
+// Demoda ziyaretçiye (alanın yöneticisi) atanan işler: Benim panom boş açılmasın (çok gözlü tarama M12).
+// Kaydırılmış tarihlerle: p59 gecikmiş, p10 ve p13 (devam ediyor) bugün teslim, p12'de açık engel var, p60 ileride.
+export const PORTFOLIO_GUEST_TASKS = ['p59', 'p10', 'p13', 'p12', 'p60'];
+
 /** createSampleData ile aynı biçim: tek çalışma alanı ('design'). Demo yöneticisi (DEMO_USERS[0]) ziyaretçiye dönüşür. */
 export function createPortfolioData(now = Date.now()) {
   const manager = DEMO_USERS[0];
@@ -78,7 +82,7 @@ export function createPortfolioData(now = Date.now()) {
     members: {
       design: [manager, PORTFOLIO_OWNER].map((m) => ({ ...m, active: 1, mail_enabled: 0, notify_self: 0 })),
     },
-    states: { design: shiftStateDates(portfolioState(), days) },
+    states: { design: guestTasks(shiftStateDates(portfolioState(), days), manager.email) },
     revisions: { design: 1 },
     policies: { design: DEFAULT_NOTIFY_POLICY },
     notifications: [],
@@ -86,6 +90,12 @@ export function createPortfolioData(now = Date.now()) {
     activities: [],
     times: [],
   };
+}
+
+function guestTasks(state, email) {
+  const ids = new Set(PORTFOLIO_GUEST_TASKS);
+  for (const task of state.tasks) if (ids.has(task.id)) Object.assign(task, { assignees: [email], assignee: email });
+  return state;
 }
 
 export const PORTFOLIO_NAME = PORTFOLIO.name;

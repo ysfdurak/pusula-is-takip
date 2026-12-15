@@ -116,3 +116,19 @@ test('demo alanı açılırken arşiv kuralı o alan ve açılış anıyla çağ
   assert.deepEqual(calls, [[id, now]]);
   st.close();
 });
+
+test('portföy demosu: Benim panom dolu açılır; ziyaretçide gecikmiş, bugün teslim ve engelli iş var (M12)', () => {
+  // Önceden 49 açık işin hepsi Yusuf Durak'taydı: "Benim panom 0", KPI'lar 0/0/0/0
+  const now = Date.parse('2026-12-15T09:00:00Z');
+  const trDay = (ms) => new Date(ms + 3 * 36e5).toISOString().slice(0, 10);
+  const st = store();
+  const id = createDemoSandboxes({ store: st, dataset: 'portfoy' }).create({ email: 'e@gmail.test', name: 'E' }, now);
+  const state = st.load().states[id];
+  const mine = state.tasks.filter((t) => t.assignees.includes('e@gmail.test') && !['done', 'cancelled'].includes(t.status));
+  assert.ok(mine.length >= 4 && mine.length <= 6, `ziyaretçinin ${mine.length} açık işi var`);
+  assert.ok(mine.some((t) => Date.parse(t.dueAt) < now), 'gecikmiş iş yok');
+  assert.ok(mine.some((t) => trDay(Date.parse(t.dueAt)) === trDay(now)), 'bugün teslim iş yok');
+  assert.ok(mine.some((t) => state.blockers.some((b) => b.task === t.id && !b.resolved)), 'engelli iş yok');
+  assert.ok(state.tasks.filter((t) => t.assignees.includes(PORTFOLIO_OWNER.email)).length > 50, 'işlerin çoğu Yusuf Durak\'ta kalır');
+  st.close();
+});
