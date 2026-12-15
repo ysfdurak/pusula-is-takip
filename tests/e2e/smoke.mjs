@@ -54,6 +54,10 @@ try {
     await d.click(`.sidebar nav button:has-text("${name}")`);
     check((await d.innerText('.content')).length > 50, `${name} ekranı açılıyor`);
   }
+  // Çok gözlü tarama M28: ekip kartı ekip yöneticisine "Yönetici" diyordu; aynı sözcük çalışma alanı rolü (alan yöneticisi)
+  await d.click('.sidebar nav button:has-text("Ekipler")');
+  const teamText = await d.innerText('.team-hub-grid');
+  check(teamText.includes('Ekip yöneticisi:') && !/·\s*Yönetici:/.test(teamText), 'Ekip kartı lideri "Ekip yöneticisi" diye yazar, alan rolüyle karışmaz (M28)');
   const roleSelect = d.locator('select:has(option:text("Selin Aydın · Görüntüleyici"))');
   await roleSelect.selectOption({ label: 'Selin Aydın · Görüntüleyici' });
   await d.click('.sidebar nav button:has-text("Benim panom")');
