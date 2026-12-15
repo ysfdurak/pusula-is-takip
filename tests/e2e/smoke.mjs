@@ -129,6 +129,28 @@ try {
   check(found.includes('Sabah sevkiyat kontrolü'), 'Genel arama Türkçe harf katlar: "SEVKIYAT KONTROLU" → "Sabah sevkiyat kontrolü" (M24)');
   await d.keyboard.press('Escape');
   await d.waitForSelector('.modal', { state: 'detached', timeout: 3000 }).catch(() => {});
+  // M11: "Bağlı iş" projeden bağımsız, kapanmış/iptal işler dahil düz listeydi; uyumsuz seçim 400 ile dönüyordu
+  await d.click('.sidebar button.more-nav');
+  await d.click('.secondary-nav button:has-text("Engeller")');
+  await d.click('.content button:has-text("Engel ekle")');
+  await d.selectOption('.modal select[name="project"]', { label: 'Vardiya iyileştirme' });
+  const options = async () => (await d.locator('.modal select[name="task"] option').allInnerTexts()).filter((t) => !/İş seç/.test(t));
+  const listed = await options();
+  check(listed.length === 2 && listed.includes('Raf etiketlerini yenile') && !listed.some((t) => /Dünkü sevkiyat|Saha düzeni|Sabah sevkiyat/.test(t)),
+    `Bağlı iş yalnız seçilen projenin açık işleri (${listed.join(' | ')}) (M11)`);
+  await d.fill('.modal input[aria-label="Bağlı işi ara"]', 'ETIKET');
+  check(JSON.stringify(await options()) === '["Raf etiketlerini yenile"]', 'Bağlı iş aranabilir, Türkçe harf katlanır (M11)');
+  await d.fill('.modal input[name="title"]', 'Etiket yazıcısı bekleniyor');
+  await d.selectOption('.modal select[name="task"]', { label: 'Raf etiketlerini yenile' });
+  await d.click('.modal button[type="submit"]');
+  await d.waitForSelector('.modal', { state: 'detached', timeout: 5000 }).catch(() => {});
+  check(!(await d.locator('.modal').count()) && (await d.isVisible('text=Etiket yazıcısı bekleniyor')), 'Engel seçilen projedeki işe bağlanıp kaydedilir (M11)');
+  await d.click('.sidebar nav button:has-text("İş listesi")');
+  await d.click('text=Eksik koli bildirimlerini tamamla');
+  await d.click('.task-drawer button:has-text("Engel bildir")');
+  check(await d.locator('.modal select:near(:text("Proje"))').first().isDisabled(), 'İşten açılan engelde Proje işin projesine kilitli (M11)');
+  await d.click('.modal button[aria-label="Formu kapat"]');
+  await d.keyboard.press('Escape');
   const roleSelect = d.locator('select:has(option:text("Selin Aydın · Görüntüleyici"))');
   await roleSelect.selectOption({ label: 'Selin Aydın · Görüntüleyici' });
   await d.click('.sidebar nav button:has-text("Benim panom")');

@@ -17,3 +17,20 @@ test('başlangıç termin sonrasıysa ileti formdaki alan adlarını kullanır (
   });
   assert.equal(validateStructure(state), 'Termin başlangıçtan önce olamaz.');
 });
+
+test('engel iletileri gerçek kuralı söyler: proje uyuşmazlığı ve tamamlanmış işe yeni engel (M11)', () => {
+  const base = normalizeState({
+    projects: ['a', 'b'].map((id) => ({ id, name: id, goal: '', scope: '', excluded: '', date: '' })),
+    tasks: [
+      { id: 'bitti', title: 'Biten', status: 'done', project: 'a', completedAt: '2026-12-01T10:00:00Z', requireApproval: false },
+      { id: 'acik', title: 'Açık', status: 'todo', project: 'a', requireApproval: false },
+    ],
+  });
+  const withBlocker = (blocker) => ({ ...base, blockers: [{ id: 'e', title: 'Engel', owner: '', resolved: false, ...blocker }] });
+  assert.equal(validateStructure(withBlocker({ project: 'b', task: 'acik' }), { current: base }), 'Bağlı iş seçilen projede olmalı.');
+  assert.equal(validateStructure(withBlocker({ project: 'a', task: 'bitti' }), { current: base }), 'Tamamlanmış işe açık engel bağlanamaz.');
+  // İşi tamamlarken açık engel: eski ileti yerinde
+  const open = withBlocker({ project: 'a', task: 'acik' });
+  const closing = { ...open, tasks: open.tasks.map((t) => (t.id === 'acik' ? { ...t, status: 'done' } : t)) };
+  assert.equal(validateStructure(closing, { current: open }), 'Göreve bağlı açık engeli önce çözün.');
+});

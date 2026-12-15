@@ -77,11 +77,11 @@ test('yapı denetimi: değişmeyen eski engel yeni kaydı kilitlemez; yeni engel
   assert.equal(validateStructure(base, { current: base }), null);
   // Yeni ya da değişen engel hâlâ denetlenir
   const changed = { ...base, blockers: [{ ...base.blockers[0], title: 'Değişti' }] };
-  assert.equal(validateStructure(changed, { current: base }), 'Engel görevi aynı projede olmalı.');
-  assert.equal(validateStructure(changed, { current: base, archivedTasks: [{ id: 'arsivde', project: 'baska' }] }), 'Engel görevi aynı projede olmalı.');
+  assert.equal(validateStructure(changed, { current: base }), 'Bağlı iş seçilen projede olmalı.');
+  assert.equal(validateStructure(changed, { current: base, archivedTasks: [{ id: 'arsivde', project: 'baska' }] }), 'Bağlı iş seçilen projede olmalı.');
   // Bağlı iş başka projeye taşınırsa değişmemiş engel de denetlenir
   const linked = normalizeState({ ...base, projects: [...base.projects, { id: 'q', name: 'Q', goal: '', scope: '', excluded: '', date: '' }],
     blockers: [{ ...base.blockers[0], task: 't1' }] });
   const moved = { ...linked, tasks: [{ ...linked.tasks[0], project: 'q' }] };
-  assert.equal(validateStructure(moved, { current: linked }), 'Engel görevi aynı projede olmalı.');
+  assert.equal(validateStructure(moved, { current: linked }), 'Bağlı iş seçilen projede olmalı.');
 });

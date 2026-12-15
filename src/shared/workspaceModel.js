@@ -276,11 +276,16 @@ export function validateStructure(state, { current = null, archivedTasks = [] } 
     if (task.status === 'done' && task.requireApproval && (!task.criteria.trim() || !task.verified)) {
       return 'Tamamlamak için kabul ölçütü yazın ve doğrulayın.';
     }
-    if (
-      task.status === 'done' &&
-      state.blockers.some((blocker) => blocker.task === task.id && !blocker.resolved)
-    ) {
-      return 'Göreve bağlı açık engeli önce çözün.';
+    let openBlocker =
+      task.status === 'done' && state.blockers.find((blocker) => blocker.task === task.id && !blocker.resolved);
+    if (openBlocker) {
+      // Yeni ya da değişen engel tamamlanmış işe bağlanıyorsa sorun engelde, işte değil (M11)
+      let before = current?.blockers?.find((blocker) => blocker.id === openBlocker.id);
+      let blockerChanged = current && JSON.stringify(before) !== JSON.stringify(openBlocker);
+      let wasDone = current?.tasks?.find((previous) => previous.id === task.id)?.status === 'done';
+      return blockerChanged && wasDone
+        ? 'Tamamlanmış işe açık engel bağlanamaz.'
+        : 'Göreve bağlı açık engeli önce çözün.';
     }
   }
   let archivedById = new Map(archivedTasks.map((task) => [task.id, task]));
@@ -291,7 +296,7 @@ export function validateStructure(state, { current = null, archivedTasks = [] } 
     // Değişmemiş engelin bağlı işi bulunamıyorsa (eski kayıt) bu kayıt kilitlenmez; bulunuyorsa proje yine denetlenir
     if (!linked && savedBlockers.get(blocker.id) === JSON.stringify(blocker)) continue;
     if (!linked || linked.project !== blocker.project) {
-      return 'Engel görevi aynı projede olmalı.';
+      return 'Bağlı iş seçilen projede olmalı.';
     }
   }
   return null;

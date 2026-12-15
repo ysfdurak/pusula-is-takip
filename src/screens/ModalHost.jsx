@@ -24,6 +24,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useApp } from '../AppContext.js';
+import { matchesSearch } from '../shared/search.js';
 
 /** Yeni işte, Başlangıç elle değiştirilmediyse başlangıcı termine uydurur (M21). */
 const withAutoStart = (modal, item) =>
@@ -63,6 +64,8 @@ export function ModalHost() {
     withDueDate,
     workspace,
   } = useApp();
+  // İşten açılan yeni engel o işin projesinde kalır (M11)
+  const blockerLocked = modal.type === 'blocker' && !modal.item.id && !!modal.item.task;
   return (
     <div
       className="modal-overlay"
@@ -1205,9 +1208,23 @@ export function ModalHost() {
                 <label className="form-label">
                   Proje
                   <select
-                    name="project"
-                    defaultValue={modal.item.project || ''}
+                    name={blockerLocked ? undefined : 'project'}
+                    value={modal.item.project || ''}
                     required={modal.type === 'decision'}
+                    disabled={blockerLocked}
+                    onChange={(event) => {
+                      const project = event.target.value;
+                      const linked = workspace.tasks.find((task) => task.id === modal.item.task);
+                      setModal({
+                        ...modal,
+                        item: {
+                          ...modal.item,
+                          project,
+                          // Başka projedeki bağlı iş seçili kalmaz (M11)
+                          task: linked && (linked.project || '') !== project ? '' : modal.item.task,
+                        },
+                      });
+                    }}
                   >
                     <option value="">{modal.type === 'decision' ? 'Proje seç' : 'Günlük operasyon'}</option>
                     {workspace.projects.map((project) => (
@@ -1216,6 +1233,12 @@ export function ModalHost() {
                       </option>
                     ))}
                   </select>
+                  {blockerLocked && (
+                    <>
+                      <input type="hidden" name="project" value={modal.item.project || ''} />
+                      <small>İşten açılan engel o işin projesinde kalır.</small>
+                    </>
+                  )}
                 </label>
                 {inputField(
                   modal.type === 'decision' ? 'Alınan karar' : 'Engel / beklenen bilgi',
@@ -1232,20 +1255,60 @@ export function ModalHost() {
                 ) : (
                   <>
                     {inputField('Çözüm sorumlusu', 'owner', 'text', modal.item.owner)}
-                    <label className="form-label">
-                      Bağlı iş
-                      <select name="task" defaultValue={modal.item.task || ''}>
-                        <option value="">İş seç (isteğe bağlı)</option>
-                        {modal.item.task && !workspace.tasks.some((task) => task.id === modal.item.task) && (
-                          <option value={modal.item.task}>Arşivdeki bağlı iş</option>
-                        )}
-                        {workspace.tasks.map((task) => (
-                          <option value={task.id} key={task.id}>
-                            {task.title}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    {(() => {
+                      // Bağlı iş: yalnız seçilen projenin açık işleri, aranabilir; kayıtlı bağ (kapanmış ya da
+                      // arşivdeki iş) listede kalır ki düzenlemede kaybolmasın (çok gözlü tarama M11)
+                      const project = modal.item.project || '';
+                      const linked = workspace.tasks.find((task) => task.id === modal.item.task);
+                      const choices = workspace.tasks.filter(
+                        (task) =>
+                          (task.project || '') === project &&
+                          !['done', 'cancelled'].includes(task.status) &&
+                          task.id !== modal.item.task &&
+                          matchesSearch(modal.taskQuery || '', task.title),
+                      );
+                      return (
+                        <div className="form-label">
+                          <label htmlFor="blocker-task">Bağlı iş</label>
+                          <input
+                            type="search"
+                            aria-label="Bağlı işi ara"
+                            placeholder="İş adıyla ara…"
+                            value={modal.taskQuery || ''}
+                            onChange={(event) => setModal({ ...modal, taskQuery: event.target.value })}
+                          />
+                          <select
+                            id="blocker-task"
+                            name="task"
+                            value={modal.item.task || ''}
+                            onChange={(event) =>
+                              setModal({ ...modal, item: { ...modal.item, task: event.target.value } })
+                            }
+                          >
+                            <option value="">İş seç (isteğe bağlı)</option>
+                            {modal.item.task && !linked && (
+                              <option value={modal.item.task}>Arşivdeki bağlı iş</option>
+                            )}
+                            {linked && (
+                              <option value={linked.id}>
+                                {linked.title}
+                                {linked.status === 'done' ? ' (tamamlandı)' : linked.status === 'cancelled' ? ' (iptal)' : ''}
+                              </option>
+                            )}
+                            {choices.map((task) => (
+                              <option value={task.id} key={task.id}>
+                                {task.title}
+                              </option>
+                            ))}
+                          </select>
+                          <small>
+                            {choices.length
+                              ? `Seçilen projenin açık işleri (${choices.length}).`
+                              : 'Bu projede aramaya uyan açık iş yok.'}
+                          </small>
+                        </div>
+                      );
+                    })()}
                     <label className="check-label">
                       <input type="checkbox" name="resolved" defaultChecked={modal.item.resolved} />
                       {' Engel çözüldü'}
