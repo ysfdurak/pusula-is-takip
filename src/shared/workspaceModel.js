@@ -10,6 +10,9 @@ const utcTimestamp = z
   .max(40)
   .refine((e) => !e || (!Number.isNaN(Date.parse(e)) && /Z$/.test(e)), 'Geçerli UTC zamanı gerekli.');
 
+/** Planlanan toplam emek üst sınırı (kişi-dakika, 100 gün); form ve şema aynı sınırı kullanır. */
+export const MAX_ESTIMATED_MINUTES = 144e3;
+
 export const taskSchema = z.object({
   id: idString,
   teamId: z.string().max(100).default(''),
@@ -29,7 +32,7 @@ export const taskSchema = z.object({
   plannedStart: utcTimestamp.default(''),
   dueAt: utcTimestamp.default(''),
   phase: longText.default('Operasyon'),
-  estimatedMinutes: z.number().int().min(0).max(144e3).default(0),
+  estimatedMinutes: z.number().int().min(0).max(MAX_ESTIMATED_MINUTES).default(0),
   checklist: z
     .array(
       z.object({

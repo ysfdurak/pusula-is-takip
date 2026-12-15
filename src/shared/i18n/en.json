@@ -1,4 +1,5 @@
 {
+ "0 ile 144.000 dakika (100 gün) arasında tam sayı.": "A whole number from 0 to 144,000 minutes (100 days).",
  "\nTermin: ": "Due: ",
  " — süre senin adına kaydedilir.": " — the time is logged in your name.",
  " · Başlangıç bugün": " · Starts today",
@@ -885,6 +886,7 @@
  "Pilot önizlemesi": "Pilot preview",
  "Planlama": "Planning",
  "Planlanan toplam emek (kişi-dakika, isteğe bağlı)": "Planned total effort (person-minutes, optional)",
+ "Planlanan toplam emek 0 ile 144.000 dakika arasında tam sayı olmalı.": "Planned total effort must be a whole number between 0 and 144,000 minutes.",
  "Planlanan toplam emek: ": "Planned total effort: ",
  "Planlı ilerliyor": "On track",
  "Proje": "Project",

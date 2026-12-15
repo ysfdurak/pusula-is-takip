@@ -65,6 +65,7 @@ import {
 import {
   DEFAULT_NOTIFY_POLICY,
   EMPTY_STATE,
+  MAX_ESTIMATED_MINUTES,
   poolTasks,
   taskFromTemplate,
   taskSchema,
@@ -1361,6 +1362,12 @@ export function App({ demo = false, preview = false }) {
           requireApproval: form.get('requireApproval') === 'on',
           depends: form.getAll('depends').map(String),
         };
+        if (!Number.isInteger(a.estimatedMinutes) || a.estimatedMinutes < 0 || a.estimatedMinutes > MAX_ESTIMATED_MINUTES) {
+          let estimateInput = formElement.querySelector('[name="estimatedMinutes"]');
+          estimateInput?.closest('details')?.setAttribute('open', '');
+          estimateInput?.focus();
+          throw Error('Planlanan toplam emek 0 ile 144.000 dakika arasında tam sayı olmalı.');
+        }
         if (a.plannedStart && a.dueAt && Date.parse(a.plannedStart) > Date.parse(a.dueAt)) {
           let startInput = formElement.querySelector('[name="plannedStart"]');
           startInput?.closest('details')?.setAttribute('open', '');

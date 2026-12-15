@@ -94,6 +94,24 @@ try {
   const startFocused = await d.evaluate(() => document.activeElement?.getAttribute('name') === 'plannedStart' && document.activeElement.closest('details').open);
   check(/^Termin, başlangıç tarihinden/.test(startError) && startFocused, `Başlangıç termin sonrası: ileti alan adlarıyla, Başlangıç açık ve odakta (${startError}) (M21)`);
   await d.click('.modal button[aria-label="Formu kapat"]');
+  // M22: tahmini emek -30 ve 99 999 999 kabul ediliyor, kayıtta yalnız "İstek işlenemedi." çıkıyordu
+  for (const bad of ['-30', '99999999']) {
+    await d.click('.content button.primary:has-text("Yeni iş")');
+    await d.fill('.modal input[name="title"]', 'Tahmin denemesi');
+    await d.click('.modal summary:has-text("Diğer seçenekler")');
+    await d.fill('.modal input[name="estimatedMinutes"]', bad);
+    await d.click('.modal summary:has-text("Diğer seçenekler")');
+    await d.click('.modal button[type="submit"]');
+    await d.waitForTimeout(300);
+    const field = d.locator('.modal input[name="estimatedMinutes"]');
+    const state = (await field.count())
+      ? await field.evaluate((el) => ({ valid: el.validity.valid, visible: !!el.closest('details')?.open, focused: document.activeElement === el }))
+      : { valid: true };
+    const banner = (await d.locator('.modal .error-banner').count()) ? await d.innerText('.modal .error-banner') : '';
+    check(!state.valid && state.visible && state.focused && !/İstek işlenemedi/.test(banner),
+      `Tahmini emek ${bad}: alan geçersiz, görünür ve odakta; genel hata yok ${JSON.stringify(state)} ${banner} (M22)`);
+    if (await d.locator('.modal').count()) await d.click('.modal button[aria-label="Formu kapat"]');
+  }
   const roleSelect = d.locator('select:has(option:text("Selin Aydın · Görüntüleyici"))');
   await roleSelect.selectOption({ label: 'Selin Aydın · Görüntüleyici' });
   await d.click('.sidebar nav button:has-text("Benim panom")');

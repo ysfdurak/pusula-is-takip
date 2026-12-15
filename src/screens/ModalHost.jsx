@@ -9,7 +9,7 @@ import { trapFocus } from '../lib/focusTrap.js';
 import { formatDateTime, fromDateTimeInput, toDateTimeInput } from '../lib/format.js';
 import { PRIORITY_LABELS, TASK_STATUS_LABELS } from '../lib/labels.js';
 import { autoStartFor, completionIssues, taskObstacles } from '../lib/taskViews.js';
-import { WAITING_REASON_LABELS, taskTeamIds } from '../shared/workspaceModel.js';
+import { MAX_ESTIMATED_MINUTES, WAITING_REASON_LABELS, taskTeamIds } from '../shared/workspaceModel.js';
 import {
   ArrowUpRightIcon,
   CheckIcon,
@@ -1000,12 +1000,20 @@ export function ModalHost() {
                     </label>
                     {inputField('Bölüm / operasyon', 'phase', 'text', modal.item.phase)}
                   </div>
-                  {inputField(
-                    'Planlanan toplam emek (kişi-dakika, isteğe bağlı)',
-                    'estimatedMinutes',
-                    'number',
-                    String(modal.item.estimatedMinutes || ''),
-                  )}
+                  <label className="form-label">
+                    Planlanan toplam emek (kişi-dakika, isteğe bağlı)
+                    <input
+                      name="estimatedMinutes"
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      max={MAX_ESTIMATED_MINUTES}
+                      step="1"
+                      defaultValue={String(modal.item.estimatedMinutes || '')}
+                      onInvalid={(event) => event.currentTarget.closest('details')?.setAttribute('open', '')}
+                    />
+                    <small>0 ile 144.000 dakika (100 gün) arasında tam sayı.</small>
+                  </label>
                   <p className="form-footnote">
                     Ortak işte toplam tahmin, iş dağılımı görünümünde sorumlular arasında eşit bölünür.
                   </p>
