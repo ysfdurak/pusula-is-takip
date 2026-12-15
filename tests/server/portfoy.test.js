@@ -132,3 +132,12 @@ test('portföy demosu: Benim panom dolu açılır; ziyaretçide gecikmiş, bugü
   assert.ok(state.tasks.filter((t) => t.assignees.includes(PORTFOLIO_OWNER.email)).length > 50, 'işlerin çoğu Yusuf Durak\'ta kalır');
   st.close();
 });
+
+test('portföy demosu: açıklamalarda yazım notu ("Tarih yaklaşıktır", "Termin geriye dönük verildi") yok; kaynakta durur (M15)', async () => {
+  const { createPortfolioData, portfolioState } = await import('../../src/shared/portfolioData.js');
+  const demoTasks = createPortfolioData(Date.parse('2026-12-15T09:00:00+03:00')).states.design.tasks;
+  const notes = /Tarih yaklaşıktır|tarih yaklaşıktır|Termin geriye dönük verildi/;
+  assert.deepEqual(demoTasks.filter((t) => notes.test(t.description)).map((t) => t.id), []);
+  assert.ok(demoTasks.every((t) => t.description === t.description.trim()));
+  assert.ok(portfolioState().tasks.some((t) => notes.test(t.description)), 'kendi hesaba yükleme notları korur');
+});

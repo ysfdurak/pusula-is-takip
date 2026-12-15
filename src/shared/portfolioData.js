@@ -68,6 +68,12 @@ export function shiftStateDates(state, days) {
   return copy;
 }
 
+// Veri setindeki yazım notları ("Tarih yaklaşıktır: …", "Termin geriye dönük verildi: …") kaynağın kaydı içindir;
+// tarihleri kaydırılan demoda ziyaretçiye iç not gibi görünüyordu (çok gözlü tarama M15). Kendi hesaba yüklemede kalır.
+const AUTHORING_NOTE = /(?:^|\n\n)(?:Gerçek tarihi kayıtlı değil; t|T)arih yaklaşıktır:[^\n]*|(?:^|\n\n)Termin geriye dönük verildi:[^\n]*/g;
+/** Açıklamadan yazım notlarını çıkarır */
+export const withoutAuthoringNotes = (text) => String(text || '').replace(AUTHORING_NOTE, '').trim();
+
 // Demoda ziyaretçiye (alanın yöneticisi) atanan işler: Benim panom boş açılmasın (çok gözlü tarama M12).
 // Kaydırılmış tarihlerle: p59 gecikmiş, p10 ve p13 (devam ediyor) bugün teslim, p12'de açık engel var, p60 ileride.
 export const PORTFOLIO_GUEST_TASKS = ['p59', 'p10', 'p13', 'p12', 'p60'];
@@ -82,7 +88,7 @@ export function createPortfolioData(now = Date.now()) {
     members: {
       design: [manager, PORTFOLIO_OWNER].map((m) => ({ ...m, active: 1, mail_enabled: 0, notify_self: 0 })),
     },
-    states: { design: guestTasks(shiftStateDates(portfolioState(), days), manager.email) },
+    states: { design: guestTasks(cleanNotes(shiftStateDates(portfolioState(), days)), manager.email) },
     revisions: { design: 1 },
     policies: { design: DEFAULT_NOTIFY_POLICY },
     notifications: [],
@@ -90,6 +96,11 @@ export function createPortfolioData(now = Date.now()) {
     activities: [],
     times: [],
   };
+}
+
+function cleanNotes(state) {
+  for (const task of state.tasks) task.description = withoutAuthoringNotes(task.description);
+  return state;
 }
 
 function guestTasks(state, email) {
