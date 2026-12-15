@@ -37,6 +37,9 @@ try {
   await d.goto(`${base}/`);
   await d.waitForSelector('text=Bugün benim gündemim', { timeout: 10000 });
   check(true, 'Uygulama açılıyor ve Benim panom görünüyor');
+  // M63: derlenmiş sayfada iki farklı CSP etiketi vardı (geliştirme etiketi + derleme etiketi)
+  const cspMetas = await d.$$eval('meta[http-equiv="Content-Security-Policy"]', (ms) => ms.map((m) => m.content));
+  check(cspMetas.length === 1 && cspMetas[0].startsWith("default-src 'none'"), `Sayfada tek CSP etiketi var (${cspMetas.length}) (M63)`);
   const title = `Duman testi ${Date.now()}`;
   await d.fill('input[placeholder^="Ne yapılacak?"]', title);
   await d.keyboard.press('Enter');

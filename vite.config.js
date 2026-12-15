@@ -31,7 +31,10 @@ export default defineConfig(({ mode }) => {
         apply: 'build',
         transformIndexHtml(html) {
           const meta = `<meta http-equiv="Content-Security-Policy" content="${csp(pilot ? "'self'" : "'none'", pilot ? "'self'" : "'none'")}" />`;
+          // Kaynaktaki geliştirme CSP'si derlemede çıkarılır: sayfada iki farklı CSP etiketi kalıyordu (M63).
+          // Derleme etiketi her yönergede ondan sıkı olduğu için etkili politika değişmez.
           return html
+            .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\s*/, '')
             .replace('<title>', `${meta}\n    <title>`)
             .replace('İnternetsiz Tasarım Demosu', pilot ? 'Pilot' : preview ? 'Pilot Önizlemesi' : 'İnternetsiz Tasarım Demosu');
         },
