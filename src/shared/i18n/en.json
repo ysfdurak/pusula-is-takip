@@ -1,4 +1,5 @@
 {
+ "Tekrarlanan işte termin zorunlu: sonraki tekrar buna göre açılır.": "A recurring task needs a due date: the next one is opened from it.",
  "0 ile 144.000 dakika (100 gün) arasında tam sayı.": "A whole number from 0 to 144,000 minutes (100 days).",
  "\nTermin: ": "Due: ",
  " — süre senin adına kaydedilir.": " — the time is logged in your name.",

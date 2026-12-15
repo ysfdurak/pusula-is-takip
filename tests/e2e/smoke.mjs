@@ -112,6 +112,16 @@ try {
       `Tahmini emek ${bad}: alan geçersiz, görünür ve odakta; genel hata yok ${JSON.stringify(state)} ${banner} (M22)`);
     if (await d.locator('.modal').count()) await d.click('.modal button[aria-label="Formu kapat"]');
   }
+  // M60: "Her gün" tekrarında termin "isteğe bağlı / Terminsiz de kaydedebilirsin" diyordu, kayıt sonra reddediliyordu
+  await d.click('.content button.primary:has-text("Yeni iş")');
+  await d.fill('.modal input[name="title"]', 'Her gün tekrarlanan iş');
+  await d.fill('.modal input[name="dueAt"]', '');
+  await d.selectOption('.modal select[name="recurrence"]', 'daily');
+  const dueLabel = await d.innerText('.modal .form-due label:has(input[name="dueAt"])');
+  const dueRequired = await d.locator('.modal input[name="dueAt"]').evaluate((el) => el.required);
+  check(/zorunlu/.test(dueLabel) && !/isteğe bağlı|Terminsiz de/.test(dueLabel) && dueRequired && !(await d.locator('.modal button:has-text("Termini kaldır")').count()),
+    `Tekrarlanan işte termin "zorunlu" yazar ve alan zorunlu (${dueLabel.replace(/\s+/g, ' ')}) (M60)`);
+  await d.click('.modal button[aria-label="Formu kapat"]');
   const roleSelect = d.locator('select:has(option:text("Selin Aydın · Görüntüleyici"))');
   await roleSelect.selectOption({ label: 'Selin Aydın · Görüntüleyici' });
   await d.click('.sidebar nav button:has-text("Benim panom")');

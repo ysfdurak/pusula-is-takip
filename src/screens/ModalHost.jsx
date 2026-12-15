@@ -865,7 +865,7 @@ export function ModalHost() {
                   <label className="form-label">
                     {'Termin '}
                     <span className="optional">
-                      {workspace.workRules.dueRequired ? 'zorunlu' : 'isteğe bağlı'}
+                      {workspace.workRules.dueRequired || modal.item.recurrence ? 'zorunlu' : 'isteğe bağlı'}
                     </span>
                     <input
                       type="datetime-local"
@@ -873,7 +873,7 @@ export function ModalHost() {
                       value={toDateTimeInput(
                         modal.item.dueAt || (modal.item.date ? modal.item.date + 'T20:59:59Z' : ''),
                       )}
-                      required={workspace.workRules.dueRequired}
+                      required={workspace.workRules.dueRequired || !!modal.item.recurrence}
                       onChange={(event) =>
                         setModal({
                           ...modal,
@@ -888,7 +888,9 @@ export function ModalHost() {
                     <small>
                       {workspace.workRules.maxDurationDays
                         ? 'En fazla ' + workspace.workRules.maxDurationDays + ' takvim günü.'
-                        : 'Terminsiz de kaydedebilirsin.'}
+                        : modal.item.recurrence
+                          ? 'Tekrarlanan işte termin zorunlu: sonraki tekrar buna göre açılır.'
+                          : 'Terminsiz de kaydedebilirsin.'}
                     </small>
                   </label>
                   <label className="form-label">
@@ -916,7 +918,7 @@ export function ModalHost() {
                   </label>
                 </div>
                 <DateShortcuts
-                  required={workspace.workRules.dueRequired}
+                  required={workspace.workRules.dueRequired || !!modal.item.recurrence}
                   allowed={(e) => isScheduleValid(modal.item, e)}
                   onSelect={(e) =>
                     setModal({
