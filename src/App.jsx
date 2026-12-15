@@ -2187,6 +2187,21 @@ export function App({ demo = false, preview = false }) {
                   {'Çalışma alanı ekle '}
                   <PlusIcon size={14} />
                 </button>
+                {/* Telefonda kenar çubuğu yok: dil ve çıkış bu menüde (çok gözlü tarama M27) */}
+                <button
+                  type="button"
+                  lang={LANG === 'en' ? 'tr' : 'en'}
+                  onClick={() => setLang(LANG === 'en' ? 'tr' : 'en', page)}
+                >
+                  {LANG === 'en' ? 'Türkçe' : 'English'}
+                  <ChevronRightIcon size={14} />
+                </button>
+                {!demo && (
+                  <a href="/auth/logout">
+                    Oturumu kapat
+                    <LogOutIcon size={14} />
+                  </a>
+                )}
               </div>
             )}
             <main className={'content ' + (page === 'mine' && focusView !== 'board' ? 'personal-focus' : '')}>

@@ -51,6 +51,14 @@ async function run(name, viewport, lang) {
   });
   check(tasks > 0, `${name}: örnek verili alan açıldı (${tasks} iş)`);
   check(!(await page.locator('a[href="/oauth/baglantilar"]').count()), `${name}: Claude bağlantısı görünmez`);
+  if (viewport.width < 500) {
+    // Çok gözlü tarama M27: telefonda dil düğmesi ve çıkış hiçbir yerde yoktu (kenar çubuğu gizli)
+    await page.getByRole('button', { name: 'Diğer araçlar ve ayarlar' }).click();
+    const menu = page.locator('.mobile-more');
+    check(await menu.getByRole('button', { name: 'English' }).isVisible() && await menu.getByRole('link', { name: 'Oturumu kapat' }).isVisible(),
+      `${name}: menüde dil düğmesi ve "Oturumu kapat" var (M27)`);
+    await page.keyboard.press('Escape');
+  }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check(overflow <= 1, `${name}: yatay taşma yok (${overflow} px)`);
   if (shots) await page.screenshot({ path: join(shots, `${name}-alan.png`) });

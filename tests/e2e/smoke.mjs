@@ -172,6 +172,8 @@ try {
   const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(overflow <= 1, 'Telefonda yatay taşma yok');
   check(await m.isVisible('.bottom-nav'), 'Telefonda alt menü görünüyor');
+  await m.click('button[aria-label="Diğer araçlar ve ayarlar"]');
+  check(await m.isVisible('.mobile-more button:has-text("English")'), 'Telefon menüsünde dil düğmesi var (M27)');
 } catch (e) {
   check(false, `Beklenmeyen hata: ${e.message}`);
 } finally {
