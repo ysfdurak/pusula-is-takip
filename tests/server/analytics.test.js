@@ -117,6 +117,57 @@ test('geri bildirim: puan ve metin kuralları; e-posta yalnızca izinle; herkes 
   assert.equal(summary.geriBildirim.ortalamaPuan, 4.5);
 });
 
+test('misafir geri bildirimi: teknik adres kaydedilmez, cevap için gerçek adres istenir; eski kayıttaki teknik adres gösterilmez', async () => {
+  const s = await start();
+  const r = await fetch(s.base + '/demo/misafir', { method: 'POST', headers: { Origin: s.base }, redirect: 'manual' });
+  const misafir = r.headers.get('set-cookie').split(';')[0];
+  for (const contactEmail of [undefined, '', 'bozuk', 'misafir-1@misafir.example.test', 'a@b.co\nBcc: x@y.z']) {
+    const x = await s.post(misafir, '/api/feedback', { message: 'x', contact: true, contactEmail });
+    assert.equal(x.status, 400, String(contactEmail));
+    assert.match((await x.json()).error, /geçerli bir e-posta/);
+  }
+  assert.equal((await s.post(misafir, '/api/feedback', { message: 'bir', contact: true, contactEmail: ' gercek@ornek.test ' })).status, 200);
+  assert.equal((await s.post(misafir, '/api/feedback', { message: 'iki', contactEmail: 'izinsiz@ornek.test' })).status, 200);
+  // Hesabı olan kişide adres hesaptan gelir; istekle başkasının adresi yazılamaz
+  assert.equal((await s.post(await s.login(AYSE), '/api/feedback', { message: 'uc', contact: true, contactEmail: 'baskasi@ornek.test' })).status, 200);
+  assert.deepEqual(s.store.db.prepare('SELECT email FROM feedback ORDER BY id').all().map((f) => f.email), ['gercek@ornek.test', null, AYSE]);
+  s.store.db.prepare("UPDATE feedback SET email = 'misafir-abc@misafir.example.test' WHERE id = 1").run();
+  assert.ok(!JSON.stringify(s.app.analytics.summary()).includes('misafir.example.test'));
+});
+
+test('yeni geri bildirim haberi: yalnız puan/ekran/kanal gider; ayar yoksa istek yok; servis kapalıysa görüş yine kaydedilir', async () => {
+  const gelen = [];
+  const olcum = createServer(async (req, res) => {
+    let g = '';
+    for await (const p of req) g += p;
+    gelen.push({ yetki: req.headers.authorization, govde: JSON.parse(g) });
+    res.end('{}');
+  });
+  await new Promise((r) => olcum.listen(0, '127.0.0.1', r));
+  const ayar = { ISTATISTIK_OKUMA_ANAHTARI: 'o'.repeat(64), GERI_BILDIRIM_HABER_URL: `http://127.0.0.1:${olcum.address().port}/ic/geri-bildirim-haberi` };
+  const bekle = async (n) => { for (let i = 0; i < 100 && gelen.length < n; i++) await new Promise((r) => setTimeout(r, 20)); };
+  try {
+    const s = await start(ayar);
+    const ayse = await s.login(AYSE);
+    await s.post(ayse, '/api/feedback', { rating: 4, message: 'gizli metin', screen: 'archive', contact: true });
+    await bekle(1);
+    assert.deepEqual(gelen, [{ yetki: 'Bearer ' + 'o'.repeat(64), govde: { p: 'pusula', r: 4, s: 'archive', k: 'web', c: true } }]);
+    await (await s.mcp(AYSE)).callTool({ name: 'geri_bildirim_gonder', arguments: { metin: 'Claude içinden' } });
+    await bekle(2);
+    assert.deepEqual(gelen[1].govde, { p: 'pusula', r: null, s: 'claude', k: 'claude', c: false });
+    const ayarsiz = await start({ ISTATISTIK_OKUMA_ANAHTARI: 'o'.repeat(64) });
+    await ayarsiz.post(await ayarsiz.login(AYSE), '/api/feedback', { message: 'sessiz' });
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(gelen.length, 2);
+  } finally {
+    olcum.closeAllConnections();
+    await new Promise((r) => olcum.close(r));
+  }
+  const kapali = await start(ayar);
+  assert.equal((await kapali.post(await kapali.login(AYSE), '/api/feedback', { message: 'servis kapalı' })).status, 200);
+  assert.equal(kapali.app.analytics.summary().geriBildirim.adet, 1);
+});
+
 test('Claude kanalı: araç kullanımı ölçülür, geri bildirim Claude\'dan da gelir; istatistik aracı yalnızca yöneticide', async () => {
   const s = await start();
   await s.login(AYSE);

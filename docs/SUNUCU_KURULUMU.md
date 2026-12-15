@@ -179,9 +179,11 @@ Açık işlerin çoğunda termin yok; Pusula terminsiz açık işi olan projeyi 
 | İçerik yazılmaz | "İş oluşturdu" kaydedilir, işin adı kaydedilmez |
 | İş olayları sunucuda üretilir | Arayüz yalnızca ekran adlarını bildirebilir; "iş oluşturdu" gibi olayları uyduramaz |
 | Olaylar ve geri bildirim `ANALYTICS_RETENTION_DAYS` (varsayılan 180) gün sonra silinir | Veri süresiz tutulmaz |
-| Geri bildirimde e-posta yalnızca "bana dönebilirsiniz" işaretlenirse | Kişi açıkça izin vermedikçe geri bildirim anonimdir |
+| Geri bildirimde e-posta yalnızca "bana dönebilirsiniz" işaretlenirse | Kişi açıkça izin vermedikçe geri bildirim anonimdir. Girişsiz misafirin hesabı olmadığı için kutuyu işaretleyince adresi sorulur |
 
 **Ortak panelde görmek (25 Kasım 2026):** ysfdurak.com'un ortak ölçüm paneli (`olcum.ysfdurak.com/yonetim`) bu özeti sunucu içindeki ağdan `GET http://pusula:8080/ic/istatistik.json` ile okur ve öteki projelerle aynı tabloda gösterir. Ölçüm burada, Pusula'da yapılmaya devam eder; panel yalnız okur. Kapı: `ISTATISTIK_OKUMA_ANAHTARI` (en az 32 karakter, `kurulum-olcum.sh` üretir ve iki tarafa da yazar); boşsa uç kapalıdır. Caddy `/ic/*` yolunu dışarıya 404 döndürür. Geri bildirimdeki iletişim e-postası bu özete girmez.
+
+**Yeni görüş haberi (15 Aralık 2026):** Görüş gelince Pusula, ortak ölçüm servisine iç ağdan haber verir (`GERI_BILDIRIM_HABER_URL`; `kurulum-olcum.sh` yazar) ve telefona/e-postaya "Yeni geri bildirim · Pusula · 4/5 · ekran: archive" düşer. Görüşün metni ve e-posta adresi haberde yoktur, yukarıdaki sayfada okunur. Ayar boşsa (şirket kurulumu) hiçbir istek gitmez. Servis kapalıysa görüş yine kaydedilir.
 
 Geri bildirim düğmesi kenar çubuğunda ve **Ayarlar**'da (telefonda) durur; şirket kurulumunda da çalışır ama orada ölçüm yapılmaz. Gizlilik notuna şunu ekle: "Demo kullanımı takma kimlikle, içerik olmadan ve 180 gün süreyle ölçülür; üçüncü taraf analitik aracı ve çerezi kullanılmaz." Kişisel sitenin sayfa ziyaretleri için çerezsiz ve ücretsiz **Cloudflare Web Analytics** kullanılabilir (Cloudflare → Analytics & Logs → Web Analytics).
 

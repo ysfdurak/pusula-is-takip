@@ -1346,5 +1346,6 @@
  "Listede görünen işleri Excel dosyası olarak indir; arşivdekiler ayrı sayfada": "Download the tasks in the list as an Excel file; archived tasks go on a separate sheet",
  "Görebildiğin işleri (arşiv dahil), proje kayıtlarını, üyeleri, yorumları ve iş geçmişini JSON dosyası olarak indir.": "Download the tasks you can see (archive included), project records, members, comments and task history as a JSON file.",
  "Bir ekibi yönetecek kişiyi Ekipler'de, ekibin üyeleri arasından “Ekip yöneticisi” olarak seç. Alan yöneticiliği buradan değil, Pusula kurulum ayarından (PUSULA_ADMINS) verilir.": "To let someone run a team, pick them as “Team lead” in Teams. The workspace admin role is not given here but in the Pusula setup (PUSULA_ADMINS).",
- "Beklemede": "On hold"
+ "Beklemede": "On hold",
+ "Cevap için geçerli bir e-posta adresi yaz ya da kutunun işaretini kaldır.": "Enter a valid email address for the reply, or untick the box."
 }

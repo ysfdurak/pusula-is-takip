@@ -41,3 +41,9 @@ form gönderimini engellemesi.
 - **İş adı (M68):** En fazla 200 karakter. Kural şemada değil kayıtta: eski uzun adlı iş düzenlenebilir, adı kısaltılmaz.
 - **Yetki (M64):** Üye ekleme ve yetki seçimi yalnız alan yöneticisinde. Formdan ikinci bir alan yöneticisi atanamaz: bu rol `PUSULA_ADMINS` ile verilir ve listede olmayan yönetici her açılışta üyeye düşürülür. Tek ekibi yönetecek kişi için "Ekip yöneticisi" var.
 - **JSON dışa aktarımı:** Üyeler, yorumlar ve geçmiş eklendi; 1000'erlik sayfalarla okunur, kişinin göremediği işlerin kayıtları verilmez.
+
+## 2026-12-15 · Geri bildirim haberi
+
+- **Haber ortak servisten:** Pusula kendi e-posta/ntfy ayarını tutmaz, ortak ölçüm servisine iç ağdan haber verir. Neden: kanal, günlük sınır ve metin biçimi bütün projelerde tek yerde. Seçilmeyen: Pusula'dan doğrudan ntfy (ikinci ayar, ikinci sınır) ve servisin Pusula'yı düzenli yoklaması (gecikme, son okunanı saklama).
+- **Haberde metin yok:** ntfy dış servis; kişi görüşünü oraya göndermeye izin vermedi. Puan, ekran ve "cevap bekliyor" yeter.
+- **Misafirden adres yalnız cevap isterse:** kutu işaretlenmeden e-posta alanı görünmez.

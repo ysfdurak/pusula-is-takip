@@ -141,11 +141,27 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
   // Özet sayfa açılışta bir kez hesaplanır; derleme değişince kendiliğinden değişir. JSON-LD (veri bloğu) CSP'ye tabi değil.
   const betikOzetleri = satirIciBetikOzetleri(pageHtml);
 
+  // Yeni geri bildirim haberi ortak ölçüm servisinden gider (telefon/e-posta kanalı, günlük sınır orada).
+  // Yalnız puan, ekran ve kanal gönderilir; metin ve e-posta Pusula'da kalır.
+  function feedbackNotifier({ puan, ekran, kanal, cevap }) {
+    if (!config.feedbackNotifyUrl || config.statsReadKey.length < 32) return;
+    fetch(config.feedbackNotifyUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${config.statsReadKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p: 'pusula', r: puan, s: ekran, k: kanal, c: cevap }),
+      signal: AbortSignal.timeout(5000),
+    })
+      .then((r) => { if (!r.ok) log(`Geri bildirim haberi gönderilemedi: ${r.status}`); })
+      .catch((err) => log(`Geri bildirim haberi gönderilemedi: ${err.message}`));
+  }
+
   // Kullanım ölçümü (yalnızca demo ziyaretçileri, takma kimlikle) ve geri bildirim (herkes)
   const analytics = createAnalytics({
     db: store.db,
     shouldTrack: (email) => !!demo && !admins.has(email) && !!demo.sandboxOf(email),
     retentionDays: config.analyticsRetentionDays,
+    isGuest: isGuestEmail,
+    onFeedback: (haber) => feedbackNotifier(haber),
   });
   const eventBudget = new Map(); // kişi başı günlük olay sınırı (arayüzden gelen olaylar)
 
@@ -675,7 +691,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       try {
         const body = await readJson(req);
         if (path === '/api/feedback') {
-          return json(res, 200, analytics.addFeedback(session.email, { rating: body.rating, message: body.message, screen: body.screen, contact: body.contact === true }));
+          return json(res, 200, analytics.addFeedback(session.email, { rating: body.rating, message: body.message, screen: body.screen, contact: body.contact === true, contactEmail: body.contactEmail }));
         }
         const name = String(body.name || '');
         if (!/^(ekran|gorunum):[a-z]{1,24}$|^is:excel$/.test(name)) return json(res, 400, { error: 'Bilinmeyen olay.' });

@@ -21,6 +21,7 @@ export function SettingsPage() {
     currentMember,
     demo,
     exportRecords,
+    guestInfo,
     mailConfigured,
     notifyPolicy,
     openModal,
@@ -49,7 +50,7 @@ export function SettingsPage() {
           <section className="settings-card">
             <h2>{'Geri bildirim'}</h2>
             <p>Neyi beğendin, ne eksik, nerede takıldın? Görüşün Pusula'yı geliştirirken doğrudan kullanılır.</p>
-            <FeedbackButton className="button" label=" Geri bildirim gönder" screen="settings" />
+            <FeedbackButton className="button" label=" Geri bildirim gönder" screen="settings" guest={!!guestInfo} />
           </section>
         )}
         <section className="settings-card">

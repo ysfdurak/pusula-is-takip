@@ -1852,6 +1852,7 @@ export function App({ demo = false, preview = false }) {
     isScheduleValid,
     listedTasks,
     mailConfigured,
+    guestInfo,
     memberName,
     members,
     metricFilter,
@@ -2085,7 +2086,7 @@ export function App({ demo = false, preview = false }) {
                 {' Ekibinin ortak çalışma alanı'}
                 <p>Bir iş. Doğru kişiler. Net ilerleme.</p>
               </div>
-              {!demo && <FeedbackButton screen={page} />}
+              {!demo && <FeedbackButton screen={page} guest={!!guestInfo} />}
               <button
                 className={'settings-link ' + (page === 'settings' ? 'active' : '')}
                 onClick={() => navigate('settings')}
