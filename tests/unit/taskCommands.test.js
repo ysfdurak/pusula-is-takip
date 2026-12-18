@@ -155,3 +155,53 @@ test('termin: takvimde olmayan gün ve uzak yıl reddedilir (ajan bulgusu 2-3)',
   const { id: taskId } = commands.createTask(ADMIN, { baslik: 'Değişecek', termin: '2026-12-01' });
   assert.throws(() => commands.changeDue(ADMIN, { isId: taskId, termin: '2026-02-29', gerekce: 'deneme' }), /Takvimde olmayan/);
 });
+
+test('kişi bazlı iş yükü: yönetici herkesi, ekip lideri kendi ekibini görür, üye görmez (18 Aralık 2026 kararı)', () => {
+  const { data, service, commands, id } = setup();
+  const ALI = 'ali@x.test';
+  const OZAN = 'ozan@x.test';
+  for (const email of [ALI, OZAN]) {
+    service.post(ADMIN, { action: 'member', id, email, name: email, department: '', role: 'editor', active: true, originalEmail: '' });
+  }
+  data.states[id].teams.push(
+    { id: 't1', name: 'Sevkiyat', members: [ECE, ALI], leads: [ECE], active: true, workTypes: [] },
+    { id: 't2', name: 'Kabul', members: [OZAN, ADMIN], leads: [ADMIN], active: true, workTypes: [] },
+  );
+  commands.createTask(ADMIN, { baslik: 'Rampa', ekip: 't1', sorumlular: [ALI] });
+  commands.createTask(ADMIN, { baslik: 'Sayım', ekip: 't2', sorumlular: [OZAN] });
+  const kisiler = (s) => s.isYuku.map((row) => row.eposta).sort();
+  // Alan yöneticisi: herkes
+  assert.deepEqual(kisiler(commands.teamStatus(ADMIN)), [ADMIN, ALI, ECE, OZAN].sort());
+  // Ekip lideri: yalnız yönettiği ekip (Kabul'deki Ozan yok)
+  assert.deepEqual(kisiler(commands.teamStatus(ECE)), [ALI, ECE].sort());
+  // Üye: kişi kırılımı yok, ama ekibin toplamları ve geciken işler duruyor
+  const uye = commands.teamStatus(ALI);
+  assert.equal(typeof uye.isYuku, 'string');
+  assert.equal(uye.isYukuDengesi, undefined);
+  assert.equal(uye.acik, 1);
+});
+
+test('durum: başkasına atanmış işi ekip üyesi kapatamaz; sorumlu, lider ve yönetici değiştirir (18 Aralık 2026 kararı)', () => {
+  const { data, service, commands, id } = setup();
+  const ALI = 'ali@x.test';
+  const AYSE = 'ayse@x.test';
+  for (const email of [ALI, AYSE]) {
+    service.post(ADMIN, { action: 'member', id, email, name: email, department: '', role: 'editor', active: true, originalEmail: '' });
+  }
+  data.states[id].teams.push({ id: 't1', name: 'Sevkiyat', members: [ECE, ALI, AYSE], leads: [ECE], active: true, workTypes: [] });
+  const forklift = commands.createTask(ADMIN, { baslik: 'Forklift günlük kontrol', ekip: 't1', sorumlular: [AYSE] });
+  // Ali işi görür ve yorum yazar, ama kapatamaz (ekran, API ve MCP aynı kuraldan geçer)
+  assert.ok(commands.taskDetail(ALI, { isId: forklift.id }));
+  assert.throws(() => commands.changeStatus(ALI, { isId: forklift.id, durum: 'done' }), /yalnız sorumlusu/);
+  assert.throws(() => commands.changeStatus(ALI, { isId: forklift.id, durum: 'cancelled' }), /yalnız sorumlusu/);
+  assert.ok(commands.addComment(ALI, { isId: forklift.id, metin: 'Sol ön teker sesli' }));
+  // Sorumlu, ekip lideri ve yönetici değiştirir
+  assert.equal(commands.changeStatus(AYSE, { isId: forklift.id, durum: 'doing' }).durum, 'doing');
+  assert.equal(commands.changeStatus(ECE, { isId: forklift.id, durum: 'todo' }).durum, 'todo');
+  assert.equal(commands.changeStatus(ADMIN, { isId: forklift.id, durum: 'doing' }).durum, 'doing');
+  // Sorumlusu olmayan iş: kendini sorumlu yazan üstlenir
+  const havuz = commands.createTask(ADMIN, { baslik: 'Rampa temizliği', ekip: 't1' });
+  assert.throws(() => commands.changeStatus(ALI, { isId: havuz.id, durum: 'doing' }), /yalnız sorumlusu/);
+  commands.assignTask(ALI, { isId: havuz.id, sorumlular: [ALI] });
+  assert.equal(commands.changeStatus(ALI, { isId: havuz.id, durum: 'done' }).durum, 'done');
+});

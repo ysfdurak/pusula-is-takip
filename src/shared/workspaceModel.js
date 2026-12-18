@@ -434,6 +434,39 @@ export function canAccessTask(task, merged, actor, role) {
   );
 }
 
+export const STATUS_DENIED = 'Bu işin durumunu yalnız sorumlusu, koordinatörü, ekip lideri ya da alan yöneticisi değiştirebilir. Yorum yazabilirsin.';
+
+/**
+ * İşin durumunu (başladı, tamamlandı, iptal…) kim değiştirir (18 Aralık 2026 kullanıcı kararı): sorumlu, koordinatör,
+ * işin ekibinin lideri ve alan yöneticisi. Ekipteki diğer üyeler işi görür ve yorum yazar; başkasına atanmış bir
+ * kontrolü "tamamlandı" yapamaz. Sorumlusu olmayan iş, kendini sorumlu yazan kişi tarafından üstlenilebilir.
+ * @param {object} previous işin kayıtlı hâli
+ * @param {object} [next] önerilen hâli (üstlenmeyi görmek için)
+ */
+export function canChangeStatus(previous, state, actor, role, next = previous) {
+  return (
+    role === 'owner' ||
+    previous.assignees.includes(actor) ||
+    previous.coordinator === actor ||
+    (!previous.assignees.length && next.assignees.includes(actor)) ||
+    state.teams.some((team) => team.active && taskTeamIds(previous).includes(team.id) && team.leads.includes(actor))
+  );
+}
+
+/**
+ * Kişi bazlı iş yükünü (kişi başına açık iş, kalan emek, "yüklü" işareti) kimin göreceği. Kişiyi değerlendiren
+ * görünümdür: alan yöneticisi herkesi, ekip lideri yönettiği ekiplerin üyelerini görür; üye ve görüntüleyici görmez,
+ * kendi işi Benim panom'dadır (18 Aralık 2026 kullanıcı kararı). İşlerin kendisi ekipte ortak kalır (canAccessTask).
+ * @returns {Set<string>|null} null: herkes; boş küme: kimse
+ */
+export function workloadPeople(state, actor, role) {
+  if (role === 'owner') return null;
+  let people = new Set();
+  for (let team of state.teams)
+    if (team.active && team.leads.includes(actor)) for (let email of [...team.members, ...team.leads]) people.add(email);
+  return people;
+}
+
 /**
  * @param {object[]} [archivedTasks]  arşivdeki işler (erişim alanlarıyla): bağlı işi arşive giden engel, o işi
  *   görebilen kişiye görünmeye devam eder (engel çözülmeden listeden düşmez)
@@ -488,6 +521,9 @@ export function assertPermittedChanges(current, proposed, actor, role, only = nu
   for (let task of merged.tasks) {
     if (only && !only.has(task.id) && currentById.get(task.id) === task) continue;
     let previous = currentById.get(task.id);
+    if (previous && previous.status !== task.status && !canChangeStatus(previous, current, actor, role, task)) {
+      throw Error(STATUS_DENIED);
+    }
     if (!(previous && !canAccessTask(previous, current, actor, role))) {
       if (!canAccessTask(task, merged, actor, role)) {
         throw Error('Yalnızca üyesi olduğunuz veya sorumlusu olduğunuz ekibe iş oluşturabilirsiniz.');

@@ -36,6 +36,7 @@ export function BoardsPage() {
     quickDrafts,
     reportDays,
     requestStatusChange,
+    canStatus,
     searchQuery,
     setDashboardProject,
     setFocusSettings,
@@ -113,7 +114,15 @@ export function BoardsPage() {
               ] = e;
             }}
             teams={myTeams}
-            initialTeam={teamScope === 'all' ? '' : teamScope}
+            initialTeam={
+              teamScope !== 'all'
+                ? teamScope
+                : page === 'mine'
+                  ? ''
+                  : // Ekip panosunda eklenen iş varsayılan olarak ekibe gider; kişisel işler ekipten gizli kalırdı
+                    // (18 Aralık 2026 ön test: yeni yöneticinin ilk işi ekip panosunda görünmüyordu)
+                    (myTeams.find((team) => team.active && team.members.includes(user)) || myTeams.find((team) => team.active))?.id || ''
+            }
             onCreate={createQuickTask}
             members={assignableMembers}
             user={user}
@@ -266,6 +275,7 @@ export function BoardsPage() {
               name={memberName}
               onOpen={openTaskDetails}
               onStatus={requestStatusChange}
+              canStatus={canStatus}
               onNew={(e) =>
                 openModal('task', {
                   status: e,
@@ -288,6 +298,7 @@ export function BoardsPage() {
             onOpen={openTaskDetails}
             onClaim={(e) => changeAssignees(e, [user])}
             onStatus={requestStatusChange}
+            canStatus={canStatus}
             onWait={(e) => openModal('waiting', e)}
             mode={focusView}
             now={now}

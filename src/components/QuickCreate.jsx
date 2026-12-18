@@ -48,7 +48,7 @@ export function QuickCreate({
       g(true);
       m('');
       try {
-        await onCreate(d);
+        await onCreate({ ...d, teamId: b }); // ekranda yazan ekip (varsayılan dahil) gönderilir
         let e = {
           ...d,
           title: '',

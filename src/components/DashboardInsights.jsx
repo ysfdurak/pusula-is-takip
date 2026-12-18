@@ -338,7 +338,12 @@ export function DashboardInsights(e) {
               </small>
             </div>
           </section>
-          {!e.personal && (
+          {!e.personal && r.workloadHidden && (
+            <p className="chart-footnote workload-note">
+              Kişi bazlı iş dağılımını alan yöneticisi ve ekip lideri görür. Kendi işlerin Benim panom'da.
+            </p>
+          )}
+          {!e.personal && !r.workloadHidden && (
             <section className="ops-insight workload-compact">
               <div className="panel-heading">
                 <div>
