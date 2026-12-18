@@ -1368,5 +1368,8 @@
  "Bu işin durumunu yalnız sorumlusu, koordinatörü, ekip lideri ya da alan yöneticisi değiştirebilir. Yorum yazabilirsin.": "Only the task's assignee, coordinator, team lead or workspace manager can change its status. You can add a comment.",
  "Sorumluyu yalnız ekip lideri, koordinatör ya da alan yöneticisi değiştirebilir. Sorumlusu olmayan işi \"Üzerime al\" ile üstlenebilirsin.": "Only the team lead, coordinator or workspace manager can change the assignee. You can take an unassigned task with \"Take it\".",
  "Kabul ölçütünü ekip lideri, koordinatör ya da alan yöneticisi doğrular; işi yapan kendi işini onaylamaz.": "The team lead, coordinator or workspace manager verifies the acceptance criteria; the person doing the task doesn't approve their own work.",
+ "İşin ekibini ve koordinatörünü yalnız işi yöneten değiştirebilir (ekip lideri, koordinatör ya da alan yöneticisi).": "Only the person managing the task (team lead, coordinator or workspace manager) can change its team and coordinator.",
+ "Kayıtları yalnız alan yöneticisi silebilir. İşi kapatmak için durumunu \"İptal\" yap.": "Only the workspace manager can delete records. To close a task, set its status to \"Cancelled\".",
+ "İşin ekibini ve koordinatörünü işi yöneten değiştirir": "The person managing the task changes its team and coordinator",
  "Sorumluyu ekip lideri değiştirir": "The team lead changes the assignee"
 }

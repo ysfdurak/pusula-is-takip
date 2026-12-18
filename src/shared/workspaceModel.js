@@ -455,6 +455,8 @@ export function canChangeStatus(previous, state, actor, role, next = previous) {
 
 export const ASSIGN_DENIED = 'Sorumluyu yalnız ekip lideri, koordinatör ya da alan yöneticisi değiştirebilir. Sorumlusu olmayan işi "Üzerime al" ile üstlenebilirsin.';
 export const VERIFY_DENIED = 'Kabul ölçütünü ekip lideri, koordinatör ya da alan yöneticisi doğrular; işi yapan kendi işini onaylamaz.';
+export const ROUTE_DENIED = 'İşin ekibini ve koordinatörünü yalnız işi yöneten değiştirebilir (ekip lideri, koordinatör ya da alan yöneticisi).';
+export const DELETE_DENIED = 'Kayıtları yalnız alan yöneticisi silebilir. İşi kapatmak için durumunu "İptal" yap.';
 
 /**
  * İşi yöneten: sorumluyu değiştirir ve kabul ölçütünü doğrular (18 Aralık 2026 kullanıcı kararı). Alan yöneticisi,
@@ -525,9 +527,21 @@ export function assertPermittedChanges(current, proposed, actor, role, only = nu
   }
   // Önerilen durum zaten yeni nesnelerden oluşur (doğrulama çıktısı); derin kopya gerekmez
   let merged = { ...proposed, tasks: [...proposed.tasks], templates: [...proposed.templates], blockers: [...proposed.blockers] };
+  // Silme yalnız alan yöneticisine (Tur 2, 19 Aralık 2026): arayüzde silme yok, iş "İptal" ile kapanır. API'den gelen
+  // silme isteği ekip üyesine başkasının işini, projeyi, kararı ve engeli iz bırakmadan sildiriyordu.
+  if (role !== 'owner') {
+    for (let collection of ['projects', 'decisions']) {
+      let kept = new Set(proposed[collection].map((e) => e.id));
+      if (current[collection].some((e) => !kept.has(e.id))) throw Error(DELETE_DENIED);
+    }
+  }
   for (let collection of ['tasks', 'templates', 'blockers']) {
     let visible = visibleStateFor(current, actor, role, archivedTasks)[collection];
     let visibleIds = new Set(visible.map((e) => e.id));
+    if (role !== 'owner') {
+      let kept = new Set(proposed[collection].map((e) => e.id));
+      if (visible.some((e) => !kept.has(e.id))) throw Error(DELETE_DENIED);
+    }
     let hidden = current[collection].filter((e) => !visibleIds.has(e.id));
     let hiddenIds = new Set(hidden.map((e) => e.id));
     if (merged[collection].some((e) => hiddenIds.has(e.id))) {
@@ -548,6 +562,17 @@ export function assertPermittedChanges(current, proposed, actor, role, only = nu
     }
     if (previous && previous.verified !== task.verified && !canManageTask(previous, current, actor, role)) {
       throw Error(VERIFY_DENIED);
+    }
+    // Ekip ve koordinatör de yönetimdir (Tur 2): üye kendini koordinatör yapıp sorumluyu değiştiriyor, ya da ekibi
+    // kaldırıp işi lidere görünmez yapıyordu. İlgili ekip eklemek (üyesi olduğu ekip) serbest kalır, çıkarmak değil.
+    if (
+      previous &&
+      !canManageTask(previous, current, actor, role) &&
+      (previous.coordinator !== task.coordinator ||
+        previous.teamId !== task.teamId ||
+        previous.relatedTeamIds.some((teamId) => !task.relatedTeamIds.includes(teamId)))
+    ) {
+      throw Error(ROUTE_DENIED);
     }
     if (!(previous && !canAccessTask(previous, current, actor, role))) {
       if (!canAccessTask(task, merged, actor, role)) {

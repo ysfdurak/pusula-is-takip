@@ -786,6 +786,7 @@ export function ModalHost() {
                 </label>
                 <TaskRouting
                   task={modal.item}
+                  locked={!!savedTask(modal.item) && !canManage(savedTask(modal.item))}
                   state={workspace}
                   teams={workspace.teams.filter(
                     (team) =>
@@ -835,7 +836,7 @@ export function ModalHost() {
                   </button>
                   <button
                     type="button"
-                    disabled={!modal.item.teamId}
+                    disabled={!modal.item.teamId || assignLocked(modal.item)}
                     aria-describedby={modal.item.teamId ? undefined : 'havuz-ipucu-is'}
                     onClick={() =>
                       setModal({
@@ -1185,7 +1186,7 @@ export function ModalHost() {
                   </button>
                   <button
                     type="button"
-                    disabled={!modal.item.teamId}
+                    disabled={!modal.item.teamId || assignLocked(modal.item)}
                     aria-describedby={modal.item.teamId ? undefined : 'havuz-ipucu-kisi'}
                     onClick={() =>
                       setModal({
