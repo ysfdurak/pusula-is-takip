@@ -1,7 +1,7 @@
 // Tekrarlanan işler: sonraki termin hesabı ve tamamlanınca açılan kopya.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextDue } from '../../src/shared/recurrence.js';
+import { nextDue, recurringCopy } from '../../src/shared/recurrence.js';
 import { demoGet, demoPost, setDemoActor, resetDemoData } from '../../src/demo/demoServer.js';
 
 const iso = (ms) => new Date(ms).toISOString();
@@ -16,6 +16,25 @@ test('sonraki termin: günlük, hafta içi, haftalık, aylık (ay sonu korunur)'
   assert.equal(iso(nextDue('2026-01-31T14:00:00Z', 'monthly', 0)), '2026-02-28T14:00:00.000Z');
   // Kaçırılan tekrarlar atlanır: sonraki termin şu andan sonra olur
   assert.equal(iso(nextDue(friday, 'daily', Date.parse('2026-11-10T20:00:00Z'))), '2026-11-11T14:00:00.000Z');
+});
+
+test('aylık tekrar ay sonunda kalıcı kaymaz: 31 Ocak → 28 Şubat → 31 Mart → 30 Nisan (18 Aralık 2026 ön test)', () => {
+  // Hata: kopya kısa aydan (28 Şubat) türeyince sonraki ay da 28'ine düşüyordu; ay sonu sayımı kalıcı 3 gün erkene kaydı.
+  let n = 0;
+  const id = () => 'k' + ++n;
+  let task = { id: 't0', dueAt: '2027-01-31T14:00:00.000Z', recurrence: 'monthly', checklist: [] };
+  const gunler = [];
+  for (let i = 0; i < 4; i++) {
+    task = recurringCopy(task, id(), id, Date.parse(task.dueAt));
+    gunler.push(task.dueAt.slice(0, 10));
+  }
+  assert.deepEqual(gunler, ['2027-02-28', '2027-03-31', '2027-04-30', '2027-05-31']);
+  assert.equal(task.recurrenceDay, 31);
+  // Tek çağrıda kaçırılan aylar atlanırken de kayma olmaz; artık yılda 29 Şubat
+  assert.equal(iso(nextDue('2027-01-31T14:00:00Z', 'monthly', Date.parse('2027-04-15T00:00:00Z'))), '2027-04-30T14:00:00.000Z');
+  assert.equal(iso(nextDue('2028-01-31T14:00:00Z', 'monthly', 0)), '2028-02-29T14:00:00.000Z');
+  // Haftalık ve günlük tekrarda gün taşınmaz
+  assert.equal(recurringCopy({ id: 'w', dueAt: '2027-01-31T14:00:00.000Z', recurrence: 'weekly', checklist: [] }, 'x', id, 0).recurrenceDay, 0);
 });
 
 test('tekrarlanan iş tamamlanınca sıradaki kopya bir kez açılır', () => {

@@ -22,4 +22,10 @@ function Root() {
   return ready ? <App demo={demo} preview={preview} /> : <PreviewSetup onReady={() => setReady(true)} />;
 }
 
+// Odaktaki sayı alanı fare tekerleğiyle sessizce değişmesin (sayfayı kaydırırken "tahmini dakika" 60 → 57 oluyordu).
+// Hata defteri: "Sayı alanı fare tekerleğiyle değişti" (Emanet'te bulundu, Pusula ön testinde de vardı).
+document.addEventListener('wheel', (e) => {
+  if (e.target === document.activeElement && e.target.type === 'number') e.target.blur();
+}, { passive: true });
+
 createRoot(document.getElementById('root')).render(<Root />);

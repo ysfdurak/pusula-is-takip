@@ -10,10 +10,14 @@ export const RECURRENCE_LABELS = {
 
 const OFFSET = 3 * 3600e3;
 
-function step(ms, freq) {
+/** Türkiye saatine göre ayın günü. */
+export const localDay = (ms) => new Date(ms + OFFSET).getUTCDate();
+
+/** @param {number} [anchorDay] aylık tekrarın hedef günü; verilmezse bu terminin günü */
+function step(ms, freq, anchorDay = 0) {
   let local = new Date(ms + OFFSET);
   if (freq === 'monthly') {
-    let day = local.getUTCDate();
+    let day = anchorDay || local.getUTCDate();
     let next = new Date(local);
     next.setUTCDate(1);
     next.setUTCMonth(next.getUTCMonth() + 1);
@@ -34,18 +38,20 @@ function step(ms, freq) {
 }
 
 /** Bir sonraki termin: şu andan sonraki ilk tekrar. Kaçırılan tekrarlar atlanır. */
-export function nextDue(dueAt, freq, now) {
+export function nextDue(dueAt, freq, now, anchorDay = 0) {
   let due = Date.parse(dueAt);
-  let next = step(due, freq);
+  let day = anchorDay || localDay(due);
+  let next = step(due, freq, day);
   for (let guard = 0; next <= now && guard < 2000; guard++) {
-    next = step(next, freq);
+    next = step(next, freq, day);
   }
   return next;
 }
 
 /** Tamamlanan işten bir sonraki kopyayı üretir (kayıt alanları sıfırlanır). */
 export function recurringCopy(task, id, createId, now) {
-  let due = nextDue(task.dueAt, task.recurrence, now);
+  let anchor = task.recurrenceDay || localDay(Date.parse(task.dueAt));
+  let due = nextDue(task.dueAt, task.recurrence, now, task.recurrence === 'monthly' ? anchor : 0);
   let shift = due - Date.parse(task.dueAt);
   let start = task.plannedStart ? Date.parse(task.plannedStart) + shift : now;
   return {
@@ -56,6 +62,7 @@ export function recurringCopy(task, id, createId, now) {
     plannedStart: new Date(Math.min(start, due)).toISOString(),
     date: '',
     recurrenceOf: task.id,
+    recurrenceDay: task.recurrence === 'monthly' ? anchor : 0,
     revisionCount: 0,
     dueRevisionCount: 0,
     originalDueAt: '',
