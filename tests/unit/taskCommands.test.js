@@ -155,3 +155,28 @@ test('termin: takvimde olmayan gün ve uzak yıl reddedilir (ajan bulgusu 2-3)',
   const { id: taskId } = commands.createTask(ADMIN, { baslik: 'Değişecek', termin: '2026-12-01' });
   assert.throws(() => commands.changeDue(ADMIN, { isId: taskId, termin: '2026-02-29', gerekce: 'deneme' }), /Takvimde olmayan/);
 });
+
+test('kişi bazlı iş yükü: yönetici herkesi, ekip lideri kendi ekibini görür, üye görmez (18 Aralık 2026 kararı)', () => {
+  const { data, service, commands, id } = setup();
+  const ALI = 'ali@x.test';
+  const OZAN = 'ozan@x.test';
+  for (const email of [ALI, OZAN]) {
+    service.post(ADMIN, { action: 'member', id, email, name: email, department: '', role: 'editor', active: true, originalEmail: '' });
+  }
+  data.states[id].teams.push(
+    { id: 't1', name: 'Sevkiyat', members: [ECE, ALI], leads: [ECE], active: true, workTypes: [] },
+    { id: 't2', name: 'Kabul', members: [OZAN, ADMIN], leads: [ADMIN], active: true, workTypes: [] },
+  );
+  commands.createTask(ADMIN, { baslik: 'Rampa', ekip: 't1', sorumlular: [ALI] });
+  commands.createTask(ADMIN, { baslik: 'Sayım', ekip: 't2', sorumlular: [OZAN] });
+  const kisiler = (s) => s.isYuku.map((row) => row.eposta).sort();
+  // Alan yöneticisi: herkes
+  assert.deepEqual(kisiler(commands.teamStatus(ADMIN)), [ADMIN, ALI, ECE, OZAN].sort());
+  // Ekip lideri: yalnız yönettiği ekip (Kabul'deki Ozan yok)
+  assert.deepEqual(kisiler(commands.teamStatus(ECE)), [ALI, ECE].sort());
+  // Üye: kişi kırılımı yok, ama ekibin toplamları ve geciken işler duruyor
+  const uye = commands.teamStatus(ALI);
+  assert.equal(typeof uye.isYuku, 'string');
+  assert.equal(uye.isYukuDengesi, undefined);
+  assert.equal(uye.acik, 1);
+});

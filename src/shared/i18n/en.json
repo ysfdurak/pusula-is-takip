@@ -1362,5 +1362,7 @@
  "Yetki geçmişi şu an alınamadı. Sayfayı yenileyip yeniden dene.": "Couldn’t load the permission history. Refresh the page and try again.",
  "Kurulum ayarı": "Installation setting",
  "Daha eski kayıtlar": "Older records",
- "Yetki geçmişini yalnızca alan yöneticisi görebilir.": "Only the workspace manager can see the permission history."
+ "Yetki geçmişini yalnızca alan yöneticisi görebilir.": "Only the workspace manager can see the permission history.",
+ "Kişi bazlı iş dağılımını alan yöneticisi ve ekip lideri görür. Kendi işlerin Benim panom'da.": "Only the workspace manager and team leads see the per-person breakdown. Your own tasks are in My board.",
+ "Kişi bazlı iş yükünü alan yöneticisi ve ekip lideri (kendi ekibi) görür; kendi işlerin için gundemim.": "Per-person workload is visible to the workspace manager and team leads (their own team); for your own tasks use gundemim."
 }

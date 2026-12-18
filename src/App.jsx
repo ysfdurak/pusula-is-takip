@@ -74,6 +74,7 @@ import {
   taskTeamIds,
   teamNameClash,
   validateSchedule,
+  workloadPeople,
 } from './shared/workspaceModel.js';
 export function App({ demo = false, preview = false }) {
   let [workspace, setWorkspace] = useState(EMPTY_STATE);
@@ -232,6 +233,7 @@ export function App({ demo = false, preview = false }) {
         now,
         reportDays,
         workspace.tasks,
+        workloadPeople(workspace, user, role),
       ),
     [
       workspace,

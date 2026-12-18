@@ -15,6 +15,7 @@ import { dtf } from './dtf.js';
 import { completionIssues, taskObstacles } from './taskRules.js';
 import { agendaFor } from './digest.js';
 import { buildDashboardStats } from './dashboardStats.js';
+import { workloadPeople } from './workspaceModel.js';
 import { projectSummaries } from './projectStats.js';
 
 const STATUSES = ['todo', 'doing', 'done', 'cancelled'];
@@ -175,7 +176,8 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
         state = { ...state, tasks: state.tasks.filter((task) => task.teamId === team.id || task.relatedTeamIds.includes(team.id)) };
       }
       const t = now();
-      const stats = buildDashboardStats(state, snap.members, snap.times, t, 7, snap.state.tasks);
+      const people = workloadPeople(snap.state, actor, snap.role);
+      const stats = buildDashboardStats(state, snap.members, snap.times, t, 7, snap.state.tasks, people);
       const top = (tasks) => tasks.slice(0, 10).map((task) => summarizeTask(task, snap.state, t));
       const rate = (part, all) => (all.length ? Math.round((part.length / all.length) * 100) : null);
       return {
@@ -189,20 +191,24 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
         son7GundeTamamlanan: stats.completed.length,
         zamanindaOrani: rate(stats.onTime, stats.datedCompleted),
         ilkTermineGoreZamanindaOrani: rate(stats.originalOnTime, stats.originalDated),
-        isYuku: stats.workload.map((m) => ({
-          kisi: m.name || m.email,
-          eposta: m.email,
-          acikIs: m.count,
-          geciken: m.late,
-          yuklu: m.overloaded,
-        })),
-        isYukuDengesi: {
-          medyanAcikIs: stats.balance.median,
-          enFazla: stats.balance.max,
-          enAz: stats.balance.min,
-          yukluKisiSayisi: stats.balance.overloaded.length,
-          kural: 'Yüklü: açık işi medyanın 1,5 katını ve medyan + 2 işi aşan kişi (en az 3 kişilik ekipte).',
-        },
+        ...(stats.workloadHidden
+          ? { isYuku: 'Kişi bazlı iş yükünü alan yöneticisi ve ekip lideri (kendi ekibi) görür; kendi işlerin için gundemim.' }
+          : {
+            isYuku: stats.workload.map((m) => ({
+              kisi: m.name || m.email,
+              eposta: m.email,
+              acikIs: m.count,
+              geciken: m.late,
+              yuklu: m.overloaded,
+            })),
+            isYukuDengesi: {
+              medyanAcikIs: stats.balance.median,
+              enFazla: stats.balance.max,
+              enAz: stats.balance.min,
+              yukluKisiSayisi: stats.balance.overloaded.length,
+              kural: 'Yüklü: açık işi medyanın 1,5 katını ve medyan + 2 işi aşan kişi (en az 3 kişilik ekipte).',
+            },
+          }),
         gecikmeBaglami: {
           engelliYaDaBagimli: stats.lateContext.blocked,
           sorumluYok: stats.lateContext.unassigned,

@@ -432,6 +432,20 @@ export function canAccessTask(task, merged, actor, role) {
 }
 
 /**
+ * Kişi bazlı iş yükünü (kişi başına açık iş, kalan emek, "yüklü" işareti) kimin göreceği. Kişiyi değerlendiren
+ * görünümdür: alan yöneticisi herkesi, ekip lideri yönettiği ekiplerin üyelerini görür; üye ve görüntüleyici görmez,
+ * kendi işi Benim panom'dadır (18 Aralık 2026 kullanıcı kararı). İşlerin kendisi ekipte ortak kalır (canAccessTask).
+ * @returns {Set<string>|null} null: herkes; boş küme: kimse
+ */
+export function workloadPeople(state, actor, role) {
+  if (role === 'owner') return null;
+  let people = new Set();
+  for (let team of state.teams)
+    if (team.active && team.leads.includes(actor)) for (let email of [...team.members, ...team.leads]) people.add(email);
+  return people;
+}
+
+/**
  * @param {object[]} [archivedTasks]  arşivdeki işler (erişim alanlarıyla): bağlı işi arşive giden engel, o işi
  *   görebilen kişiye görünmeye devam eder (engel çözülmeden listeden düşmez)
  */
