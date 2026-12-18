@@ -84,6 +84,9 @@ export const taskSchema = z.object({
   completedAt: utcTimestamp.default(''),
   recurrence: z.enum(['', 'daily', 'weekdays', 'weekly', 'monthly']).default(''),
   recurrenceOf: z.string().max(100).default(''),
+  // Aylık tekrarın ayın kaçında olduğu (1-31; 0 = ilk terminin günü). Kısa ayda son güne çekilen kopya bu günü
+  // taşır; yoksa 31 Ocak → 28 Şubat → 28 Mart diye kalıcı kayardı (18 Aralık 2026, ön test).
+  recurrenceDay: z.number().int().min(0).max(31).default(0),
 });
 
 const templateSchema = z.object({
