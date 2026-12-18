@@ -205,3 +205,36 @@ test('durum: başkasına atanmış işi ekip üyesi kapatamaz; sorumlu, lider ve
   commands.assignTask(ALI, { isId: havuz.id, sorumlular: [ALI] });
   assert.equal(commands.changeStatus(ALI, { isId: havuz.id, durum: 'done' }).durum, 'done');
 });
+
+test('sorumlu ve doğrulama: üye başkasının işini devralamaz, işi yapan kendi işini onaylamaz (18 Aralık 2026 kararı)', () => {
+  const { data, service, commands, id } = setup();
+  const ALI = 'ali@x.test';
+  const AYSE = 'ayse@x.test';
+  for (const email of [ALI, AYSE]) {
+    service.post(ADMIN, { action: 'member', id, email, name: email, department: '', role: 'editor', active: true, originalEmail: '' });
+  }
+  data.states[id].teams.push({ id: 't1', name: 'Sevkiyat', members: [ECE, ALI, AYSE], leads: [ECE], active: true, workTypes: [] });
+  const forklift = commands.createTask(ADMIN, { baslik: 'Forklift günlük kontrol', ekip: 't1', sorumlular: [AYSE] });
+  // Devralma ile kapatma yolu kapalı: Ali sorumluyu kendisi yapamaz
+  assert.throws(() => commands.assignTask(ALI, { isId: forklift.id, sorumlular: [ALI] }), /Sorumluyu yalnız ekip lideri/);
+  assert.throws(() => commands.assignTask(AYSE, { isId: forklift.id, sorumlular: [ALI] }), /Sorumluyu yalnız ekip lideri/);
+  // Lider ve yönetici değiştirir
+  assert.deepEqual(commands.assignTask(ECE, { isId: forklift.id, sorumlular: [ALI] }).sorumlular, [ALI]);
+  assert.deepEqual(commands.assignTask(ADMIN, { isId: forklift.id, sorumlular: [AYSE] }).sorumlular, [AYSE]);
+  // Havuzdaki işi kendine almak serbest, başkasına vermek değil
+  const havuz = commands.createTask(ADMIN, { baslik: 'Rampa temizliği', ekip: 't1' });
+  assert.throws(() => commands.assignTask(ALI, { isId: havuz.id, sorumlular: [AYSE] }), /Sorumluyu yalnız ekip lideri/);
+  assert.deepEqual(commands.assignTask(ALI, { isId: havuz.id, sorumlular: [ALI] }).sorumlular, [ALI]);
+  // Doğrulama: işi yapan onaylayamaz, lider onaylar
+  const state = () => data.states[id];
+  const dogrula = (actor) => {
+    const ws = service.get(actor, id);
+    const s = structuredClone(ws.state);
+    const t = s.tasks.find((x) => x.id === forklift.id);
+    t.requireApproval = true; t.criteria = t.criteria || 'Lastik ve fren kontrol edildi'; t.verified = true;
+    return service.post(actor, { action: 'save', id, revision: ws.revision, state: s, reason: '' });
+  };
+  assert.throws(() => dogrula(AYSE), /işi yapan kendi işini onaylamaz/);
+  assert.ok(dogrula(ECE));
+  assert.equal(state().tasks.find((x) => x.id === forklift.id).verified, true);
+});

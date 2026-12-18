@@ -52,6 +52,7 @@ export function TaskListPage() {
     reportDays,
     requestStatusChange,
     canStatus,
+    canManage,
     role,
     scopedTasks,
     searchQuery,
@@ -431,7 +432,7 @@ export function TaskListPage() {
                       name={memberName}
                       onAssign={changeAssignees}
                       onChoose={(e) => openModal('people', e)}
-                      disabled={!canWrite || busy}
+                      disabled={!canWrite || busy || (task.assignees.length > 0 && !canManage(task))}
                     />
                   </div>
                   <button
@@ -487,6 +488,7 @@ export function TaskListPage() {
               onOpen={openTaskDetails}
               onStatus={requestStatusChange}
               canStatus={canStatus}
+              canManage={canManage}
               onNew={(e) =>
                 openModal('task', {
                   status: e,

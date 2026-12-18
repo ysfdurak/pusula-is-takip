@@ -32,6 +32,7 @@ const withAutoStart = (modal, item) =>
 
 export function ModalHost() {
   const {
+    canManage,
     activeMembers,
     assignableMembers,
     assigneesForTask,
@@ -66,6 +67,16 @@ export function ModalHost() {
     withDueDate,
     workspace,
   } = useApp();
+  // Yetki (18 Aralık 2026 kararı): sorumluyu ve doğrulamayı işi yöneten değiştirir; havuzdaki iş üstlenilebilir.
+  const savedTask = (item) => workspace.tasks.find((task) => task.id === item?.id);
+  const assignLocked = (item) => {
+    const prev = savedTask(item);
+    return !!prev && prev.assignees.length > 0 && !canManage(prev);
+  };
+  const verifyAllowed = (item) => {
+    const prev = savedTask(item);
+    return !prev || canManage(prev);
+  };
   // İşten açılan yeni engel o işin projesinde kalır (M11)
   const blockerLocked = modal.type === 'blocker' && !modal.item.id && !!modal.item.task;
   return (
@@ -372,6 +383,7 @@ export function ModalHost() {
                         <input
                           type="checkbox"
                           checked={modal.item.verified}
+                          disabled={!verifyAllowed(modal.item)}
                           onChange={(event) =>
                             setModal({
                               ...modal,
@@ -663,6 +675,8 @@ export function ModalHost() {
                   <>
                     <PeoplePicker
                       defaultOpen={modal.type === 'people'}
+                  disabled={assignLocked(modal.item)}
+                  disabledNote="Sorumluyu ekip lideri değiştirir"
                       teams={workspace.teams}
                       members={assignableMembers}
                       selected={modal.item.assignees}
@@ -845,6 +859,8 @@ export function ModalHost() {
                 )}
                 <PeoplePicker
                   defaultOpen={modal.type === 'people'}
+                  disabled={assignLocked(modal.item)}
+                  disabledNote="Sorumluyu ekip lideri değiştirir"
                   teams={workspace.teams}
                   members={assignableMembers}
                   selected={modal.item.assignees}
@@ -1128,7 +1144,7 @@ export function ModalHost() {
                       {' Kapanmadan önce doğrulama zorunlu olsun'}
                     </label>
                     <label className="check-label">
-                      <input name="verified" type="checkbox" defaultChecked={modal.item.verified} />
+                      <input name="verified" type="checkbox" defaultChecked={modal.item.verified} disabled={!verifyAllowed(modal.item)} />
                       {' Kabul ölçütünü doğruladım'}
                     </label>
                   </details>
@@ -1192,6 +1208,8 @@ export function ModalHost() {
                 )}
                 <PeoplePicker
                   defaultOpen={modal.type === 'people'}
+                  disabled={assignLocked(modal.item)}
+                  disabledNote="Sorumluyu ekip lideri değiştirir"
                   teams={workspace.teams}
                   members={assignableMembers}
                   selected={modal.item.assignees}

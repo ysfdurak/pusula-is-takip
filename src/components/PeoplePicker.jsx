@@ -11,6 +11,8 @@ export function PeoplePicker({
   label = 'Sorumlular',
   defaultOpen = false,
   teams = [],
+  disabled = false,
+  disabledNote = '',
 }) {
   let [s, c] = useState(defaultOpen);
   let [l, u] = useState('');
@@ -24,10 +26,10 @@ export function PeoplePicker({
   );
   let g = (t) => members.find((member) => member.email === t)?.name || t;
   return (
-    <div className="people-picker">
+    <div className="people-picker" inert={disabled} aria-disabled={disabled || undefined}>
       <div className="label-row">
         <span>{label}</span>
-        <small>{single ? 'Tek kişi' : selected.length + ' kişi seçili'}</small>
+        <small>{disabled && disabledNote ? disabledNote : single ? 'Tek kişi' : selected.length + ' kişi seçili'}</small>
       </div>
       <button
         type="button"

@@ -76,6 +76,7 @@ import {
   validateSchedule,
   workloadPeople,
   canChangeStatus,
+  canManageTask,
   STATUS_DENIED,
 } from './shared/workspaceModel.js';
 export function App({ demo = false, preview = false }) {
@@ -1415,7 +1416,8 @@ export function App({ demo = false, preview = false }) {
           trackTime: form.get('trackTime') === 'on',
           notifyEmail: form.get('notifyEmail') === 'on',
           criteria: r('criteria'),
-          verified: form.get('verified') === 'on',
+          // Doğrulama kutusu kapalıysa (yetki yok) kayıtlı değer korunur; kapalı kutu formda hiç gönderilmez
+          verified: formElement.querySelector('[name="verified"]')?.disabled ? member.verified : form.get('verified') === 'on',
           requireApproval: form.get('requireApproval') === 'on',
           depends: form.getAll('depends').map(String),
         };
@@ -1887,6 +1889,7 @@ export function App({ demo = false, preview = false }) {
     reportDays,
     requestStatusChange,
     canStatus: (task) => canChangeStatus(task, workspace, user, role),
+    canManage: (task) => canManageTask(task, workspace, user, role),
     role,
     saveAsTemplate,
     savePolicy,
