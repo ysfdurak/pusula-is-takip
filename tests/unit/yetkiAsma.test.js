@@ -93,3 +93,19 @@ test('yönetici olmayan iş, proje, karar ve engel silemez (silme izi yoktu); ip
   patchTask(service, id, ADMIN, is.id, null);
   assert.ok(!data.states[id].tasks.some((t) => t.id === is.id));
 });
+
+test('başkası adına işlem: yorumda yazar, kontrol adımında işaretleyen ve işi açan sahtelenemez', () => {
+  const { data, service, commands, id } = setup();
+  const is = commands.createTask(LIDER, { baslik: 'Mühür kontrolü', ekip: 't1', sorumlular: [ALI] });
+  service.post(ALI, { action: 'comment', id, task: is.id, body: 'tamam', requestId: 'r1', author: LIDER, actor: LIDER, email: LIDER });
+  assert.equal(data.comments.find((c) => c.id === 'r1').author, ALI);
+  patchTask(service, id, ALI, is.id, (t) => ({
+    ...t,
+    createdBy: ALI,
+    checklist: [{ id: 'c1', text: 'Mühür', done: true, doneBy: LIDER, doneAt: '2026-01-01T00:00:00Z' }],
+  }));
+  const kayit = data.states[id].tasks.find((t) => t.id === is.id);
+  assert.equal(kayit.createdBy, LIDER);
+  assert.equal(kayit.checklist[0].doneBy, ALI);
+  assert.notEqual(kayit.checklist[0].doneAt, '2026-01-01T00:00:00Z');
+});
