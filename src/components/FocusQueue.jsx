@@ -59,7 +59,7 @@ export function FocusQueue({
               <small>
                 {taskTeamIds(task)
                   .map((e) => teamName(e, state))
-                  .join(' + ') || 'Genel işler'}
+                  .join(' + ') || 'Kişisel işler'}
                 {task.relatedTeamIds.length > 0 ? ' · Ortak kayıt' : ''}
               </small>
               <button className="focus-task-title" onClick={() => onOpen(task.id)}>

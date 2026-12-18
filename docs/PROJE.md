@@ -201,6 +201,16 @@ export function applyPatch(current, patch) {      // sunucuda: base hâlâ günc
 6. **Kendin dene:** `npm run start:mcp-dev` → Inspector'da OAuth akışı → izin ekranında bir alanın işaretini kaldır, "Yalnız okuma"yı işaretle → `calisma_alanlarim` tek alan döner, `durum_degistir` listede yok. `http://localhost:8080/oauth/baglantilar` sayfasında "Kapsam:" satırı.
 7. **Kontrol:** Hepsi işaretli bırakılırsa kapsam neden dizi değil `NULL` yazılıyor? <details><summary>Cevap</summary>"Hepsi" eski davranıştır: sonradan katılınan alanlar da dahil olsun. Dizi yazılsaydı kullanıcı yeni alana katıldığında Claude onu sessizce görmezdi.</details>
 
+### 5.7 Yetki tablosu: kim neyi görür, kim neyi değiştirdi
+
+1. **Neden var:** Portföy genelinde yetki çalışması (18 Aralık 2026). Emanet'te çağrı açan çalışan bütün kuyruğu görüyordu; aynı soru her projeye soruldu: "çalışan yalnız kendi açtığını ve kendine atananı görür, ekip lideri ekibininkini, yönetici hepsini". Pusula'nın kuralı zaten bu çizgideydi, iki eksik çıktı: ekibi seçilmemiş iş alandaki herkese açıktı, yetki değişiklikleri kayda yazılıyor ama ekranda görünmüyordu.
+2. **Kavram:** *Yetki tablosu*: satırda kayıt türü, sütunda rol, hücrede "görür / yazar". Koddan önce yazılır; testler bu tablonun satırlarıdır. *Yan kapı*: aynı veriye ekran dışından giden yol (e-posta özeti, dışa aktarma, bildirim, MCP). Kural yalnız ekrana konursa yan kapı açık kalır.
+3. **İçeride ne oluyor:** Görünürlüğün tek kaynağı `canAccessTask` (`src/shared/workspaceModel.js`). Ekran (`visibleStateFor`), arşiv, dışa aktarma, sabah özeti (`digest.js`), bildirimler ve MCP (`scopedService`) hepsi bu fonksiyondan geçer. Bu yüzden ekipsiz iş kuralı tek satır silinerek değişti ve yan kapıların hepsine kendiliğinden uydu. Yetki geçmişi: sunucu `audit` tablosuna zaten yazıyordu; üye kaydına eski rol eklendi (`auditDetail`, servis üyeyi yerinde güncellediği için eski değer **kopyalanarak** okunur), `store.permissionLog` alanın kayıtlarını süzer, Ayarlar kartı yalnız alan yöneticisine görünür.
+4. **Karar ve sonucu:** Ekip panosu ortak kaldı (iş takibinde kim neyle meşgul görünmeli; çağrı sisteminden farkı bu). Görüntüleyici üyesi olduğu ekipleri okur. Ekipsiz iş kişiye özel oldu, arayüzde "Kişisel işler". Ekipsiz şablon ortak kütüphane olarak kaldı (şablon kişisel veri taşımaz). KVKK (saklama süresi, çalışanı bilgilendirme) kurumun kararı; Pusula kural koymaz.
+5. **Yanlış / doğru:** Yanlış: `const before = list.find(...)` alıp servisi çağırdıktan sonra `before.role` okumak (servis aynı nesneyi değiştirdi, geçmişte "viewer → viewer" yazdı; test yakaladı). Doğru: değişiklikten önce `{ role, active }` kopyası.
+6. **Kendin dene:** `npm run start:dev` → Ekipler'den bir üye ekle, rolünü Görüntüleyici yap ve pasifleştir → Ayarlar → Yetki geçmişi: "Ekip üyesi → Görüntüleyici (pasif)". Üye olarak gir, ekip seçmeden iş aç; başka üye o işi görmez.
+7. **Kontrol:** Ekipsiz iş kuralını değiştirince e-posta özetini ayrıca düzeltmek gerekti mi? <details><summary>Cevap</summary>Hayır. Özet de `canAccessTask` kullanıyor; kural tek yerde olduğu için bütün yollar birlikte değişti.</details>
+
 ### 5a. "Şunu değiştirmek istersem" haritası
 
 | Değişiklik | Dokunulacak yerler |
@@ -350,5 +360,6 @@ Kısa kart: [MULAKAT.md](MULAKAT.md). Ek olarak:
 
 | Tarih | Değişiklik |
 |---|---|
+| 2026-12-18 | 5.7 eklendi: yetki tablosu (ekipsiz iş kişiye özel) ve yetki geçmişi ekranı. |
 | 2026-12-10 | 5.6 eklendi: MCP bağlantısının kapsamı (çalışma alanı, yalnız okuma); sürüm 0.8.0. |
 | 2026-12-07 | Doküman oluşturuldu (MCP İngilizce yanıtlar, MCP host İngilizce pano, yük testi sonuçları, satır düzeni). MULAKAT.md ve CEVIRI.md'deki "MCP şimdilik Türkçe" ifadeleri güncellendi. |

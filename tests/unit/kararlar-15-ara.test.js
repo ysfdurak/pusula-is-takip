@@ -21,7 +21,7 @@ function setup(tasks, extra = {}) {
     members: { w: [member(A, 'owner'), member(B, 'editor')] },
     states: {
       w: normalizeState({
-        teams: [{ id: 'gizli', name: 'Gizli', members: [A], leads: [A], active: true, workTypes: [] }],
+        teams: [{ id: 'gizli', name: 'Gizli', members: [A], leads: [A], active: true, workTypes: [] }, { id: 'ortak', name: 'Ortak', members: [A, B], leads: [A], active: true, workTypes: [] }],
         projects: [{ id: 'p', name: 'P', goal: '', scope: '', excluded: '', date: '' }],
         tasks, ...extra,
       }),
@@ -35,7 +35,8 @@ function setup(tasks, extra = {}) {
   });
   return { data, service };
 }
-const closed = (id, over = {}) => ({ id, title: id, project: 'p', status: 'done', completedAt: ago(60), closedAt: ago(60), createdAt: ago(90), ...over });
+// Ekibi olmayan iş kişiye özeldir (18 Ara kararı); B'nin de gördüğü sıradan işler ortak ekipte durur.
+const closed = (id, over = {}) => ({ id, title: id, teamId: 'ortak', project: 'p', status: 'done', completedAt: ago(60), closedAt: ago(60), createdAt: ago(90), ...over });
 const summary = (state) => projectSummaries(state, NOW)[0];
 
 test('arşive giden iş projenin sayısından düşmez; kişi görmediği arşiv işini saymaz', () => {

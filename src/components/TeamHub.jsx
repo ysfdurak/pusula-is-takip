@@ -88,8 +88,8 @@ export function TeamHub({ state, members, admin, user, onEdit, onOpen }) {
         )}
       </div>
       <p className="form-footnote">
-        Görünen işler erişim yetkine göredir. Ekip toplamları ortak işler nedeniyle birbirine eklenmez. Genel
-        işler, ekip atanana kadar çalışma alanı üyelerince görülür.
+        Görünen işler erişim yetkine göredir. Ekip toplamları ortak işler nedeniyle birbirine eklenmez. Ekibi
+        seçilmemiş işleri yalnız açan, sorumlular ve izleyiciler görür.
       </p>
     </section>
   );

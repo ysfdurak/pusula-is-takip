@@ -6,10 +6,14 @@ import {
   CompassIcon,
   DownloadIcon,
   MailIcon,
+  ShieldCheckIcon,
   PlusIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext.js';
+import { apiFetch } from '../lib/net.js';
+import { ROLE_LABELS } from '../lib/labels.js';
 import { FeedbackButton } from '../components/FeedbackButton.jsx';
 
 export function SettingsPage() {
@@ -213,6 +217,7 @@ export function SettingsPage() {
             Arşivi aç
           </button>
         </section>
+        {role === 'owner' && <PermissionLog demo={demo} workspaceId={workspaceId} />}
         <section className="settings-card">
           <h2>
             <DownloadIcon size={19} />
@@ -241,5 +246,99 @@ export function SettingsPage() {
         </section>
       </div>
     </>
+  );
+}
+
+const NEW_MEMBER = 'yeni üye';
+const LOG_LABELS = {
+  member: 'Üyelik değişti',
+  policy: 'Bildirim kuralları değişti',
+  archive_days: 'Arşiv süresi değişti',
+  owner_removed: 'Yöneticilikten çıkarıldı (kurulum ayarı)',
+  login: 'Giriş yaptı',
+  login_denied: 'Girişi reddedildi',
+};
+
+/** "ece@… · editor → viewer (pasif)" ayrıntısını rol adlarıyla okunur yazar */
+function logDetail(row) {
+  if (row.action === 'archive_days') return row.detail ? `${row.detail} gün` : '';
+  if (row.action !== 'member') return row.action === 'login_denied' ? row.detail : '';
+  const [target, change = ''] = row.detail.split(' · ');
+  const role = (part) => part.replace(/owner|editor|viewer/, (r) => ROLE_LABELS[r]).replace('yeni', NEW_MEMBER);
+  return `${target}: ${change.split(' → ').map(role).join(' → ')}`;
+}
+
+/**
+ * Yetki geçmişi (yalnız alan yöneticisi): kim kime hangi rolü verdi, kimi pasif yaptı, kim girdi ya da giremedi.
+ * Kayıt sunucuda yalnız eklenir; buradan silinemez. Tarayıcı demosunda sunucu olmadığı için gösterilmez.
+ */
+function PermissionLog({ demo, workspaceId }) {
+  const [rows, setRows] = useState(null);
+  const [more, setMore] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function load(offset = 0) {
+    try {
+      const { res, body } = await apiFetch(`/api/workspace?id=${encodeURIComponent(workspaceId)}&audit=1&offset=${offset}`);
+      if (!res.ok || !body.audit) throw Error(body.error || '');
+      setRows((prev) => (offset ? [...(prev || []), ...body.audit.items] : body.audit.items));
+      setMore(body.audit.more);
+    } catch {
+      setFailed(true);
+    }
+  }
+  useEffect(() => {
+    if (demo || !workspaceId) return;
+    let live = true;
+    setRows(null);
+    setFailed(false);
+    apiFetch(`/api/workspace?id=${encodeURIComponent(workspaceId)}&audit=1`)
+      .then(({ res, body }) => {
+        if (!live) return;
+        if (!res.ok || !body.audit) throw Error();
+        setRows(body.audit.items);
+        setMore(body.audit.more);
+      })
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [demo, workspaceId]);
+  return (
+    <section className="settings-card permission-log">
+      <h2>
+        <ShieldCheckIcon size={19} />
+        {' Yetki geçmişi'}
+      </h2>
+      <p>Kim kime hangi rolü verdi, kimi pasif yaptı, kim girdi ya da giremedi. Bu kayıt silinemez; yalnız sen görürsün.</p>
+      {demo ? (
+        <small className="muted">Yetki geçmişi sunucu kurulumunda tutulur; tarayıcı demosunda yoktur.</small>
+      ) : failed ? (
+        <small className="muted">Yetki geçmişi şu an alınamadı. Sayfayı yenileyip yeniden dene.</small>
+      ) : rows === null ? (
+        <small className="muted">Yükleniyor…</small>
+      ) : !rows.length ? (
+        <small className="muted">Henüz kayıt yok.</small>
+      ) : (
+        <ul className="log-list">
+          {rows.map((row, i) => (
+            <li key={row.at + '-' + i}>
+              <time dateTime={new Date(row.at).toISOString()}>
+                {new Date(row.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}
+              </time>
+              <span>
+                <strong>{LOG_LABELS[row.action] || row.action}</strong>
+                {logDetail(row) && <small>{logDetail(row)}</small>}
+                <small>{row.email === 'system' ? 'Kurulum ayarı' : row.email}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {more && (
+        <button className="button" onClick={() => load(rows.length)}>
+          Daha eski kayıtlar
+        </button>
+      )}
+    </section>
   );
 }

@@ -26,7 +26,7 @@ export function TaskRouting({ task, state, teams, members, onChange }) {
               })
             }
           >
-            <option value="">Genel işler (alan üyeleri görür)</option>
+            <option value="">Kişisel iş (yalnız sen ve sorumlular görür)</option>
             {teams
               .filter((team) => team.active || team.id === task.teamId)
               .map((team) => (

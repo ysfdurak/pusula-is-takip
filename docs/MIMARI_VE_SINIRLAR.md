@@ -87,7 +87,7 @@ Sözleşmenin başvuru uygulaması `src/demo/demoServer.js` içindeki `demoGet` 
 | `flush` | — | Bekleyen e-postaları gönderir; `{ configured, accepted }` |
 | `create` | `name` | Yeni çalışma alanı; oluşturan `owner` olur |
 
-Roller: `owner` (arayüzde "Yönetici"), `editor` ("Ekip üyesi"), `viewer` ("Görüntüleyici"; hiçbir değişiklik yapamaz). Hata yanıtları `{ error: "Türkçe mesaj" }` biçimindedir ve arayüzde aynen gösterilir.
+Roller: `owner` (arayüzde "Alan yöneticisi"), `editor` ("Ekip üyesi"), `viewer` ("Görüntüleyici"; hiçbir değişiklik yapamaz). Görünürlük tek fonksiyondadır (`canAccessTask`, `src/shared/workspaceModel.js`): yönetici her işi; diğerleri açtığı, koordinatörü, sorumlusu ya da izleyicisi olduğu işi ve üyesi ya da lideri olduğu ekiplerin işlerini görür. Ekibi seçilmemiş iş kişiye özeldir (18 Aralık 2026'dan önce alandaki herkes görüyordu); ekipsiz şablon ise ortak kütüphane olarak herkese görünür. `GET /api/workspace?id=…&audit=1` alan yöneticisine yetki geçmişini döner (`store.permissionLog`; üye/rol, kural, arşiv süresi, `owner_removed`, alan üyelerinin giriş kayıtları; 50'şer, `offset` ile). Hata yanıtları `{ error: "Türkçe mesaj" }` biçimindedir ve arayüzde aynen gösterilir.
 
 ## Arşiv ve ölçek
 
