@@ -156,7 +156,7 @@ try {
   await d.click('.task-drawer button:has-text("Engel kaydı ekle")');
   // M53: çözüm sorumlusu yalnız serbest metindi; M54: ayrıntı paneli ile form aynı anda iletişim penceresi sayılıyordu
   const ownerChoices = await d.$$eval('.modal input[name="owner"]', ([el]) => [...(el?.list?.options || [])].map((o) => o.value));
-  check(ownerChoices.includes('Ece Kaya'), `Çözüm sorumlusu üyelerden seçilebilir (${ownerChoices.join(', ')}) (M53)`);
+  check(ownerChoices.includes('Halil Ekinci'), `Çözüm sorumlusu üyelerden seçilebilir (${ownerChoices.join(', ')}) (M53)`);
   check(await d.evaluate(() => document.querySelector('.drawer-overlay')?.inert === true), 'Form açıkken ayrıntı paneli etkileşimsiz; tek iletişim penceresi (M54)');
   check(await d.locator('.modal select:near(:text("Proje"))').first().isDisabled(), 'İşten açılan engelde Proje işin projesine kilitli (M11)');
   await d.click('.modal button[aria-label="Formu kapat"]');
@@ -240,8 +240,8 @@ try {
   await d.waitForFunction((name) => [...document.querySelectorAll('.ops-task')].some((c) => c.textContent.includes('Eksik koli bildirimlerini tamamla') && c.querySelector('.card-assignee-control span')?.textContent === name), ownerBefore, { timeout: 5000 }).catch(() => {});
   const ownerAfter = await d.locator('.ops-task', { has: cardSelect }).locator('.card-assignee-control span').first().innerText();
   check(undoText.includes(`${ownerBefore} çıkarıldı`) && ownerAfter === ownerBefore, `Sorumlu değişimi iletisi kimin çıkarıldığını söyler ve "Geri al" eski sorumluyu döndürür (${ownerBefore} → ${ownerAfter}) (M71)`);
-  const roleSelect = d.locator('select:has(option:text("Selin Aydın · Görüntüleyici"))');
-  await roleSelect.selectOption({ label: 'Selin Aydın · Görüntüleyici' });
+  const roleSelect = d.locator('select:has(option:text("Ozan Kılınç · Görüntüleyici"))');
+  await roleSelect.selectOption({ label: 'Ozan Kılınç · Görüntüleyici' });
   await d.click('.sidebar nav button:has-text("Benim panom")');
   check(!(await d.isVisible('input[placeholder^="Ne yapılacak?"]')), 'Görüntüleyici iş ekleyemiyor');
   check(d.errors.length === 0, `Sayfa hatası yok ${d.errors.join(' | ')}`);
@@ -276,7 +276,7 @@ try {
   const [excel] = await Promise.all([k.waitForEvent('download'), k.click('button:has-text("Excel\'e aktar")')]);
   const xlsx = await fileText(excel);
   check(xlsx.includes('name="Arşiv"') && xlsx.includes('Arşivlik eski sevkiyat'), "Excel'de arşivdeki işler ayrı sayfada");
-  check(xlsx.includes('>Projesiz<') && xlsx.includes('name="Örnek Operasyon Merkezi"'), "Excel'de projesiz işin Proje sütunu dolu");
+  check(xlsx.includes('>Projesiz<') && xlsx.includes('name="Gebze Ana Dağıtım Merkezi"'), "Excel'de projesiz işin Proje sütunu dolu");
   await k.goto(`${base}/#/ayarlar`);
   const [json] = await Promise.all([k.waitForEvent('download'), k.click('button:has-text("Kayıtları indir (JSON)")')]);
   const records = JSON.parse(await fileText(json));

@@ -61,7 +61,7 @@ test('arayüzdeki Türkçe harfli her metnin İngilizce karşılığı var', asy
   const { candidates, isNatural, TR } = await import('../../ceviri/ortak.js');
   const root = new URL('../../', import.meta.url).pathname;
   // Kişi adları ve dil adı çevrilmez
-  const keep = new Set(['Türkçe', 'Deniz Yılmaz', 'Selin Aydın']);
+  const keep = new Set(['Türkçe', 'Nihat Bozkurt', 'Ozan Kılınç']);
   const files = [];
   const walk = (d) => readdirSync(d, { withFileTypes: true }).forEach((e) => {
     const p = join(d, e.name);

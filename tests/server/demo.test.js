@@ -73,9 +73,9 @@ test('ilk giriş: kendi örnek alanı açılır, karşılama sayfası süreyi s�
   assert.equal(workspaces[0].role, 'owner');
   assert.match(workspaces[0].name, /^Demo · /);
   const ws = await (await fetch(`${base}/api/workspace?id=${workspaces[0].id}`, { headers: { Cookie: cookie } })).json();
-  // Örnek verideki yönetici (Deniz) ziyaretçinin kendisi oldu: işler ona atanmış
+  // Örnek verideki yönetici (Nihat) ziyaretçinin kendisi oldu: işler ona atanmış
   assert.ok(ws.state.tasks.some((t) => t.assignees.includes(AYSE)));
-  assert.ok(!JSON.stringify(ws).includes('deniz@example.test'));
+  assert.ok(!JSON.stringify(ws).includes('nihat@example.test'));
   const again = await login(AYSE);
   assert.equal(again.status, 302);
   assert.equal((await (await api(cookieOf(again))).json()).workspaces.length, 1);

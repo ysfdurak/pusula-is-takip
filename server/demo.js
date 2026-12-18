@@ -43,7 +43,7 @@ export function createDemoSandboxes({ store, ttlDays = 7, max = 300, log = () =>
   /** Alanın silineceği an: misafir alanı saatle, Google ile açılan alan günle. */
   const expiresAt = (w) => w.demo.expires || w.demo.created + ttlDays * 864e5;
 
-  /** Ziyaretçiye örnek verili yeni alan açar. Örnek verideki yönetici (Deniz) ziyaretçinin kendisi olur. */
+  /** Ziyaretçiye örnek verili yeni alan açar. Örnek verideki yönetici (Nihat) ziyaretçinin kendisi olur. */
   function create(user, now = Date.now(), lang = 'tr') {
     const data = store.load();
     if (sandboxOf(user.email)) return sandboxOf(user.email).id;
@@ -53,7 +53,7 @@ export function createDemoSandboxes({ store, ttlDays = 7, max = 300, log = () =>
     const sample = translateSample(lang, makeData(now, guest));
     const id = randomUUID();
     const name = user.name || user.email.split('@')[0];
-    // Örnek veride Deniz'in adresi ve adı geçen her yer ziyaretçiye çevrilir (atamalar, yorumlar, geçmiş)
+    // Örnek veride Nihat'ın adresi ve adı geçen her yer ziyaretçiye çevrilir (atamalar, yorumlar, geçmiş)
     const swap = (value) => JSON.parse(JSON.stringify(value).replaceAll(OWNER.email, user.email).replaceAll(OWNER.name, name));
     const scoped = (list) => swap(list.filter((x) => x.workspace === 'design')).map((x) => ({ ...x, id: `${id}-${x.id}`, workspace: id }));
 

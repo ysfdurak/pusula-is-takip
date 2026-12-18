@@ -142,6 +142,6 @@ test('Excel: iki sayfalı dosyada her sayfanın adı, filtresi ve bağlantısı 
 });
 
 test('örnek depo ekibi İngilizcede bütünüyle İngilizce (revizyon gerekçeleri dahil)', () => {
-  const text = JSON.stringify(translateSample('en', createSampleData())).replaceAll('Deniz Yılmaz', '').replaceAll('Selin Aydın', '');
+  const text = JSON.stringify(translateSample('en', createSampleData())).replaceAll('Nihat Bozkurt', '').replaceAll('Ozan Kılınç', '');
   assert.deepEqual(text.match(/[^"]*[çğışöüÇĞİŞÖÜ][^"]*/g), null);
 });
