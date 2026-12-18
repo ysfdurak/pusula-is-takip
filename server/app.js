@@ -260,6 +260,21 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
     store.persist();
   }
 
+  /**
+   * Denetim kaydının ayrıntısı. Üye ve kural değişikliklerinde alan kimliği başa yazılır ki yetki geçmişi alan alan
+   * süzülebilsin; üyede eski ve yeni rol/durum birlikte tutulur ("kim kime ne verdi" tek satırda okunur).
+   */
+  function auditDetail(body, before) {
+    if (body.action === 'member') {
+      const target = String(body.email || '').trim().toLowerCase();
+      const was = before ? `${before.role}${before.active ? '' : ' (pasif)'}` : 'yeni';
+      const now = `${before?.role === 'owner' ? 'owner' : body.role}${body.active || before?.role === 'owner' ? '' : ' (pasif)'}`;
+      // Rol ve durum aynı kaldıysa (ad ya da bölüm düzeltmesi) ok yazılmaz: geçmişte sahte rol değişikliği görünmesin
+      return `${body.id} · ${target} · ${was === now ? now : `${was} → ${now}`}`;
+    }
+    if (body.action === 'policy' || body.action === 'archive_days') return `${body.id} · ${body.action === 'archive_days' ? body.days : ''}`;
+    return body.action === 'detach' ? body.file : body.reason || body.name || '';
+  }
   const isMember = (email) => Object.values(store.load().members).some((list) => list.some((m) => m.email === email && m.active));
 
   /**
@@ -634,6 +649,14 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
             detail: q.get('detail') === '1',
             history: q.get('history') ? { kind: q.get('history'), offset: int('offset') || 0 } : undefined,
           };
+          if (q.get('audit') === '1') {
+            const wsId = q.get('id') || '';
+            const list = store.load().members[wsId];
+            if (list?.find((m) => m.email === email && m.active)?.role !== 'owner') {
+              return json(res, 403, { error: 'Yetki geçmişini yalnızca alan yöneticisi görebilir.' });
+            }
+            return json(res, 200, { audit: store.permissionLog(wsId, list.map((m) => m.email), int('offset') || 0) });
+          }
           const result = service.get(email, q.get('id') || '', q.get('task') || '', q.get('file') || '', opts);
           // Değişiklik yoksa kısa cevap: ek alan eklenmez
           if (result.unchanged) return json(res, 200, result);
@@ -658,13 +681,19 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         const demoError = body.action === 'member' ? demo?.memberError(body.id, body.email) : null;
         if (demoError) return json(res, 400, { error: demoError });
         store.history.takeActivityKinds();
+        // Yetki geçmişi: üye değişikliğinde eski rol ve durum, değişiklikten önce okunur
+        // Kopya alınır: servis üye kaydını yerinde günceller (Object.assign), başvuru eski değeri kaybettirir
+        const found = body.action === 'member'
+          ? store.load().members[body.id]?.find((m) => m.email === String(body.email || '').trim().toLowerCase())
+          : null;
+        const before = found ? { role: found.role, active: found.active } : null;
         const result = service.post(email, body);
         // Ölçüm: kaydın ürettiği yeni geçmiş kayıtlarının türü (oluşturma, durum, düzenleme, engel); içerik yazılmaz
         if (body.action === 'save' || body.action === 'patch') {
           for (const kind of store.history.takeActivityKinds()) analytics.track(email, 'is:' + kind);
         } else if (['comment', 'attach'].includes(body.action)) analytics.track(email, 'is:' + body.action);
         if (['save', 'patch', 'restore', 'archive_days', 'member', 'policy', 'create', 'attach', 'detach'].includes(body.action)) {
-          store.audit(email, body.action, body.action === 'member' ? `${body.email} · ${body.role}` : body.action === 'detach' ? body.file : body.reason || body.name || '');
+          store.audit(email, body.action, auditDetail(body, before));
         }
         flushMail();
         return json(res, 200, result);

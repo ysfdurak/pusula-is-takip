@@ -42,7 +42,7 @@ function headline({ notification, actorName }) {
  * @returns {{ to: string, subject: string, html: string }}
  */
 export function buildEmail({ notification, task, teams = [], workspace, actorName, recipientName, appUrl }) {
-  const teamName = teams.find((t) => t.id === task.teamId)?.name || 'Genel işler';
+  const teamName = teams.find((t) => t.id === task.teamId)?.name || 'Kişisel işler';
   const link = taskLink(appUrl, notification.workspace, task.id);
   const statusNote =
     notification.kind === 'status' && notification.meta?.after ? ` (${STATUS[notification.meta.after] || notification.meta.after})` : '';
@@ -81,7 +81,7 @@ export function buildDigestEmail({ workspace, member, overdue, today, week, pool
   ]
     .filter(Boolean)
     .join(', ')}`;
-  const teamOf = (task) => teams.find((t) => t.id === task.teamId)?.name || 'Genel işler';
+  const teamOf = (task) => teams.find((t) => t.id === task.teamId)?.name || 'Kişisel işler';
   const section = (title, color, tasks) =>
     tasks.length
       ? `<tr><td style="padding:12px 24px 4px;font-weight:bold;color:${color}">${escapeHtml(title)} (${tasks.length})</td></tr>` +

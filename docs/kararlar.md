@@ -2,6 +2,19 @@
 
 Tarihli karar kaydı: ne kararlaştırıldı, neden, hangi seçenekler neden seçilmedi, sonucu ne oldu. En yeni üstte.
 
+## 2026-12-18 · Yetki tablosu ve yetki geçmişi
+
+**Karar:** Ekip panosu ortak kalır: ekip üyesi ekibinin bütün işlerini görür, görüntüleyici üyesi olduğu ekipleri okur.
+Ekibi seçilmemiş iş kişiye özeldir (açan, koordinatör, sorumlular, izleyiciler, alan yöneticisi). Ayarlar'a yalnız alan
+yöneticisinin gördüğü yetki geçmişi eklendi.
+
+**Neden:** Portföy genelindeki "kim neyi görür" kuralı (çalışan kendi + atanan, lider ekibi, yönetici hepsi). İş takibinde
+ekip içi görünürlük işin kendisi (kim neyle meşgul, kimin işi tıkalı); çağrı sisteminden farklı olarak burada herkes aynı
+ekipte. Ekipsiz işin herkese açık olması "kendime not" niyetiyle açılan işi alana yayıyordu.
+
+**Seçilmeyenler:** "Üye yalnız kendi işini görür" (ekip panosu boşalır, devralma görünmez); ekip başına ayar (karmaşıklık,
+şimdilik gerek yok).
+
 ## 2026-12-14 · Girişsiz demo ve demo/kurum ayrımı
 
 **Karar:** Portföy sunucusunda giriş ekranındaki birinci düğme **Örnek veriyle dene** oldu (portföy sözlüğündeki kanon ad).

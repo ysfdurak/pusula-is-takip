@@ -159,7 +159,7 @@ export function TaskDrawer() {
             {taskTeamIds(selectedTask).map((e) => (
               <span key={e}>{teamName(e, workspace)}</span>
             ))}
-            {!selectedTask.teamId && <span>Genel işler</span>}
+            {!selectedTask.teamId && <span>Kişisel işler</span>}
             {selectedTask.coordinator && (
               <small>
                 {'Koordinatör: '}

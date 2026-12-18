@@ -161,3 +161,5 @@
 @media (width<=480px){.task-routing .form-two{grid-template-columns:1fr}.task-form-modal .type-switch{grid-template-columns:auto auto auto}}
 /* Sorumlu değişimini geri al (M71) */
 .toast-undo{color:#fff;background:0 0;border:1px solid #ffffff80;border-radius:6px;min-height:28px;margin-left:4px;padding:4px 10px;font-weight:600}
+
+.log-list{max-height:340px;margin:0 0 14px;padding:0;list-style:none;overflow-y:auto}.log-list li{border-top:1px solid var(--line);gap:12px;padding:11px 0;font-size:12px;display:flex}.log-list time{color:#626e53;white-space:nowrap;flex-shrink:0;width:92px}.log-list span{min-width:0}.log-list strong{color:#5c6f4b;font-weight:600;display:block}.log-list small{color:#626e53;overflow-wrap:anywhere;margin-top:3px;display:block}

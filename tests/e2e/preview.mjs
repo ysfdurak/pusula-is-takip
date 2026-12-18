@@ -50,7 +50,8 @@ try {
   await p.selectOption('select[aria-label="Kullanıcı olarak dene"]', 'ece@sirket.test');
   await p.waitForSelector('.account:has-text("Ece Kaya")');
   await p.click('.sidebar nav button:has-text("İş listesi")');
-  check(await p.isVisible('text=İlk pilot işi'), 'Üye olarak genel işi görüyor');
+  // 18 Ara yetki tablosu: ekibi seçilmemiş iş kişiye özeldir; üye yöneticinin ekipsiz işini görmez
+  check(!(await p.isVisible('text=İlk pilot işi')), 'Üye, yöneticinin ekipsiz (kişisel) işini görmüyor');
   await p.reload();
   await p.waitForSelector('.account:has-text("Ece Kaya")');
   check(true, 'Veriler ve seçili kullanıcı yenilemede korunuyor');

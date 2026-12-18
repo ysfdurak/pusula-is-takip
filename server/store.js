@@ -384,6 +384,26 @@ export function openStore(file) {
     db.prepare('INSERT INTO audit (at, email, action, detail) VALUES (?, ?, ?, ?)').run(Date.now(), email || '', action, String(detail).slice(0, 500));
   }
 
+  /**
+   * Bir alanın yetki geçmişi (yalnız alan yöneticisi okur): üye ve rol değişiklikleri, kural değişiklikleri,
+   * PUSULA_ADMINS düşürmeleri ve alanın üyelerinin giriş ya da reddedilen giriş kayıtları. En yeni önce, 50'şer.
+   * Kayıt yalnız eklenir; arayüzden silinemez ya da değiştirilemez.
+   */
+  function permissionLog(wsId, emails, offset = 0) {
+    const ws = String(wsId).replace(/[%_\\]/g, '\\$&') + ' · %';
+    const list = [...new Set(emails)].slice(0, 5000);
+    const marks = list.map(() => '?').join(',') || "''";
+    const rows = db
+      .prepare(
+        `SELECT at, email, action, detail FROM audit
+         WHERE (action IN ('member','policy','archive_days','owner_removed') AND detail LIKE ? ESCAPE '\\')
+            OR (action IN ('login','login_denied') AND email IN (${marks}))
+         ORDER BY id DESC LIMIT 51 OFFSET ?`,
+      )
+      .all(ws, ...list, Math.max(0, Number(offset) || 0));
+    return { items: rows.slice(0, 50).map((r) => ({ ...r, detail: r.detail.startsWith(wsId + ' · ') ? r.detail.slice(String(wsId).length + 3) : r.detail })), more: rows.length > 50 };
+  }
+
   /** Tutarlı anlık yedek (VACUUM INTO); en yeni `keep` yedek kalır */
   function backup(dir, keep = 14) {
     mkdirSync(dir, { recursive: true });
@@ -395,5 +415,5 @@ export function openStore(file) {
     return target;
   }
 
-  return { load: () => data, persist, dropSpaces, monthOf, archive, history, blobs, sessions, loginStates, audit, backup, close: () => db.close(), db };
+  return { load: () => data, persist, dropSpaces, monthOf, archive, history, blobs, sessions, loginStates, audit, permissionLog, backup, close: () => db.close(), db };
 }

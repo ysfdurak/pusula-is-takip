@@ -96,6 +96,20 @@ Gerekenler:
    - **Alan yöneticisi:** her şeyi düzenler.
    - **Ekip üyesi:** iş açar ve günceller.
    - **Görüntüleyici:** yalnızca okur.
+
+   **Kim neyi görür (yetki tablosu):**
+
+   | Kayıt | Alan yöneticisi | Ekip lideri | Ekip üyesi | Görüntüleyici |
+   |---|---|---|---|---|
+   | Ekibe bağlı iş | Hepsi | Kendi ekiplerininki (yazar) | Üyesi olduğu ekiplerinki (yazar) | Üyesi olduğu ekiplerinki (yalnız okur) |
+   | Ekibi seçilmemiş iş ("Kişisel işler") | Hepsi | Yalnız açtığı, sorumlu ya da izleyici olduğu | Aynı | Aynı |
+   | Ekip tanımı (üyeler, liderler) | Hepsi | Kendi ekibininki | — | — |
+   | Üyeler ve roller, bildirim kuralları, arşiv süresi | Düzenler | — | — | — |
+   | Yetki geçmişi (Ayarlar) | Görür | — | — | — |
+
+   Aynı kural e-posta özetinde, bildirimlerde, dışa aktarımda (JSON, Excel), arşivde ve Claude bağlantısında (MCP) da geçerlidir: kişi hiçbir yoldan göremediği işi göremez.
+
+   **Yetki geçmişi:** Ayarlar'da yalnız alan yöneticisine görünür. Kim kime hangi rolü verdi ya da kimi pasif yaptı (eski → yeni), bildirim kuralı ve arşiv süresi değişiklikleri, `PUSULA_ADMINS` ile yöneticilikten düşürülenler ve alan üyelerinin girişleri ile reddedilen girişler. Kayıt sunucuda yalnız eklenir; arayüzden silinemez.
 3. Eklenen kişi kendi Microsoft hesabıyla girebilir. Eklenmemiş biri "Pusula erişimin yok" sayfasını görür. İlk girişte üye kaydı Microsoft hesabının değişmeyen kimliğine bağlanır; aynı adresle başka bir hesap giremez.
 
 **Erişimi kaldırma:**

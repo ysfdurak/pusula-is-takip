@@ -405,12 +405,19 @@ export const WAITING_REASON_LABELS = {
 export const taskTeamIds = (task) => [task.teamId, ...task.relatedTeamIds].filter(Boolean);
 
 export const teamName = (teamId, state) =>
-  state.teams.find((team) => team.id === teamId)?.name || 'Genel işler';
+  state.teams.find((team) => team.id === teamId)?.name || 'Kişisel işler';
 
+/**
+ * Yetki tablosu (18 Aralık 2026, kullanıcı kararı):
+ * - Alan yöneticisi (owner) her işi görür.
+ * - Ekibe bağlı işi o ekibin üyeleri ve liderleri görür (ekip panosu ortaktır; görüntüleyici yalnız okur).
+ * - Ekibi seçilmemiş iş kişiye özeldir: yalnız açan, koordinatör, sorumlular ve izleyiciler görür
+ *   (önceden alandaki herkes görüyordu).
+ * Şablonlar ayrıdır: ekipsiz şablon ortak kütüphanedir, herkes görür (visibleStateFor).
+ */
 export function canAccessTask(task, merged, actor, role) {
   return (
     role === 'owner' ||
-    !taskTeamIds(task).length ||
     task.createdBy === actor ||
     task.coordinator === actor ||
     task.assignees.includes(actor) ||
@@ -435,7 +442,9 @@ export function visibleStateFor(merged, actor, role, archivedTasks = []) {
   return {
     ...merged,
     tasks: matchingTasks,
-    templates: merged.templates.filter((template) => canAccessTask(template.task, merged, actor, role)),
+    templates: merged.templates.filter(
+      (template) => !taskTeamIds(template.task).length || canAccessTask(template.task, merged, actor, role),
+    ),
     blockers: merged.blockers.filter((blocker) => !blocker.task || taskIds.has(blocker.task)),
   };
 }

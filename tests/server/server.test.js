@@ -451,3 +451,37 @@ test('yetki matrisi (GH-002): başka ekibin işi okunamaz, değiştirilemez, sil
   assert.equal((await s.api(mert)).status, 401);
   await s.close();
 });
+
+test('yetki tablosu (18 Ara): ekipsiz iş kişiye özel; yetki geçmişi yalnız yöneticiye, eski → yeni rolle', async () => {
+  const s = await start();
+  const admin = (await s.login('deniz@sirket.test')).cookie;
+  const id = (await s.api(admin)).body.workspaces[0].id;
+  for (const [email, role] of [['ece@sirket.test', 'editor'], ['mert@sirket.test', 'editor']]) {
+    await s.api(admin, { method: 'POST', body: { action: 'member', id, email, name: email.split('@')[0], department: '', role, active: true, originalEmail: '' } });
+  }
+  const ece = (await s.login('ece@sirket.test')).cookie;
+  const mert = (await s.login('mert@sirket.test')).cookie;
+  // Ece ekip seçmeden kendine bir iş açar: Mert görmez, yönetici görür
+  const w = await s.api(ece, { query: `?id=${id}` });
+  const next = structuredClone(w.body.state);
+  next.tasks.push({ id: 'kisisel', title: 'Kendi notum', status: 'todo', assignees: ['ece@sirket.test'], createdBy: 'ece@sirket.test' });
+  assert.equal((await s.api(ece, { method: 'POST', body: { action: 'save', id, revision: w.body.revision, state: next, reason: '' } })).status, 200);
+  const ids = async (c) => (await s.api(c, { query: `?id=${id}` })).body.state.tasks.map((t) => t.id);
+  assert.ok((await ids(ece)).includes('kisisel'));
+  assert.ok((await ids(admin)).includes('kisisel'));
+  assert.ok(!(await ids(mert)).includes('kisisel'), 'ekipsiz iş alandaki herkese görünmez');
+  assert.equal((await s.api(mert, { query: `?id=${id}&task=kisisel` })).status, 403);
+
+  // Rol değişikliği ve pasifleştirme yetki geçmişine eski → yeni olarak düşer
+  await s.api(admin, { method: 'POST', body: { action: 'member', id, email: 'mert@sirket.test', name: 'mert', department: '', role: 'viewer', active: false, originalEmail: 'mert@sirket.test' } });
+  assert.equal((await s.api(ece, { query: `?id=${id}&audit=1` })).status, 403, 'üye yetki geçmişini göremez');
+  const log = await s.api(admin, { query: `?id=${id}&audit=1` });
+  assert.equal(log.status, 200);
+  const details = log.body.audit.items.filter((r) => r.action === 'member').map((r) => r.detail);
+  assert.ok(details.includes('mert@sirket.test · editor → viewer (pasif)'), JSON.stringify(details));
+  assert.ok(details.includes('ece@sirket.test · yeni → editor'));
+  assert.ok(log.body.audit.items.some((r) => r.action === 'login' && r.email === 'ece@sirket.test'));
+  // Pasif yapılan kişinin oturumu düşer
+  assert.equal((await s.api(mert, { query: `?id=${id}` })).status, 401);
+  await s.close();
+});

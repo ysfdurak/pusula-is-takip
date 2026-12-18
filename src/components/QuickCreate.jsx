@@ -73,7 +73,7 @@ export function QuickCreate({
           <strong>Hızlı iş ekle</strong>
         </span>
         <small>
-          {teams.find((team) => team.id === b)?.name || 'Genel işler'}
+          {teams.find((team) => team.id === b)?.name || 'Kişisel işler'}
           {' · '}
           {context}
           {' · Başlangıç bugün'}
@@ -110,7 +110,7 @@ export function QuickCreate({
             <summary>
               {'Ekip, sorumlu, tarih ve şablon '}
               <span>
-                {teams.find((team) => team.id === b)?.name || 'Genel işler'}
+                {teams.find((team) => team.id === b)?.name || 'Kişisel işler'}
                 {' · '}
                 {d.assignment === 'pool'
                   ? 'Ekip havuzu'
@@ -139,7 +139,7 @@ export function QuickCreate({
                       })
                     }
                   >
-                    <option value="">Genel işler</option>
+                    <option value="">Kişisel işler</option>
                     {teams
                       .filter((team) => team.active)
                       .map((team) => (

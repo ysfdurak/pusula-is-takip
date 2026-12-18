@@ -92,7 +92,8 @@ test('çakışma: arada başka biri kaydederse komut güncel veriyle yeniden den
     const snap = realGet(actor, ws, t);
     if (ws && !interfered) {
       interfered = true;
-      const next = structuredClone(snap.state);
+      // Başkası (yönetici) kendi gördüğü durumdan kaydeder; ekipsiz "Diğer iş" ECE'ye görünmez (18 Ara kararı)
+      const next = structuredClone(realGet(ADMIN, ws).state);
       next.tasks.find((x) => x.id === other.id).priority = 'urgent';
       service.post(ADMIN, { action: 'save', id, revision: snap.revision, state: next, reason: '' });
     }
