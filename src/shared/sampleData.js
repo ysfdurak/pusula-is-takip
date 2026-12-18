@@ -1,29 +1,29 @@
-// Örnek veri: kurgusal bir depo ekibi (Deniz, Ece, Mert, Selin) ve işleri. Tarihler oluşturulma anına göre hesaplanır.
+// Örnek veri: ortak Yıldız Ev & Yaşam evreninden Gebze ekibi (Nihat, Halil, Sevgi, Ozan; kaynak ysfdurak.com/sablonlar/evren) ve işleri. Tarihler oluşturulma anına göre hesaplanır.
 // Kullananlar: tarayıcı demosu (src/demo/demoServer.js) ve sunucudaki ziyaretçi demo alanları (server/demo.js).
 import { DEFAULT_NOTIFY_POLICY, EMPTY_STATE, normalizeState, taskSchema } from './workspaceModel.js';
 
 export const DEMO_USERS = [
   {
-    email: 'deniz@example.test',
-    name: 'Deniz Yılmaz',
+    email: 'nihat@example.test',
+    name: 'Nihat Bozkurt',
     department: 'Operasyon',
     role: 'owner',
   },
   {
-    email: 'ece@example.test',
-    name: 'Ece Kaya',
+    email: 'halil@example.test',
+    name: 'Halil Ekinci',
     department: 'Sevkiyat',
     role: 'editor',
   },
   {
-    email: 'mert@example.test',
-    name: 'Mert Aras',
+    email: 'sevgi@example.test',
+    name: 'Sevgi Kara',
     department: 'Stok Kontrol',
     role: 'editor',
   },
   {
-    email: 'selin@example.test',
-    name: 'Selin Aydın',
+    email: 'ozan@example.test',
+    name: 'Ozan Kılınç',
     department: 'Planlama',
     role: 'viewer',
   },
@@ -217,7 +217,7 @@ export function createSampleData(now = Date.now()) {
       {
         id: 'shipping',
         name: 'Sevkiyat',
-        members: [n, r, 'selin@example.test'],
+        members: [n, r, 'ozan@example.test'],
         leads: [r],
         active: true,
         workTypes: ['Sevkiyat', 'İade'],
@@ -225,7 +225,7 @@ export function createSampleData(now = Date.now()) {
       {
         id: 'stock',
         name: 'Stok Kontrol',
-        members: [n, i, 'selin@example.test'],
+        members: [n, i, 'ozan@example.test'],
         leads: [i],
         active: true,
         workTypes: ['Sayım'],
@@ -256,7 +256,7 @@ export function createSampleData(now = Date.now()) {
         project: 'depo',
         task: 'd2',
         title: 'Taşıyıcıdan teslimat bilgisi bekleniyor',
-        owner: 'Ece Kaya',
+        owner: 'Halil Ekinci',
         resolved: false,
       },
     ],
@@ -266,7 +266,7 @@ export function createSampleData(now = Date.now()) {
     workspaces: [
       {
         id: 'design',
-        name: 'Örnek Operasyon Merkezi',
+        name: 'Gebze Ana Dağıtım Merkezi',
       },
     ],
     members: {
@@ -294,7 +294,7 @@ export function createSampleData(now = Date.now()) {
         recipient: n,
         kind: 'comment',
         title: 'Yeni yorum: Sabah sevkiyat kontrolü',
-        body: 'Ece bir gelişme paylaştı.',
+        body: 'Halil bir gelişme paylaştı.',
         created: e - 18e5,
         mail: 'disabled',
         detail: 'Tasarım demosunda gerçek e-posta gönderilmez.',

@@ -3,7 +3,7 @@
 // gerçek kullanıcılar veya şirket verisi için kullanmayın. Bkz. docs/PILOT_IHTIYACLARI.md
 //
 //   npm run build:pilot && npm run dev:api        → http://127.0.0.1:5174
-//   Örnek kullanıcıyı değiştirmek için: http://127.0.0.1:5174/?as=ece@example.test
+//   Örnek kullanıcıyı değiştirmek için: http://127.0.0.1:5174/?as=halil@example.test
 //
 // E-posta (MAIL_MODE):
 //   preview (varsayılan) → e-postalar tmp/mail-preview/ klasörüne HTML olarak yazılır

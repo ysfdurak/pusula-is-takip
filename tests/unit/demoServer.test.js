@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { demoGet, demoPost, setDemoActor, resetDemoData } from '../../src/demo/demoServer.js';
 
-const fresh = (actor = 'deniz@example.test') => { resetDemoData(); setDemoActor(actor); return demoGet('design'); };
+const fresh = (actor = 'nihat@example.test') => { resetDemoData(); setDemoActor(actor); return demoGet('design'); };
 
 test('GET: kullanıcı, rol ve örnek çalışma alanı döner', () => {
   const list = (resetDemoData(), demoGet(''));
-  assert.equal(list.user, 'deniz@example.test');
+  assert.equal(list.user, 'nihat@example.test');
   assert.equal(list.workspaces[0].id, 'design');
   const ws = fresh();
   assert.equal(ws.role, 'owner');
@@ -32,7 +32,7 @@ test('save: termin değişikliği gerekçe ister; gerekçeyle revizyon artar', (
 });
 
 test('görüntüleyici değişiklik yapamaz', () => {
-  const ws = fresh('selin@example.test');
+  const ws = fresh('ozan@example.test');
   assert.equal(ws.role, 'viewer');
   assert.throws(() => demoPost({ action: 'save', id: 'design', revision: ws.revision, state: ws.state, reason: '' }), /Görüntüleme rolünde/);
 });

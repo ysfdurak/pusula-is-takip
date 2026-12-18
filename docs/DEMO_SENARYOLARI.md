@@ -1,15 +1,15 @@
 # Demo senaryoları
 
-Örnek çalışma alanı ("Örnek Operasyon Merkezi") uygulama ilk açıldığında otomatik oluşur. Tarihler açılış anına göre hesaplandığı için gecikme ve "bugün teslim" durumları her gün aynı görünür. Sağ üstteki sıfırlama düğmesi örnekleri baştan kurar.
+Örnek çalışma alanı ("Gebze Ana Dağıtım Merkezi") uygulama ilk açıldığında otomatik oluşur. Tarihler açılış anına göre hesaplandığı için gecikme ve "bugün teslim" durumları her gün aynı görünür. Sağ üstteki sıfırlama düğmesi örnekleri baştan kurar.
 
 ## Kişiler ve ekipler
 
 | Kişi | Rol | Ekip |
 |---|---|---|
-| Deniz Yılmaz | Alan yöneticisi | Operasyon |
-| Ece Kaya | Ekip üyesi, Sevkiyat ekip yöneticisi | Sevkiyat |
-| Mert Aras | Ekip üyesi, Stok Kontrol ekip yöneticisi | Stok Kontrol |
-| Selin Aydın | Görüntüleyici | Planlama |
+| Nihat Bozkurt | Alan yöneticisi | Operasyon |
+| Halil Ekinci | Ekip üyesi, Sevkiyat ekip yöneticisi | Sevkiyat |
+| Sevgi Kara | Ekip üyesi, Stok Kontrol ekip yöneticisi | Stok Kontrol |
+| Ozan Kılınç | Görüntüleyici | Planlama |
 
 ## Senaryolar
 
@@ -22,7 +22,7 @@
 | Onaylı tamamlama | Vardiya kapanış raporunu doğrula (Deniz) | İş ayrıntısı | Tamamlanmadan önce doğrulama bekler; kabul ölçütü yazılıdır |
 | Sahipsiz iş | Yeni iade alanını düzenle | Ekip havuzu | Sorumlu yok; "Üzerime al" ile üstlenilir |
 | İptal edilen iş | Saha düzeni kontrol turu | Pano → İptal | İptal gerekçesi görünür |
-| Rol farkı | Selin Aydın ile giriş | Rol menüsü | Hızlı ekleme, yeni iş ve statü düğmeleri kapanır |
+| Rol farkı | Ozan Kılınç ile giriş | Rol menüsü | Hızlı ekleme, yeni iş ve statü düğmeleri kapanır |
 
 ## Anlatım sırası
 

@@ -30,17 +30,17 @@ test('alıcılar: ilgililer, yöneticiler (kurala bağlı) ve önceki yorumcular
 test('örnek sunucu: durum değişince ilgililere e-posta sıraya girer, işlemi yapana girmez', () => {
   configureDemoMail('live');
   resetDemoData();
-  setDemoActor('deniz@example.test');
+  setDemoActor('nihat@example.test');
   const ws = demoGet('design');
   const next = structuredClone(ws.state);
   next.tasks.find((t) => t.id === 'd6').status = 'doing';
   demoPost({ action: 'save', id: 'design', revision: ws.revision, state: next, reason: '' });
   const fresh = demoGet('design').notifications.filter((n) => n.task === 'd6' && n.kind === 'status');
   const byRecipient = Object.fromEntries(fresh.map((n) => [n.recipient, n.mail]));
-  assert.equal(byRecipient['mert@example.test'], 'queued');
-  assert.equal(byRecipient['deniz@example.test'], 'self');
+  assert.equal(byRecipient['sevgi@example.test'], 'queued');
+  assert.equal(byRecipient['nihat@example.test'], 'self');
   const queued = pendingMail();
-  assert.ok(queued.some((q) => q.notification.recipient === 'mert@example.test' && q.task.id === 'd6' && q.actorName === 'Deniz Yılmaz'));
+  assert.ok(queued.some((q) => q.notification.recipient === 'sevgi@example.test' && q.task.id === 'd6' && q.actorName === 'Nihat Bozkurt'));
   markMail(queued[0].notification.id, 'accepted', 'tamam');
   assert.equal(pendingMail().length, queued.length - 1);
   assert.equal(demoGet('design').mailConfigured, true);
@@ -49,23 +49,23 @@ test('örnek sunucu: durum değişince ilgililere e-posta sıraya girer, işlemi
 test('örnek sunucu: yorum, daha önce yorum yazan kişiye de bildirilir', () => {
   configureDemoMail('live');
   resetDemoData();
-  setDemoActor('ece@example.test');
+  setDemoActor('halil@example.test');
   demoPost({ action: 'comment', id: 'design', task: 'd2', body: 'Taşıyıcı aradı', requestId: 'c1' });
-  setDemoActor('deniz@example.test');
+  setDemoActor('nihat@example.test');
   demoPost({ action: 'comment', id: 'design', task: 'd2', body: 'Teşekkürler', requestId: 'c2' });
   const n = demoGet('design').notifications.filter((x) => x.kind === 'comment' && x.body === 'Teşekkürler');
-  assert.ok(n.some((x) => x.recipient === 'ece@example.test' && x.mail === 'queued'));
+  assert.ok(n.some((x) => x.recipient === 'halil@example.test' && x.mail === 'queued'));
 });
 
 test('örnek sunucu: kişinin kendi işlemi okunmamış bildirim yapmaz; başkasınınki yapar (M39)', () => {
   configureDemoMail('live');
   resetDemoData();
-  setDemoActor('deniz@example.test');
+  setDemoActor('nihat@example.test');
   const ws = demoGet('design');
   const next = structuredClone(ws.state);
   next.tasks.find((t) => t.id === 'd6').status = 'doing';
   demoPost({ action: 'save', id: 'design', revision: ws.revision, state: next, reason: '' });
   const fresh = demoGet('design').notifications.filter((n) => n.task === 'd6' && n.kind === 'status');
-  assert.ok(fresh.find((n) => n.recipient === 'deniz@example.test').read_at, 'kendi işlemi okunmuş gelir');
-  assert.equal(fresh.find((n) => n.recipient === 'mert@example.test').read_at, null);
+  assert.ok(fresh.find((n) => n.recipient === 'nihat@example.test').read_at, 'kendi işlemi okunmuş gelir');
+  assert.equal(fresh.find((n) => n.recipient === 'sevgi@example.test').read_at, null);
 });

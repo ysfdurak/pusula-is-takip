@@ -11,7 +11,7 @@ import { openStore } from '../../server/store.js';
 import { createWorkspaceService } from '../../src/shared/workspaceService.js';
 import { taskSchema } from '../../src/shared/workspaceModel.js';
 
-const OWNER = 'deniz@example.test';
+const OWNER = 'nihat@example.test';
 const fresh = (actor = OWNER) => (resetDemoData(), setDemoActor(actor), demoGet('design'));
 const editable = (ws) => ws.state.tasks.filter((t) => !['done', 'cancelled'].includes(t.status));
 
@@ -147,7 +147,7 @@ test('arşiv: açık işin bağlı olduğu kapanmış iş arşive gitmez', () =>
 
 test('arşiv: yetkisiz ayar ve görüntüleyici geri alması reddedilir', () => {
   fresh();
-  setDemoActor('selin@example.test');
+  setDemoActor('ozan@example.test');
   assert.throws(() => demoPost({ action: 'archive_days', id: 'design', days: 7 }), /yalnızca alan yöneticisi/);
   assert.throws(() => demoPost({ action: 'restore', id: 'design', task: 'x' }), /Görüntüleme rolünde/);
 });

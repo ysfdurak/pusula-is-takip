@@ -39,7 +39,7 @@ test('aylık tekrar ay sonunda kalıcı kaymaz: 31 Ocak → 28 Şubat → 31 Mar
 
 test('tekrarlanan iş tamamlanınca sıradaki kopya bir kez açılır', () => {
   resetDemoData();
-  setDemoActor('deniz@example.test');
+  setDemoActor('nihat@example.test');
   let ws = demoGet('design');
   const state = structuredClone(ws.state);
   const task = state.tasks.find((t) => t.status === 'todo' && !t.requireApproval && !t.depends.length && !t.checklistRequired)
