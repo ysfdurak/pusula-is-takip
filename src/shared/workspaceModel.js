@@ -453,6 +453,24 @@ export function canChangeStatus(previous, state, actor, role, next = previous) {
   );
 }
 
+export const ASSIGN_DENIED = 'Sorumluyu yalnız ekip lideri, koordinatör ya da alan yöneticisi değiştirebilir. Sorumlusu olmayan işi "Üzerime al" ile üstlenebilirsin.';
+export const VERIFY_DENIED = 'Kabul ölçütünü ekip lideri, koordinatör ya da alan yöneticisi doğrular; işi yapan kendi işini onaylamaz.';
+
+/**
+ * İşi yöneten: sorumluyu değiştirir ve kabul ölçütünü doğrular (18 Aralık 2026 kullanıcı kararı). Alan yöneticisi,
+ * işin koordinatörü, işin ekibinin lideri; ekipsiz (kişisel) işte açan kişi.
+ */
+export function canManageTask(task, state, actor, role) {
+  return (
+    role === 'owner' ||
+    task.coordinator === actor ||
+    (!taskTeamIds(task).length && task.createdBy === actor) ||
+    state.teams.some((team) => team.active && taskTeamIds(task).includes(team.id) && team.leads.includes(actor))
+  );
+}
+
+const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+
 /**
  * Kişi bazlı iş yükünü (kişi başına açık iş, kalan emek, "yüklü" işareti) kimin göreceği. Kişiyi değerlendiren
  * görünümdür: alan yöneticisi herkesi, ekip lideri yönettiği ekiplerin üyelerini görür; üye ve görüntüleyici görmez,
@@ -523,6 +541,13 @@ export function assertPermittedChanges(current, proposed, actor, role, only = nu
     let previous = currentById.get(task.id);
     if (previous && previous.status !== task.status && !canChangeStatus(previous, current, actor, role, task)) {
       throw Error(STATUS_DENIED);
+    }
+    if (previous && !sameSet(previous.assignees, task.assignees) && !canManageTask(previous, current, actor, role)) {
+      // Havuzdaki (sorumlusuz) işi kendine almak serbest; başkasının işini devralmak ya da devretmek lidere kalır
+      if (!(previous.assignees.length === 0 && sameSet(task.assignees, [actor]))) throw Error(ASSIGN_DENIED);
+    }
+    if (previous && previous.verified !== task.verified && !canManageTask(previous, current, actor, role)) {
+      throw Error(VERIFY_DENIED);
     }
     if (!(previous && !canAccessTask(previous, current, actor, role))) {
       if (!canAccessTask(task, merged, actor, role)) {

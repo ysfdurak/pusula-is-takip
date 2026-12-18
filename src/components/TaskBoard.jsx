@@ -263,7 +263,7 @@ export function TaskBoard(e) {
                         name={e.name}
                         onAssign={e.onAssign}
                         onChoose={e.onChoose}
-                        disabled={!e.writable || e.busy}
+                        disabled={!e.writable || e.busy || (e.canManage && task.assignees.length > 0 && !e.canManage(task))}
                       />
                       {task.checklist.length > 0 && (
                         <div className="card-progress">

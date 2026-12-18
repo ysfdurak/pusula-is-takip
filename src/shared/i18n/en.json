@@ -1365,5 +1365,8 @@
  "Yetki geçmişini yalnızca alan yöneticisi görebilir.": "Only the workspace manager can see the permission history.",
  "Kişi bazlı iş dağılımını alan yöneticisi ve ekip lideri görür. Kendi işlerin Benim panom'da.": "Only the workspace manager and team leads see the per-person breakdown. Your own tasks are in My board.",
  "Kişi bazlı iş yükünü alan yöneticisi ve ekip lideri (kendi ekibi) görür; kendi işlerin için gundemim.": "Per-person workload is visible to the workspace manager and team leads (their own team); for your own tasks use gundemim.",
- "Bu işin durumunu yalnız sorumlusu, koordinatörü, ekip lideri ya da alan yöneticisi değiştirebilir. Yorum yazabilirsin.": "Only the task's assignee, coordinator, team lead or workspace manager can change its status. You can add a comment."
+ "Bu işin durumunu yalnız sorumlusu, koordinatörü, ekip lideri ya da alan yöneticisi değiştirebilir. Yorum yazabilirsin.": "Only the task's assignee, coordinator, team lead or workspace manager can change its status. You can add a comment.",
+ "Sorumluyu yalnız ekip lideri, koordinatör ya da alan yöneticisi değiştirebilir. Sorumlusu olmayan işi \"Üzerime al\" ile üstlenebilirsin.": "Only the team lead, coordinator or workspace manager can change the assignee. You can take an unassigned task with \"Take it\".",
+ "Kabul ölçütünü ekip lideri, koordinatör ya da alan yöneticisi doğrular; işi yapan kendi işini onaylamaz.": "The team lead, coordinator or workspace manager verifies the acceptance criteria; the person doing the task doesn't approve their own work.",
+ "Sorumluyu ekip lideri değiştirir": "The team lead changes the assignee"
 }
