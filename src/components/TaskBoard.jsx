@@ -36,7 +36,7 @@ export function TaskBoard(e) {
     let task = e.tasks.find((task) => task.id === t);
     i('');
     n('');
-    if (task && task.status !== boardStatus && e.writable && !e.busy) {
+    if (task && task.status !== boardStatus && e.writable && !e.busy && (!e.canStatus || e.canStatus(task))) {
       e.onStatus(task, boardStatus);
     }
   };
@@ -315,7 +315,7 @@ export function TaskBoard(e) {
                             Üzerime al
                           </button>
                         )}
-                      {e.writable && (
+                      {e.writable && (!e.canStatus || e.canStatus(task)) && (
                         <button
                           className={'card-primary-action ' + task.status}
                           disabled={e.busy}
@@ -350,7 +350,7 @@ export function TaskBoard(e) {
                               className="card-status-menu"
                               aria-label={task.title + ' statüsünü değiştir'}
                               value={task.status}
-                              disabled={e.busy}
+                              disabled={e.busy || (e.canStatus && !e.canStatus(task))}
                               onChange={(event) => e.onStatus(task, event.target.value)}
                             >
                               {Object.entries(STATUS_LABELS).map(([e, t]) => (

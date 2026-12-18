@@ -16,6 +16,7 @@ export function FocusQueue({
   onOpen,
   onClaim,
   onStatus,
+  canStatus,
   onWait,
   mode,
   now = Date.now(),
@@ -116,7 +117,7 @@ export function FocusQueue({
                 ) : (
                   <button
                     className="button small-button"
-                    disabled={busy}
+                    disabled={busy || (canStatus && !canStatus(task))}
                     aria-label={task.status === 'todo' ? `${task.title}: başlat` : `${task.title}: tamamla`}
                     onClick={() => onStatus(task, task.status === 'todo' ? 'doing' : 'done')}
                   >

@@ -51,6 +51,7 @@ export function TaskListPage() {
     projectName,
     reportDays,
     requestStatusChange,
+    canStatus,
     role,
     scopedTasks,
     searchQuery,
@@ -485,6 +486,7 @@ export function TaskListPage() {
               name={memberName}
               onOpen={openTaskDetails}
               onStatus={requestStatusChange}
+              canStatus={canStatus}
               onNew={(e) =>
                 openModal('task', {
                   status: e,

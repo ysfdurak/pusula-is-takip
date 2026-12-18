@@ -75,6 +75,8 @@ import {
   teamNameClash,
   validateSchedule,
   workloadPeople,
+  canChangeStatus,
+  STATUS_DENIED,
 } from './shared/workspaceModel.js';
 export function App({ demo = false, preview = false }) {
   let [workspace, setWorkspace] = useState(EMPTY_STATE);
@@ -1104,6 +1106,10 @@ export function App({ demo = false, preview = false }) {
     }
   }
   async function requestStatusChange(e, n) {
+    if (!canChangeStatus(e, workspace, user, role)) {
+      setError(STATUS_DENIED);
+      return;
+    }
     if (n === 'done' && completionIssues(e, workspace).length) {
       openModal('complete', e);
       return;
@@ -1779,7 +1785,8 @@ export function App({ demo = false, preview = false }) {
       <select
         aria-label={task.title + ' durumu'}
         value={task.status}
-        disabled={!canWrite || busy}
+        disabled={!canWrite || busy || !canChangeStatus(task, workspace, user, role)}
+        title={canWrite && !canChangeStatus(task, workspace, user, role) ? STATUS_DENIED : undefined}
         onChange={(event) => requestStatusChange(task, event.target.value)}
       >
         {Object.entries(TASK_STATUS_LABELS).map(([key, value]) => (
@@ -1879,6 +1886,7 @@ export function App({ demo = false, preview = false }) {
     remoteChanged,
     reportDays,
     requestStatusChange,
+    canStatus: (task) => canChangeStatus(task, workspace, user, role),
     role,
     saveAsTemplate,
     savePolicy,

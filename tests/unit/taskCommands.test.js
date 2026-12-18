@@ -180,3 +180,28 @@ test('kişi bazlı iş yükü: yönetici herkesi, ekip lideri kendi ekibini gör
   assert.equal(uye.isYukuDengesi, undefined);
   assert.equal(uye.acik, 1);
 });
+
+test('durum: başkasına atanmış işi ekip üyesi kapatamaz; sorumlu, lider ve yönetici değiştirir (18 Aralık 2026 kararı)', () => {
+  const { data, service, commands, id } = setup();
+  const ALI = 'ali@x.test';
+  const AYSE = 'ayse@x.test';
+  for (const email of [ALI, AYSE]) {
+    service.post(ADMIN, { action: 'member', id, email, name: email, department: '', role: 'editor', active: true, originalEmail: '' });
+  }
+  data.states[id].teams.push({ id: 't1', name: 'Sevkiyat', members: [ECE, ALI, AYSE], leads: [ECE], active: true, workTypes: [] });
+  const forklift = commands.createTask(ADMIN, { baslik: 'Forklift günlük kontrol', ekip: 't1', sorumlular: [AYSE] });
+  // Ali işi görür ve yorum yazar, ama kapatamaz (ekran, API ve MCP aynı kuraldan geçer)
+  assert.ok(commands.taskDetail(ALI, { isId: forklift.id }));
+  assert.throws(() => commands.changeStatus(ALI, { isId: forklift.id, durum: 'done' }), /yalnız sorumlusu/);
+  assert.throws(() => commands.changeStatus(ALI, { isId: forklift.id, durum: 'cancelled' }), /yalnız sorumlusu/);
+  assert.ok(commands.addComment(ALI, { isId: forklift.id, metin: 'Sol ön teker sesli' }));
+  // Sorumlu, ekip lideri ve yönetici değiştirir
+  assert.equal(commands.changeStatus(AYSE, { isId: forklift.id, durum: 'doing' }).durum, 'doing');
+  assert.equal(commands.changeStatus(ECE, { isId: forklift.id, durum: 'todo' }).durum, 'todo');
+  assert.equal(commands.changeStatus(ADMIN, { isId: forklift.id, durum: 'doing' }).durum, 'doing');
+  // Sorumlusu olmayan iş: kendini sorumlu yazan üstlenir
+  const havuz = commands.createTask(ADMIN, { baslik: 'Rampa temizliği', ekip: 't1' });
+  assert.throws(() => commands.changeStatus(ALI, { isId: havuz.id, durum: 'doing' }), /yalnız sorumlusu/);
+  commands.assignTask(ALI, { isId: havuz.id, sorumlular: [ALI] });
+  assert.equal(commands.changeStatus(ALI, { isId: havuz.id, durum: 'done' }).durum, 'done');
+});
