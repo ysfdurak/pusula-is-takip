@@ -1383,5 +1383,6 @@
  "Bunu mu demek istediniz: ": "Did you mean: ",
  "Seçenekler: ": "Options: ",
  "Kişi bu çalışma alanında üye değil: ": "Person is not a member of this workspace: ",
- "Kendin için \"ben\" yaz.": "Use \"ben\" for yourself."
+ "Kendin için \"ben\" yaz.": "Use \"ben\" for yourself.",
+ "Bu iş az önce açılmıştı; yeni iş açılmadı.": "This task was just created; no new task was created."
 }

@@ -65,15 +65,17 @@ const TOOLS = [
     (c, actor, a) => c.listBlockers(actor, a)],
   ['proje_durumu', 'Project status', 'Project health: percent complete, number of open, overdue and blocked tasks, and status (late, risk, ontrack, done, cancelled, empty; idea and waiting need no action). Archived tasks count toward completion.', { calismaAlani: ws }, READ,
     (c, actor, a) => c.projectStatus(actor, a)],
-  ['is_olustur', 'Create a task', 'Creates a new task. Without assignees the task stays unassigned (or goes to the team pool if a team is given). Assignees are notified.', {
+  ['is_olustur', 'Create a task', 'Creates a new task. Without assignees the task stays unassigned (or goes to the team pool if a team is given). Assignees are notified. Duplicate guard: if the user created a task with the same title in the last 10 minutes, no new task is created and the existing one comes back with "tekrar": true; tell the user. Set yineDeAc only when the user explicitly wants a second task with the same title. When retrying after a timeout or error, send the same tekrarAnahtari.', {
     calismaAlani: ws,
     baslik: z.string().min(1).max(MAX_TITLE).describe('Task title (max 200 characters; put details in aciklama)'),
     aciklama: z.string().max(4000).optional().describe('Description'),
     ekip: z.string().optional().describe('Team name or ID (from calisma_alanlarim)'),
     sorumlular: people.optional(),
     termin: day.optional(),
-    oncelik: z.enum(['low', 'normal', 'high', 'urgent']).optional(),
+    oncelik: z.enum(['low', 'normal', 'high', 'urgent']).optional().describe('Priority (default normal)'),
     proje: z.string().optional().describe('Project name or ID (from calisma_alanlarim)'),
+    tekrarAnahtari: z.string().min(1).max(100).optional().describe('Optional idempotency key: any short unique text for this request; reuse the same value if you retry the same request'),
+    yineDeAc: z.boolean().optional().describe('true = create even if a task with the same title was created in the last 10 minutes (only when the user asks for a second one)'),
   }, WRITE, (c, actor, a) => c.createTask(actor, a)],
   ['durum_degistir', 'Change task status', 'Changes the status of a task: todo, doing, done or cancelled. "done" requires every completion condition to be met; otherwise the missing items come back as an error, so tell the user what they are.', {
     calismaAlani: ws, isId: taskId, durum: z.enum(['todo', 'doing', 'done', 'cancelled']),

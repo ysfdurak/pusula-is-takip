@@ -81,14 +81,18 @@ export function summarizeTask(task, state, now = Date.now()) {
  * @param {ReturnType<import('./workspaceService.js').createWorkspaceService>} service
  * @param {{ newId: () => string, now?: () => number }} options
  */
+const TEKRAR_PENCERESI_MS = 10 * 60 * 1000;
+/** Ad karşılaştırması: büyük/küçük harf ve I/ı/İ/i farkı yok sayılır ("ISG" = "isg" = "İSG"). */
+const katla = (x) => String(x).trim().toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/\s+/g, ' ');
+
 export function createTaskCommands(service, { newId, now = () => Date.now() }) {
   /** Çalışma alanı belirtilmemişse ve kullanıcının tek alanı varsa onu seçer. */
   function resolveWorkspace(actor, workspaceId) {
     const { workspaces } = service.get(actor, '');
     if (workspaceId) {
       // MCP turu (19 Aralık 2026): model kimlik yerine adı da verebilir (ad, büyük/küçük harf duyarsız).
-      const key = String(workspaceId).trim().toLocaleLowerCase('tr');
-      const hit = workspaces.find((w) => w.id === workspaceId || w.name.toLocaleLowerCase('tr') === key);
+      const key = katla(workspaceId);
+      const hit = workspaces.find((w) => w.id === workspaceId || katla(w.name) === key);
       if (hit) return hit.id;
       // Bulunamayan değer olduğu gibi geçer: servis kapsam/erişim iletisini verir (kapsamlı bağlantı kendi iletisini korur).
       return workspaceId;
@@ -149,15 +153,15 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
       const who = sorumlu === 'ben' ? actor : sorumlu?.toLowerCase();
       // Bilinmeyen ekip/proje/kişi sessizce boş liste döndürmez: model "hiç iş yok" diye yanlış cevap verirdi (MCP turu, 19 Aralık 2026).
       const tanidik = (list, value, bulunamadi) => {
-        const key = String(value).trim().toLocaleLowerCase('tr');
-        if (list.some((x) => x.id === value || x.name.toLocaleLowerCase('tr') === key)) return;
-        const yakin = list.filter((x) => x.name.toLocaleLowerCase('tr').includes(key)).map((x) => x.name);
+        const key = katla(value);
+        if (list.some((x) => x.id === value || katla(x.name) === key)) return;
+        const yakin = list.filter((x) => katla(x.name).includes(key)).map((x) => x.name);
         throw Error(bulunamadi + value + ' · ' + (yakin.length ? 'Bunu mu demek istediniz: ' + yakin.join(', ') : 'Seçenekler: ' + list.map((x) => x.name).join(', ')));
       };
       if (ekip) tanidik(snap.state.teams, ekip, 'Ekip bulunamadı: ');
       if (proje) tanidik(snap.state.projects, proje, 'Proje bulunamadı: ');
       if (who && !snap.members.some((m) => m.email === who)) throw Error('Kişi bu çalışma alanında üye değil: ' + sorumlu + ' · ' + 'Kendin için "ben" yaz.');
-      const ad = (v) => String(v).trim().toLocaleLowerCase('tr');
+      const ad = katla;
       let tasks = snap.state.tasks.filter((task) => {
         if (durum === 'acik' ? !isOpen(task) : durum && task.status !== durum) return false;
         if (who && !task.assignees.includes(who)) return false;
@@ -301,9 +305,19 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
     },
 
     /** `ekip` ve `proje` adı ya da kimliği olabilir. */
-    createTask(actor, { calismaAlani, baslik, aciklama = '', ekip = '', sorumlular = [], termin = '', oncelik = 'normal', proje = '' }) {
+    createTask(actor, { calismaAlani, baslik, aciklama = '', ekip = '', sorumlular = [], termin = '', oncelik = 'normal', proje = '', tekrarAnahtari = '', yineDeAc = false }) {
       const snap = snapshot(actor, calismaAlani);
       if (!String(baslik || '').trim()) throw Error('İşin adını yaz.');
+      // Çift kayıt koruması (MCP turu, 19 Aralık 2026): bağlantı kopunca model isteği yeniden gönderebilir.
+      // 1) Tekrar anahtarı aynıysa mevcut iş döner. 2) Anahtar yoksa da aynı kişinin aynı başlıkla son 10 dakikada
+      // açtığı iş döner (modelin işbirliğine dayanmaz); kullanıcı gerçekten ikinci işi isterse yineDeAc.
+      const ayniBaslik = katla;
+      const onceki = snap.state.tasks.find((task) => task.createdBy === actor && (
+        (tekrarAnahtari && task.createKey === tekrarAnahtari)
+        || (!yineDeAc && ayniBaslik(task.title) === ayniBaslik(baslik) && now() - (Date.parse(task.createdAt) || 0) < TEKRAR_PENCERESI_MS)));
+      if (onceki) {
+        return { ...summarizeTask(onceki, snap.state, now()), tekrar: true, not: 'Bu iş az önce açılmıştı; yeni iş açılmadı.' };
+      }
       if (!PRIORITIES.includes(oncelik)) throw Error('Öncelik şunlardan biri olmalı: ' + PRIORITIES.join(', '));
       const ekipId = ekip ? snap.state.teams.find((t) => t.id === ekip || t.name === ekip)?.id : '';
       if (ekip && !ekipId) throw Error('Ekip bulunamadı: ' + ekip);
@@ -326,6 +340,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
         dueAt: termin ? dueFromDay(termin, now()) : '',
         date: termin || '',
         requireApproval: false,
+        createKey: String(tekrarAnahtari || ''),
       });
       const result = service.post(actor, { action: 'save', id: snap.id, revision: snap.revision, state: next, reason: '' });
       const saved = result.state.tasks.find((task) => task.id === id);

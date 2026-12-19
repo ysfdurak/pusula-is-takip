@@ -84,6 +84,8 @@ export const taskSchema = z.object({
   notifyEmail: z.boolean().default(true),
   createdBy: z.string().max(254).default(''),
   createdAt: utcTimestamp.default(''),
+  // MCP/entegrasyonun tekrar anahtarı (is_olustur tekrarAnahtari): aynı istek tekrar gelirse yeni iş açılmaz.
+  createKey: z.string().max(100).default(''),
   startedAt: utcTimestamp.default(''),
   completedAt: utcTimestamp.default(''),
   recurrence: z.enum(['', 'daily', 'weekdays', 'weekly', 'monthly']).default(''),

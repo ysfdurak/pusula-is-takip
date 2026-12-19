@@ -252,3 +252,24 @@ test('MCP turu: bilinmeyen proje, ekip ya da kişi sessizce boş liste dönmez',
   assert.throws(() => commands.listTasks(ADMIN, { sorumlu: 'yok@x.test' }), /üye değil/);
   assert.equal(commands.listTasks(ADMIN, { sorumlu: ECE }).toplam, 0, 'üye ama işi yok: boş liste doğru cevap');
 });
+
+test('MCP turu: aynı kişi aynı başlıkla 10 dakika içinde tekrar açarsa yeni iş açılmaz, mevcut iş döner', () => {
+  const { commands } = setup();
+  const a = commands.createTask(ECE, { baslik: 'Rampa 3 forklift arızası', sorumlular: ['ben'] });
+  const b = commands.createTask(ECE, { baslik: '  rampa 3   FORKLIFT arızası ', sorumlular: ['ben'] });
+  assert.equal(b.id, a.id);
+  assert.equal(b.tekrar, true);
+  assert.equal(commands.listTasks(ADMIN, {}).toplam, 1);
+  const c = commands.createTask(ECE, { baslik: 'Rampa 3 forklift arızası', sorumlular: ['ben'], yineDeAc: true });
+  assert.notEqual(c.id, a.id, 'kullanıcı açıkça isterse ikinci iş açılır');
+  const d = commands.createTask(ADMIN, { baslik: 'Rampa 3 forklift arızası', sorumlular: ['ben'] });
+  assert.ok(!d.tekrar, 'başka kişinin aynı başlıklı işi tekrar sayılmaz');
+});
+
+test('MCP turu: aynı tekrar anahtarı pencere dışında ve farklı başlıkla da aynı işi döndürür', () => {
+  const { commands } = setup();
+  const a = commands.createTask(ECE, { baslik: 'Sayım', sorumlular: ['ben'], tekrarAnahtari: 'k-1' });
+  const b = commands.createTask(ECE, { baslik: 'Sayım (yeniden)', sorumlular: ['ben'], tekrarAnahtari: 'k-1', yineDeAc: true });
+  assert.equal(b.id, a.id);
+  assert.equal(b.tekrar, true);
+});
