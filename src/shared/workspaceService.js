@@ -59,7 +59,14 @@ export function memoryBlobs() {
  * @param {string} [o.accessError]
  * @param {{put(id: string, base64: string): void, get(id: string): string|null, remove(id: string): void}} [o.blobs]  ek dosya içerikleri
  * @param {number} [o.maxFileBytes]
+ * @param {(workspaceId: string, actor: string, items: {kind: string, title: string}[]) => void} [o.onDelete]
+ *   silinen kayıtlar (yalnız alan yöneticisi silebilir): sunucu bunları başlığıyla denetim kaydına yazar
  */
+const deletedOf = (before = [], after = []) => {
+  const kept = new Set(after.map((e) => e.id));
+  return before.filter((e) => !kept.has(e.id));
+};
+
 export function createWorkspaceService({
   load,
   persist,
@@ -73,6 +80,7 @@ export function createWorkspaceService({
   monthOf = (t) => new Date(t.archivedAt || 0).toISOString().slice(0, 7),
   archive = null,
   history = null,
+  onDelete = () => {},
 }) {
   // Geçmiş erişimi: sunucuda veritabanından (server/store.js), tarayıcı demosunda bellekteki dizilerden
   const hist = history
@@ -897,6 +905,15 @@ export function createWorkspaceService({
         demoData.files = demoData.files.filter((f) => f.workspace !== request.id || !deleted.has(f.task));
       }
       persist(request.id, writes);
+      // Silme denetim kaydına başlığıyla yazılır (19 Aralık 2026 kararı A): arşive taşınan iş silme sayılmaz
+      const removedItems = [
+        ...current.tasks.filter((t) => deleted.has(t.id)).map((t) => ({ kind: 'task', title: t.title })),
+        ...deletedOf(current.projects, merged.projects).map((e) => ({ kind: 'project', title: e.name })),
+        ...deletedOf(current.decisions, merged.decisions).map((e) => ({ kind: 'decision', title: e.title })),
+        ...deletedOf(current.blockers, merged.blockers).map((e) => ({ kind: 'blocker', title: e.title })),
+        ...deletedOf(current.templates, merged.templates).map((e) => ({ kind: 'template', title: e.name || e.task?.title || '' })),
+      ];
+      if (removedItems.length) onDelete(request.id, actor, removedItems);
       // İş bazlı kayıtta yalnız fark döner (istemci kendi tabanına uygular)
       if (fromPatch && Number.isInteger(request.since)) {
         const delta = stateDelta(demoData, request.id, actor, membership.role, request.since, request.v ?? 0);

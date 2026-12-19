@@ -260,6 +260,8 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
         ...summarizeTask(task, snap.state, now()),
         aciklama: task.description,
         kabulOlcutu: task.criteria,
+        // Kabul doğrulaması: sorumlu kendi işini doğruladıysa işaretli (19 Aralık 2026 kararı C)
+        ...(task.requireApproval ? { dogrulandi: task.verified, kendiDogruladi: task.verified && task.selfVerified } : {}),
         kontrolListesi: task.checklist.map((s) => ({ id: s.id, metin: s.text, tamam: s.done })),
         tamamlamakIcinEksikler: isOpen(task) ? completionIssues(task, snap.state) : [],
         sonYorumlar: snap.comments.slice(0, 10).map((c) => ({ yazan: c.author, metin: c.body, zaman: new Date(c.created).toISOString() })),

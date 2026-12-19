@@ -250,11 +250,13 @@ export function SettingsPage() {
 }
 
 const NEW_MEMBER = 'yeni üye';
+const DELETED_KINDS = { task: 'İş', project: 'Proje', decision: 'Karar', blocker: 'Engel', template: 'Şablon' };
 const LOG_LABELS = {
   member: 'Üyelik değişti',
   policy: 'Bildirim kuralları değişti',
   archive_days: 'Arşiv süresi değişti',
   owner_removed: 'Yöneticilikten çıkarıldı (kurulum ayarı)',
+  delete: 'Kayıt silindi',
   login: 'Giriş yaptı',
   login_denied: 'Girişi reddedildi',
 };
@@ -262,6 +264,10 @@ const LOG_LABELS = {
 /** "ece@… · editor → viewer (pasif)" ayrıntısını rol adlarıyla okunur yazar */
 function logDetail(row) {
   if (row.action === 'archive_days') return row.detail ? `${row.detail} gün` : '';
+  if (row.action === 'delete') {
+    const [kind, ...title] = row.detail.split(' · ');
+    return `${DELETED_KINDS[kind] || kind}: ${title.join(' · ')}`;
+  }
   if (row.action !== 'member') return row.action === 'login_denied' ? row.detail : '';
   const [target, change = ''] = row.detail.split(' · ');
   const role = (part) => part.replace(/owner|editor|viewer/, (r) => ROLE_LABELS[r]).replace('yeni', NEW_MEMBER);
@@ -309,7 +315,7 @@ function PermissionLog({ demo, workspaceId }) {
         <ShieldCheckIcon size={19} />
         {' Yetki geçmişi'}
       </h2>
-      <p>Kim kime hangi rolü verdi, kimi pasif yaptı, kim girdi ya da giremedi. Bu kayıt silinemez; yalnız sen görürsün.</p>
+      <p>Kim kime hangi rolü verdi, kimi pasif yaptı, hangi kaydı sildi, kim girdi ya da giremedi. Bu kayıt silinemez; yalnız sen görürsün.</p>
       {demo ? (
         <small className="muted">Yetki geçmişi sunucu kurulumunda tutulur; tarayıcı demosunda yoktur.</small>
       ) : failed ? (

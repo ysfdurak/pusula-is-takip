@@ -385,7 +385,8 @@ export function openStore(file) {
   }
 
   /**
-   * Bir alanın yetki geçmişi (yalnız alan yöneticisi okur): üye ve rol değişiklikleri, kural değişiklikleri,
+   * Bir alanın yetki geçmişi (yalnız alan yöneticisi okur): üye ve rol değişiklikleri, kural değişiklikleri, silinen
+   * kayıtlar (başlığıyla),
    * PUSULA_ADMINS düşürmeleri ve alanın üyelerinin giriş ya da reddedilen giriş kayıtları. En yeni önce, 50'şer.
    * Kayıt yalnız eklenir; arayüzden silinemez ya da değiştirilemez.
    */
@@ -396,7 +397,7 @@ export function openStore(file) {
     const rows = db
       .prepare(
         `SELECT at, email, action, detail FROM audit
-         WHERE (action IN ('member','policy','archive_days','owner_removed') AND detail LIKE ? ESCAPE '\\')
+         WHERE (action IN ('member','policy','archive_days','owner_removed','delete') AND detail LIKE ? ESCAPE '\\')
             OR (action IN ('login','login_denied') AND email IN (${marks}))
          ORDER BY id DESC LIMIT 51 OFFSET ?`,
       )

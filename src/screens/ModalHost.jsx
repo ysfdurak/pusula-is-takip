@@ -9,7 +9,7 @@ import { trapFocus } from '../lib/focusTrap.js';
 import { formatDateTime, fromDateTimeInput, toDateTimeInput } from '../lib/format.js';
 import { PRIORITY_LABELS, TASK_STATUS_LABELS, TITLE_HINT } from '../lib/labels.js';
 import { autoStartFor, completionIssues, taskObstacles } from '../lib/taskViews.js';
-import { MAX_ESTIMATED_MINUTES, WAITING_REASON_LABELS, taskTeamIds, titleLimit } from '../shared/workspaceModel.js';
+import { MAX_ESTIMATED_MINUTES, WAITING_REASON_LABELS, taskTeamIds, titleLimit, watcherScope } from '../shared/workspaceModel.js';
 import {
   ArrowUpRightIcon,
   CheckIcon,
@@ -73,6 +73,12 @@ export function ModalHost() {
     const prev = savedTask(item);
     return !!prev && prev.assignees.length > 0 && !canManage(prev);
   };
+  // Takipçi kapsamı sunucuyla aynı fonksiyondan (19 Aralık 2026 kararı B): yönetmeyen yalnız kendi ekibinden ekler
+  const watcherChoices = (item) => {
+    const scope = watcherScope(item, savedTask(item), workspace, user, role);
+    return scope ? activeMembers.filter((m) => scope.has(m.email) || item.watchers.includes(m.email)) : activeMembers;
+  };
+  const watcherNarrow = (item) => !!watcherScope(item, savedTask(item), workspace, user, role);
   const verifyAllowed = (item) => {
     const prev = savedTask(item);
     return !prev || canManage(prev);
@@ -219,6 +225,7 @@ export function ModalHost() {
               <TeamEditor
                 team={modal.item}
                 members={members}
+                leadsLocked={role !== 'owner'}
                 onChange={(e) =>
                   setModal({
                     ...modal,
@@ -1106,7 +1113,12 @@ export function ModalHost() {
                   </label>
                   <PeoplePicker
                     label="Takipçiler"
-                    members={activeMembers}
+                    members={watcherChoices(modal.item)}
+                    note={
+                      watcherNarrow(modal.item)
+                        ? 'Kendi ekibinden takipçi ekleyebilirsin. Başka ekipten birini ekip lideri ya da koordinatör ekler.'
+                        : ''
+                    }
                     selected={modal.item.watchers}
                     onChange={(e) =>
                       setModal({

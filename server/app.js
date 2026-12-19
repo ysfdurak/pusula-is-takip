@@ -108,6 +108,10 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
     canCreateWorkspace: (email) => admins.has(email),
     blobs: store.blobs,
     maxFileBytes: config.maxFileMb * 1024 * 1024,
+    // Silme izi (19 Aralık 2026 kararı A): yalnız alan yöneticisi siler; her silinen kayıt başlığıyla yetki geçmişine
+    onDelete: (wsId, email, items) => {
+      for (const item of items) store.audit(email, 'delete', `${wsId} · ${item.kind} · ${item.title}`);
+    },
   });
 
   // Ziyaretçi demo alanları (DEMO_MODE=true): üye olmayan kişi girince kendine ait örnek verili alan açılır
@@ -706,7 +710,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         }
         const message = err.message;
         if (message.includes('Kayıt değişti')) return json(res, 409, { error: message, conflicts: err.conflicts || [] });
-        const status = /erişimin yok|yetkin(iz)? yok|yalnızca|görüntüleme rolünde|yetki(si)? gerekir|yetkin yok|sana atanmamış/i.test(message) ? 403 : 400;
+        const status = /erişimin yok|yetkin(iz)? yok|yalnızca|yalnız (alan yöneticisi|işi yöneten)|görüntüleme rolünde|yetki(si)? gerekir|yetkin yok|sana atanmamış/i.test(message) ? 403 : 400;
         return json(res, status, { error: message });
       }
     }

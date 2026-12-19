@@ -389,7 +389,9 @@ export function TaskDrawer() {
               <CheckCheckIcon size={17} />
               <span>
                 {selectedTask.verified
-                  ? 'Kabul ölçütü doğrulandı'
+                  ? selectedTask.selfVerified
+                    ? 'Kabul ölçütü doğrulandı · sorumlu kendi doğruladı (ikinci göz yok)'
+                    : 'Kabul ölçütü doğrulandı'
                   : 'Bu iş tamamlanmadan önce doğrulama bekliyor.'}
               </span>
               {canWrite && !selectedTask.verified && (
