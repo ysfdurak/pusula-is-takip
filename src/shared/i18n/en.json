@@ -1357,7 +1357,6 @@
  "{0} gün": "{0} days",
  "yeni üye": "new member",
  " Yetki geçmişi": " Permission history",
- "Kim kime hangi rolü verdi, kimi pasif yaptı, kim girdi ya da giremedi. Bu kayıt silinemez; yalnız sen görürsün.": "Who gave whom which role, who was deactivated, who signed in or was refused. This record can’t be deleted; only you can see it.",
  "Yetki geçmişi sunucu kurulumunda tutulur; tarayıcı demosunda yoktur.": "Permission history is kept on a server installation; the browser demo doesn’t have it.",
  "Yetki geçmişi şu an alınamadı. Sayfayı yenileyip yeniden dene.": "Couldn’t load the permission history. Refresh the page and try again.",
  "Kurulum ayarı": "Installation setting",
@@ -1371,5 +1370,14 @@
  "İşin ekibini ve koordinatörünü yalnız işi yöneten değiştirebilir (ekip lideri, koordinatör ya da alan yöneticisi).": "Only the person managing the task (team lead, coordinator or workspace manager) can change its team and coordinator.",
  "Kayıtları yalnız alan yöneticisi silebilir. İşi kapatmak için durumunu \"İptal\" yap.": "Only the workspace manager can delete records. To close a task, set its status to \"Cancelled\".",
  "İşin ekibini ve koordinatörünü işi yöneten değiştirir": "The person managing the task changes its team and coordinator",
- "Sorumluyu ekip lideri değiştirir": "The team lead changes the assignee"
+ "Sorumluyu ekip lideri değiştirir": "The team lead changes the assignee",
+ "Kim kime hangi rolü verdi, kimi pasif yaptı, hangi kaydı sildi, kim girdi ya da giremedi. Bu kayıt silinemez; yalnız sen görürsün.": "Who gave whom which role, who was deactivated, which record was deleted, who signed in or was refused. This record can’t be deleted; only you can see it.",
+ "Ekip yöneticisini yalnız alan yöneticisi atar ya da çıkarır. Sen ekibe üye ekleyip çıkarabilirsin.": "Only the workspace manager assigns or removes team managers. You can add and remove team members.",
+ "Kendi ekibinden takipçi ekleyebilirsin. Başka ekipten birini ekip lideri ya da koordinatör ekler.": "You can add followers from your own team. Someone from another team is added by the team lead or coordinator.",
+ "Kayıt silindi": "Record deleted",
+ "Kabul ölçütü doğrulandı · sorumlu kendi doğruladı (ikinci göz yok)": "Acceptance criteria verified · verified by the assignee (no second check)",
+ "Başka ekipten takipçiyi yalnız işi yöneten ekleyebilir (ekip lideri, koordinatör ya da alan yöneticisi). Kendi ekibinden birini ekleyebilirsin.": "Only someone who manages the task (team lead, coordinator or workspace manager) can add a follower from another team. You can add someone from your own team.",
+ "Ekip liderini yalnız alan yöneticisi atar ya da çıkarır. Ekibe üye ekleyebilirsin.": "Only the workspace manager assigns or removes team leads. You can add members to the team.",
+ "Karar": "Decision",
+ "Engel": "Blocker"
 }

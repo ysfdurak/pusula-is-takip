@@ -485,3 +485,26 @@ test('yetki tablosu (18 Ara): ekipsiz iş kişiye özel; yetki geçmişi yalnız
   assert.equal((await s.api(mert, { query: `?id=${id}` })).status, 401);
   await s.close();
 });
+
+test('silme izi (19 Ara kararı A): alan yöneticisinin sildiği iş başlığıyla yetki geçmişine düşer; üye silemez', async () => {
+  const s = await start();
+  const admin = (await s.login('deniz@sirket.test')).cookie;
+  const id = (await s.api(admin)).body.workspaces[0].id;
+  await s.api(admin, { method: 'POST', body: { action: 'member', id, email: 'ece@sirket.test', name: 'ece', department: '', role: 'editor', active: true, originalEmail: '' } });
+  const ece = (await s.login('ece@sirket.test')).cookie;
+  const w = await s.api(ece, { query: `?id=${id}` });
+  const next = structuredClone(w.body.state);
+  next.tasks.push({ id: 'silinecek', title: 'Kişisel veri içeren kayıt', status: 'todo', assignees: ['ece@sirket.test'], createdBy: 'ece@sirket.test' });
+  assert.equal((await s.api(ece, { method: 'POST', body: { action: 'save', id, revision: w.body.revision, state: next, reason: '' } })).status, 200);
+  const del = async (cookie) => {
+    const cur = await s.api(cookie, { query: `?id=${id}` });
+    const base = cur.body.state.tasks.find((t) => t.id === 'silinecek');
+    return s.api(cookie, { method: 'POST', body: { action: 'patch', id, patch: { tasks: [{ id: 'silinecek', base, next: null }] }, reason: '' } });
+  };
+  assert.equal((await del(ece)).status, 403, 'yetki hatası 403');
+  assert.equal((await del(admin)).status, 200);
+  const log = await s.api(admin, { query: `?id=${id}&audit=1` });
+  const rows = log.body.audit.items.filter((r) => r.action === 'delete');
+  assert.deepEqual(rows.map((r) => [r.email, r.detail]), [['deniz@sirket.test', 'task · Kişisel veri içeren kayıt']]);
+  await s.close();
+});

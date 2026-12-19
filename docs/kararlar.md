@@ -2,6 +2,27 @@
 
 Tarihli karar kaydı: ne kararlaştırıldı, neden, hangi seçenekler neden seçilmedi, sonucu ne oldu. En yeni üstte.
 
+## 2026-12-19 · Takipçi, silme izi, kendi doğrulama ve eş lider (Tur 2 soruları)
+
+**Karar (kullanıcı, 19 Aralık 2026):**
+- **Takipçi (B):** başka ekipten takipçiyi yalnız işi yöneten (ekip lideri, koordinatör, alan yöneticisi; kişisel işte
+  açan) ekler. Yönetmeyen kişi işin ekiplerinden, kendisinin de bulunduğu ekipten birini ya da kendini ekler. Yeni işte
+  kişinin kendini koordinatör yazması onu bu kural için yönetici yapmaz.
+- **Silme (A):** yalnız alan yöneticisi siler; her silinen iş, proje, karar, engel ve şablon başlığıyla yetki geçmişine
+  yazılır (arşive taşınan iş silme sayılmaz). Tarayıcı demosunda yetki geçmişi olmadığı için iz de yok.
+- **Kendi doğrulama (C):** sorumlu aynı zamanda işi yönetiyorsa kendi işini doğrulayabilir; kayıtta `selfVerified`
+  işaretlenir, iş ayrıntısında "sorumlu kendi doğruladı (ikinci göz yok)" yazar, MCP `is_detayi` `kendiDogruladi` döner.
+  Doğrulayan (`verifiedBy`) sunucuda yazılır, istemcinin gönderdiği değer yok sayılır.
+- **Eş lider (B):** ekip liderini yalnız alan yöneticisi atar ya da çıkarır; lider üye ekler ve çıkarır (lider olan
+  kişiyi üyelikten çıkarmak da liderliği değiştirdiği için kapalı).
+- **Kalan:** üye kendi açtığı ekip işini başka ekibe taşıyamaz; taşımayı lider yapar (Tur 2'deki kural kalsın dendi).
+
+**Neden:** Görünürlük ve yetki veren her alan (takipçi, liderlik) yetki kuralında yazılı olmalı; izsiz silme denetimde
+sorun çıkarır; küçük ekipte liderin kendi işini doğrulaması gerçek, ama dört göz eksikliği görünür olmalı.
+
+**Seçilmeyenler:** takipçi serbest (A) ya da yalnız işin ekiplerinden (C); kimse silemesin (B); sorumlu hiç doğrulayamasın
+(B); lider eş lider ekleyip yöneticiye bildirim (C).
+
 ## 2026-12-18 · Yetki tablosu ve yetki geçmişi
 
 **Karar:** Ekip panosu ortak kalır: ekip üyesi ekibinin bütün işlerini görür, görüntüleyici üyesi olduğu ekipleri okur.

@@ -73,6 +73,10 @@ export const taskSchema = z.object({
   originalDueAt: utcTimestamp.default(''),
   criteria: longText.default(''),
   verified: z.boolean().default(false),
+  // Kimin doğruladığı sunucuda yazılır (stampTaskMetadata); istemcinin gönderdiği değer yok sayılır.
+  // selfVerified: doğrulayan aynı zamanda işin sorumlusu (dört göz yok; 19 Aralık 2026 kararı C)
+  verifiedBy: z.string().max(254).default(''),
+  selfVerified: z.boolean().default(false),
   requireApproval: z.boolean().default(false),
   depends: z.array(idString).max(100).default([]),
   closedAt: utcTimestamp.default(''),
@@ -456,6 +460,9 @@ export function canChangeStatus(previous, state, actor, role, next = previous) {
 export const ASSIGN_DENIED = 'Sorumluyu yalnız ekip lideri, koordinatör ya da alan yöneticisi değiştirebilir. Sorumlusu olmayan işi "Üzerime al" ile üstlenebilirsin.';
 export const VERIFY_DENIED = 'Kabul ölçütünü ekip lideri, koordinatör ya da alan yöneticisi doğrular; işi yapan kendi işini onaylamaz.';
 export const ROUTE_DENIED = 'İşin ekibini ve koordinatörünü yalnız işi yöneten değiştirebilir (ekip lideri, koordinatör ya da alan yöneticisi).';
+export const WATCH_DENIED =
+  'Başka ekipten takipçiyi yalnız işi yöneten ekleyebilir (ekip lideri, koordinatör ya da alan yöneticisi). Kendi ekibinden birini ekleyebilirsin.';
+export const LEAD_DENIED = 'Ekip liderini yalnız alan yöneticisi atar ya da çıkarır. Ekibe üye ekleyebilirsin.';
 export const DELETE_DENIED = 'Kayıtları yalnız alan yöneticisi silebilir. İşi kapatmak için durumunu "İptal" yap.';
 
 /**
@@ -469,6 +476,27 @@ export function canManageTask(task, state, actor, role) {
     (!taskTeamIds(task).length && task.createdBy === actor) ||
     state.teams.some((team) => team.active && taskTeamIds(task).includes(team.id) && team.leads.includes(actor))
   );
+}
+
+/**
+ * Kimi takipçi (izleyici) ekleyebilir (19 Aralık 2026 kullanıcı kararı B): işi yöneten herkesi ekler; yönetmeyen
+ * yalnız işin ekiplerinden, kendisinin de bulunduğu ekipten birini (ve kendini) ekler. Takipçi işi görür, yani
+ * ekip dışına açma kararı yönetene kalır. Yeni işte kişinin kendini koordinatör yazması yönetici yapmaz.
+ * @returns {Set<string>|null} null: herkes eklenebilir
+ */
+export function watcherScope(task, previous, state, actor, role) {
+  const manages = previous
+    ? canManageTask(previous, state, actor, role)
+    : canManageTask({ ...task, coordinator: '', createdBy: actor }, state, actor, role);
+  if (manages) return null;
+  const ids = taskTeamIds(previous || task);
+  const allowed = new Set([actor]);
+  for (const team of state.teams) {
+    if (!team.active || !ids.includes(team.id)) continue;
+    if (!team.members.includes(actor) && !team.leads.includes(actor)) continue;
+    for (const email of [...team.members, ...team.leads]) allowed.add(email);
+  }
+  return allowed;
 }
 
 const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
@@ -523,6 +551,9 @@ export function assertPermittedChanges(current, proposed, actor, role, only = nu
       ) {
         throw Error('Yalnızca yöneticisi olduğunuz ekibin tanımını değiştirebilirsiniz.');
       }
+      // Eş lider yalnız alan yöneticisinden (19 Aralık 2026 kararı B): lider başka ekipten birini lider yapıp
+      // ekibin işlerini ona yönettiriyordu. Lider üye ekler/çıkarır; liderlik değişmez.
+      if (currentTeam && proposedTeam && !sameSet(currentTeam.leads, proposedTeam.leads)) throw Error(LEAD_DENIED);
     }
   }
   // Önerilen durum zaten yeni nesnelerden oluşur (doğrulama çıktısı); derin kopya gerekmez
@@ -573,6 +604,12 @@ export function assertPermittedChanges(current, proposed, actor, role, only = nu
         previous.relatedTeamIds.some((teamId) => !task.relatedTeamIds.includes(teamId)))
     ) {
       throw Error(ROUTE_DENIED);
+    }
+    // Takipçi işi görür: başka ekipten takipçiyi yalnız yöneten ekler (19 Aralık 2026 kararı B)
+    const addedWatchers = task.watchers.filter((email) => !(previous?.watchers || []).includes(email));
+    if (addedWatchers.length && role !== 'owner') {
+      const scope = watcherScope(task, previous, current, actor, role);
+      if (scope && addedWatchers.some((email) => !scope.has(email))) throw Error(WATCH_DENIED);
     }
     if (!(previous && !canAccessTask(previous, current, actor, role))) {
       if (!canAccessTask(task, merged, actor, role)) {
@@ -694,6 +731,17 @@ export function stampTaskMetadata(task, previous, actor, now) {
       : timestamp
     : '';
   task.assignee = task.assignees[0] || '';
+  // Doğrulayanı sunucu yazar; sorumlu kendi işini doğruladıysa kayıt "kendi doğruladı" diye işaretlenir (kararı C)
+  if (!task.verified) {
+    task.verifiedBy = '';
+    task.selfVerified = false;
+  } else if (previous?.verified) {
+    task.verifiedBy = previous.verifiedBy || '';
+    task.selfVerified = !!previous.selfVerified;
+  } else {
+    task.verifiedBy = actor;
+    task.selfVerified = task.assignees.includes(actor) || !!previous?.assignees.includes(actor);
+  }
   for (let step of task.checklist) {
     let previousStep = previous?.checklist.find((e) => e.id === step.id);
     step.doneBy = step.done ? (previousStep?.done ? previousStep.doneBy : actor) : '';

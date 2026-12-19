@@ -13,6 +13,7 @@ export function PeoplePicker({
   teams = [],
   disabled = false,
   disabledNote = '',
+  note = '',
 }) {
   let [s, c] = useState(defaultOpen);
   let [l, u] = useState('');
@@ -142,9 +143,10 @@ export function PeoplePicker({
             {!matchingMembers.length && <p className="mini-empty">Uygun kişi bulunamadı.</p>}
           </div>
           <p className="picker-note">
-            {label === 'Takipçiler'
+            {note ||
+              (label === 'Takipçiler'
               ? 'Takipçiler bu işteki gelişmeleri izler.'
-              : 'Yalnızca aktif yönetici ve ekip üyelerine iş atanır. Seçim, mevcut kişileri kapsar.'}
+              : 'Yalnızca aktif yönetici ve ekip üyelerine iş atanır. Seçim, mevcut kişileri kapsar.')}
           </p>
           <button type="button" className="picker-done" onClick={() => c(false)}>
             {'Seçimi bitir '}

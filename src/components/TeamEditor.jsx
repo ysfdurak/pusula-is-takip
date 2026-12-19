@@ -1,7 +1,11 @@
 import { matchesSearch } from '../shared/search.js';
 import { useState } from 'react';
 
-export function TeamEditor({ team, members, onChange }) {
+/**
+ * @param {boolean} [leadsLocked] ekip liderini yalnız alan yöneticisi atar (19 Aralık 2026 kararı B); lider üye
+ *   ekler ve çıkarır, liderliği değiştiremez (lider olan kişiyi üyelikten çıkarmak da liderliği değiştirir)
+ */
+export function TeamEditor({ team, members, onChange, leadsLocked = false }) {
   let [r, i] = useState('');
   return (
     <>
@@ -46,7 +50,10 @@ export function TeamEditor({ team, members, onChange }) {
                 <input
                   type="checkbox"
                   checked={team.members.includes(member.email)}
-                  disabled={!member.active && !team.members.includes(member.email)}
+                  disabled={
+                    (!member.active && !team.members.includes(member.email)) ||
+                    (leadsLocked && team.leads.includes(member.email))
+                  }
                   onChange={(event) =>
                     onChange({
                       ...team,
@@ -75,7 +82,7 @@ export function TeamEditor({ team, members, onChange }) {
                   <input
                     type="checkbox"
                     aria-label={member.name + ' ekip yöneticisi'}
-                    disabled={!team.members.includes(member.email) || !member.active}
+                    disabled={leadsLocked || !team.members.includes(member.email) || !member.active}
                     checked={team.leads.includes(member.email)}
                     onChange={(event) =>
                       onChange({
@@ -106,6 +113,11 @@ export function TeamEditor({ team, members, onChange }) {
         />
         <small>Tür seçilince ana ekip önerilir. Kullanıcı kayıttan önce değiştirebilir.</small>
       </label>
+      {leadsLocked && (
+        <p className="form-footnote" role="note">
+          Ekip yöneticisini yalnız alan yöneticisi atar ya da çıkarır. Sen ekibe üye ekleyip çıkarabilirsin.
+        </p>
+      )}
       <p className="form-footnote">
         Ekip yöneticileri ekip işlerini düzenler ve atar. Ekip yöneticileri kendi ekiplerinin üyeliklerini
         yönetir. Çalışma alanı yöneticisi bütün ekipleri ve genel ayarları yönetir. Görüntüleyici rolü
