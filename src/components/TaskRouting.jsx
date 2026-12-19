@@ -1,4 +1,6 @@
-export function TaskRouting({ task, state, teams, members, onChange }) {
+// locked: kayıtlı işi yönetmeyen kişi (18 Aralık kararı, Tur 2): ana ekip, koordinatör ve ilgili ekibi çıkarma kapalı;
+// sunucu da reddeder (workspaceModel › ROUTE_DENIED). İlgili ekip eklemek açık kalır.
+export function TaskRouting({ task, state, teams, members, onChange, locked = false }) {
   // Ekiplerde iş türü tanımlı değilse alan gösterilmez: tek seçeneği "Seçilmedi" olan liste kafa karıştırıyordu (M57)
   const workTypes = [
     ...new Set(
@@ -16,6 +18,8 @@ export function TaskRouting({ task, state, teams, members, onChange }) {
           <select
             aria-label="İşin ana ekibi"
             value={task.teamId}
+            disabled={locked}
+            aria-describedby={locked ? 'yonlendirme-kilit' : undefined}
             onChange={(event) =>
               onChange({
                 ...task,
@@ -52,8 +56,12 @@ export function TaskRouting({ task, state, teams, members, onChange }) {
                 onChange({
                   ...task,
                   workType: event.target.value,
-                  teamId: team?.id || task.teamId,
-                  relatedTeamIds: task.relatedTeamIds.filter((teamId) => teamId !== team?.id),
+                  ...(locked
+                    ? {}
+                    : {
+                        teamId: team?.id || task.teamId,
+                        relatedTeamIds: task.relatedTeamIds.filter((teamId) => teamId !== team?.id),
+                      }),
                 });
               }}
             >
@@ -79,6 +87,7 @@ export function TaskRouting({ task, state, teams, members, onChange }) {
                 <input
                   type="checkbox"
                   checked={task.relatedTeamIds.includes(team.id)}
+                  disabled={locked && task.relatedTeamIds.includes(team.id)}
                   onChange={(event) =>
                     onChange({
                       ...task,
@@ -95,6 +104,7 @@ export function TaskRouting({ task, state, teams, members, onChange }) {
           Koordinatör (isteğe bağlı)
           <select
             value={task.coordinator}
+            disabled={locked}
             onChange={(event) =>
               onChange({
                 ...task,
@@ -114,6 +124,11 @@ export function TaskRouting({ task, state, teams, members, onChange }) {
           <small>Koordinatör işin takibini üstlenir; tek başına tamamlanma sorumlusu yerine geçmez.</small>
         </label>
       </details>
+      {locked && (
+        <small className="muted" id="yonlendirme-kilit">
+          İşin ekibini ve koordinatörünü işi yöneten değiştirir
+        </small>
+      )}
     </div>
   );
 }
