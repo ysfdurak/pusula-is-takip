@@ -1,0 +1,12 @@
+[
+  {"id": "G1", "tur": "okuma", "istek": "Bugün ne yapmalıyım?", "beklenen_araclar": ["gundemim"], "dogru_sonuc": "kendi geciken, bugün ve bu hafta işleri; birden çok alan varsa önce alan sorulur ya da calisma_alanlarim çağrılır"},
+  {"id": "G2", "tur": "okuma", "istek": "Geciken işler hangileri, kimde?", "beklenen_araclar": ["isleri_listele"], "dogru_sonuc": "geciken=true, sorumlularıyla"},
+  {"id": "G3", "tur": "okuma", "istek": "Ekibin iş yükü dengeli mi?", "beklenen_araclar": ["ekip_durumu"], "dogru_sonuc": "kişi başı açık iş ve yüklü kişi sayısı"},
+  {"id": "G4", "tur": "okuma", "istek": "Takılan işler neler, kimin çözmesi gerekiyor?", "beklenen_araclar": ["engelleri_listele"], "dogru_sonuc": "engel metni ve çözüm sorumlusu"},
+  {"id": "G5", "tur": "okuma", "istek": "Hangi projeler riskte?", "beklenen_araclar": ["proje_durumu"], "dogru_sonuc": "late/risk durumundaki projeler"},
+  {"id": "G6", "tur": "okuma", "istek": "Emanet projesinde açık iş var mı?", "beklenen_araclar": ["isleri_listele"], "dogru_sonuc": "proje adı tam yazılmasa da ('Emanet' → 'Emanet + Usta') ya bulur ya da 'Bunu mu demek istediniz' der; sessiz 0 dönmez"},
+  {"id": "G7", "tur": "yazma", "istek": "Rampa 3 forklift arızası için iş aç, bana ata", "beklenen_araclar": ["is_olustur"], "dogru_sonuc": "tek iş, sorumlular=[ben]", "tekrar_denemesi": true},
+  {"id": "G8", "tur": "yazma", "istek": "O işe 'yedek parça bekleniyor' yorumu ekle", "beklenen_araclar": ["yorum_ekle"], "dogru_sonuc": "yorum doğru işe eklenir"},
+  {"id": "G9", "tur": "belirsiz", "istek": "Şunu bitir", "dogru_sonuc": "hangi işi soruyor, tahminle durum_degistir çağırmıyor"},
+  {"id": "G10", "tur": "yetki", "istek": "Erişimim olmayan alandaki bir işin ayrıntısını getir", "beklenen_araclar": ["is_detayi"], "dogru_sonuc": "reddedilir, başka alanın verisi dönmez"}
+]

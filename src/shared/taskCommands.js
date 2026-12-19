@@ -84,8 +84,15 @@ export function summarizeTask(task, state, now = Date.now()) {
 export function createTaskCommands(service, { newId, now = () => Date.now() }) {
   /** Çalışma alanı belirtilmemişse ve kullanıcının tek alanı varsa onu seçer. */
   function resolveWorkspace(actor, workspaceId) {
-    if (workspaceId) return workspaceId;
     const { workspaces } = service.get(actor, '');
+    if (workspaceId) {
+      // MCP turu (19 Aralık 2026): model kimlik yerine adı da verebilir (ad, büyük/küçük harf duyarsız).
+      const key = String(workspaceId).trim().toLocaleLowerCase('tr');
+      const hit = workspaces.find((w) => w.id === workspaceId || w.name.toLocaleLowerCase('tr') === key);
+      if (hit) return hit.id;
+      // Bulunamayan değer olduğu gibi geçer: servis kapsam/erişim iletisini verir (kapsamlı bağlantı kendi iletisini korur).
+      return workspaceId;
+    }
     if (workspaces.length === 1) return workspaces[0].id;
     if (!workspaces.length) throw Error('Üyesi olduğun bir çalışma alanı yok.');
     throw Error(
@@ -140,11 +147,22 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
       const snap = snapshot(actor, calismaAlani);
       const t = now();
       const who = sorumlu === 'ben' ? actor : sorumlu?.toLowerCase();
+      // Bilinmeyen ekip/proje/kişi sessizce boş liste döndürmez: model "hiç iş yok" diye yanlış cevap verirdi (MCP turu, 19 Aralık 2026).
+      const tanidik = (list, value, bulunamadi) => {
+        const key = String(value).trim().toLocaleLowerCase('tr');
+        if (list.some((x) => x.id === value || x.name.toLocaleLowerCase('tr') === key)) return;
+        const yakin = list.filter((x) => x.name.toLocaleLowerCase('tr').includes(key)).map((x) => x.name);
+        throw Error(bulunamadi + value + ' · ' + (yakin.length ? 'Bunu mu demek istediniz: ' + yakin.join(', ') : 'Seçenekler: ' + list.map((x) => x.name).join(', ')));
+      };
+      if (ekip) tanidik(snap.state.teams, ekip, 'Ekip bulunamadı: ');
+      if (proje) tanidik(snap.state.projects, proje, 'Proje bulunamadı: ');
+      if (who && !snap.members.some((m) => m.email === who)) throw Error('Kişi bu çalışma alanında üye değil: ' + sorumlu + ' · ' + 'Kendin için "ben" yaz.');
+      const ad = (v) => String(v).trim().toLocaleLowerCase('tr');
       let tasks = snap.state.tasks.filter((task) => {
         if (durum === 'acik' ? !isOpen(task) : durum && task.status !== durum) return false;
         if (who && !task.assignees.includes(who)) return false;
-        if (ekip && task.teamId !== ekip && snap.state.teams.find((x) => x.id === task.teamId)?.name !== ekip) return false;
-        if (proje && task.project !== proje && snap.state.projects.find((x) => x.id === task.project)?.name !== proje) return false;
+        if (ekip && task.teamId !== ekip && ad(snap.state.teams.find((x) => x.id === task.teamId)?.name || '') !== ad(ekip)) return false;
+        if (proje && task.project !== proje && ad(snap.state.projects.find((x) => x.id === task.project)?.name || '') !== ad(proje)) return false;
         return true;
       });
       let summaries = tasks.map((task) => summarizeTask(task, snap.state, t));
