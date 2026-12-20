@@ -54,7 +54,7 @@ const TOOLS = [
     ekip: z.string().optional().describe('Team name or ID'),
     proje: z.string().optional().describe('Project name or ID'),
     geciken: z.boolean().optional().describe('If true, only open tasks past their due date'),
-    limit: z.number().int().min(1).max(200).optional(),
+    limit: z.number().int().min(1).max(200).optional().describe('Maximum number of tasks to return (1–200, default 200)'),
   }, READ, (c, actor, a) => c.listTasks(actor, a)],
   ['is_detayi', 'Get task details', 'Details of one task: description, acceptance criteria, checklist (with item IDs), recent comments and what is still missing before it can be completed.', { calismaAlani: ws, isId: taskId }, READ,
     (c, actor, a) => c.taskDetail(actor, a)],
@@ -78,7 +78,7 @@ const TOOLS = [
     yineDeAc: z.boolean().optional().describe('true = create even if a task with the same title was created in the last 10 minutes (only when the user asks for a second one)'),
   }, WRITE, (c, actor, a) => c.createTask(actor, a)],
   ['durum_degistir', 'Change task status', 'Changes the status of a task: todo, doing, done or cancelled. "done" requires every completion condition to be met; otherwise the missing items come back as an error, so tell the user what they are.', {
-    calismaAlani: ws, isId: taskId, durum: z.enum(['todo', 'doing', 'done', 'cancelled']),
+    calismaAlani: ws, isId: taskId, durum: z.enum(['todo', 'doing', 'done', 'cancelled']).describe('New status: todo, doing, done or cancelled'),
   }, WRITE, (c, actor, a) => c.changeStatus(actor, a)],
   ['sorumlu_ata', 'Set assignees', 'REPLACES the assignees of a task with the given list (it does not add). To keep current assignees, include them in the list.', {
     calismaAlani: ws, isId: taskId, sorumlular: people,
