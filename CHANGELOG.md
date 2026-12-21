@@ -1,5 +1,11 @@
 # Değişiklik geçmişi
 
+## 0.8.2 — 2026-12-21 — "Benim panom" sohbetsiz açılır (MCP Apps 2.2)
+- **Giriş noktası:** `panom` aracı `_meta.ui.entrypoints` ile `global` ve `thread` giriş noktası bildiriyor: destekleyen host'ta (Claude) kullanıcı panoyu sohbet başlatmadan uygulama listesinden ya da bir sohbetin içinden açabilir. Host aracı `{}` ile çağırır.
+- **Çalışma alanı seçimi:** Çalışma alanı verilmeden çağrılan `panom`, birden fazla alanı olan kullanıcıda artık hata değil seçim listesi (`secim`) döndürüyor; pano seçim düğmelerini gösteriyor, model aynı listeyi metinde görüp `calismaAlani` ile yeniden çağırıyor. Pano verisi seçimden önce dönmüyor.
+- **Görünüm durumu:** Seçilen çalışma alanı host'ta saklanıyor (`App.setViewState`, `ui/set-view-state`; React olmayan görünümde `useViewState`'in karşılığı) ve pano bir dahaki açılışta doğrudan o alanla geliyor. Durum ne modele ne sunucuya gider; host desteklemiyorsa ya da salt okunursa (paylaşılan sohbet) hiçbir şey saklanmaz. Görünüm `appCapabilities.availableDisplayModes` (2.2'de kullanımdan kalktı) kullanmıyor.
+- **Bağımlılıklar:** `@modelcontextprotocol/ext-apps` `^2.2.0`, `server`/`client` 2.6.0, `node` 2.1.3 (istemci kopunca akış hemen kapanır). Deneme host'u (`tools/mcp-host`) `?giris=global` ile giriş noktasını ve görünüm durumunu taklit ediyor; `npm run test:mcp-app` ikisini de deniyor.
+
 ## 0.8.1 — 2026-12-21 — Node.js 26.15.1 güvenlik güncellemesi
 - **Docker imajı Node.js 26.15.1'e sabitlendi** (`node:26.15.1-bookworm-slim`, derleme ve çalışma aşaması): CVE-2026-143945, `JSON.parse` açığı; 26.15.0 ve öncesi etkilenir. Önceki `node:26-bookworm-slim` etiketi derleme önbelleğindeki eski 26.x ile kalabiliyordu. Uygulama kodu değişmedi.
 
