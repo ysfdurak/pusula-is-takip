@@ -16,8 +16,6 @@
   },
   "kayma": {
     "ad": "Tasarım demosu açılışı (dist)",
-    "bekle": ".ops-heading h1",
-    "lcp": 6000,
-    "gerekce": "Uygulama internetsiz açılsın diye tek dosya (dist/index.html 930 KB: betik 672 KB, yazı tipleri 127 KB, CSS 122 KB satır içi); ilk ekran betik çalışınca çiziliyor ve betik, tarayıcı dosyanın tamamını indirmeden başlamıyor. Yerel sunucu sıkıştırmıyor: 1,6 Mbit/s'de yalnız indirme ~4,7 sn, çizim ~0,4 sn; telefonda LCP 5,1–5,4 sn (20 Aralık 2026). Canlıda sayfa sıkıştırılıyor (sunucu br, GitHub Pages gzip ~330 KB): aynı ölçüm br ile 2,0 sn, varsayılan sınırın altında. CLS 0,000–0,002. Sınır, sayfa %15'ten çok büyürse kırmızı olsun diye 6000 ms. Yapısal plan: (1) tasarım demosunu tek dosyadan çıkarıp parçalı derlemek (ekranlar ve İngilizce sözlük ~90 KB, zod ~83 KB açılışta gerekmez), internetsiz tek dosya ayrı indirme olarak kalır; ya da (2) ilk ekranı (pano başlığı, demo şeridi) HTML'de çizip betiği sayfanın sonuna almak. İkisi de ayrı iş."
+    "bekle": ".ops-heading h1"
   }
 }

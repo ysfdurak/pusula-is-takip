@@ -1,5 +1,8 @@
 # Değişiklik geçmişi
 
+## Yayımlanmamış
+- **Tasarım demosu telefonda hızlı açılır (21 Aralık 2026):** demo web için parçalı derleniyor (İngilizce sözlük yalnız İngilizcede, sonradan gereken ekran/pencereler ayrı parça, demo şeridi HTML'de hazır), telefonda LCP 5,1–5,4 sn → 1,3–1,5 sn, ilk veri ekranı 5,3 → 4,6 sn; internetsiz tek dosya `dist-tek-dosya/` (Pages'te `/pusula-internetsiz.html`), `tests/ekran` gevşek LCP sınırı kaldırıldı.
+
 ## 0.8.2 — 2026-12-21 — "Benim panom" sohbetsiz açılır (MCP Apps 2.2)
 - **Giriş noktası:** `panom` aracı `_meta.ui.entrypoints` ile `global` ve `thread` giriş noktası bildiriyor: destekleyen host'ta (Claude) kullanıcı panoyu sohbet başlatmadan uygulama listesinden ya da bir sohbetin içinden açabilir. Host aracı `{}` ile çağırır.
 - **Çalışma alanı seçimi:** Çalışma alanı verilmeden çağrılan `panom`, birden fazla alanı olan kullanıcıda artık hata değil seçim listesi (`secim`) döndürüyor; pano seçim düğmelerini gösteriyor, model aynı listeyi metinde görüp `calismaAlani` ile yeniden çağırıyor. Pano verisi seçimden önce dönmüyor.

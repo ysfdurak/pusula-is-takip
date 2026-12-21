@@ -1,6 +1,7 @@
 name: Publish Pages
 # Uygulama main dalındaki kaynaktan derlenir ve GitHub Pages'te yayınlanır:
-#   /                 tasarım demosu (örnek verilerle)
+#   /                 tasarım demosu (örnek verilerle; parçalı: index.html + assets/)
+#   /pusula-internetsiz.html  aynı demo tek dosya (indirilip internetsiz açılır)
 #   /pilot-onizleme/  pilot önizlemesi (boş başlar, veriler tarayıcıda)
 # Yayın yalnızca birim testleri, derleme ve tarayıcı duman testi geçerse yapılır.
 # Repo ayarı: Settings > Pages > Source = "GitHub Actions".
@@ -42,7 +43,8 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site
-          cp dist/index.html _site/index.html
+          cp -r dist/. _site/
+          cp dist-tek-dosya/index.html _site/pusula-internetsiz.html
           mkdir -p _site/pilot-onizleme
           cp dist-preview/index.html _site/pilot-onizleme/index.html
           touch _site/.nojekyll

@@ -1,10 +1,11 @@
 import './styles.css';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App.jsx';
+import { App, ekranHazirla } from './App.jsx';
 import { PreviewSetup } from './components/PreviewSetup.jsx';
 import { configurePreview, previewNeedsSetup } from './demo/demoServer.js';
 import { stashMinutesFromLocation } from './lib/minutesImport.js';
+import { screenFromHash } from './i18n.js';
 
 // Derleme modları:
 //   (varsayılan)   tasarım demosu: örnek verilerle, tarayıcı içi örnek sunucu
@@ -27,5 +28,12 @@ function Root() {
 document.addEventListener('wheel', (e) => {
   if (e.target === document.activeElement && e.target.type === 'number') e.target.blur();
 }, { passive: true });
+
+// Açılış ekranı ayrı parçadaysa (adres #/isler, ya da dil değişiminden dönülen ekran) ilk çizimden önce yüklenir
+let acilisEkrani = '';
+try {
+  acilisEkrani = sessionStorage.getItem('pusula_ekran') || '';
+} catch {}
+await ekranHazirla(acilisEkrani || screenFromHash());
 
 createRoot(document.getElementById('root')).render(<Root />);

@@ -2,14 +2,7 @@ import { BoardsPage } from './screens/BoardsPage.jsx';
 import { tMessage, LANG, SCREEN_HASH, screenAfterLangSwitch, screenFromHash, setLang } from './i18n.js';
 import { matchesSearch } from './shared/search.js';
 import { apiFetch } from './lib/net.js';
-import { TaskListPage } from './screens/TaskListPage.jsx';
-import { TeamPage } from './screens/TeamPage.jsx';
-import { NotificationsPage } from './screens/NotificationsPage.jsx';
-import { SettingsPage } from './screens/SettingsPage.jsx';
-import { RecordsPage } from './screens/RecordsPage.jsx';
-import { ArchivePage } from './screens/ArchivePage.jsx';
-import { TaskDrawer } from './screens/TaskDrawer.jsx';
-import { ModalHost } from './screens/ModalHost.jsx';
+import { onYukleHepsi, sonraYukle } from './lib/sonraYukle.js';
 import { AppContext } from './AppContext.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -79,6 +72,22 @@ import {
   canManageTask,
   STATUS_DENIED,
 } from './shared/workspaceModel.js';
+// Açılışta gerekmeyen ekranlar ve pencereler ayrı parça (src/lib/sonraYukle.js); ilk ekran Benim panom / Ekip panosu (BoardsPage)
+const TaskListPage = sonraYukle(() => import('./screens/TaskListPage.jsx'), 'TaskListPage');
+const TeamPage = sonraYukle(() => import('./screens/TeamPage.jsx'), 'TeamPage');
+const NotificationsPage = sonraYukle(() => import('./screens/NotificationsPage.jsx'), 'NotificationsPage');
+const SettingsPage = sonraYukle(() => import('./screens/SettingsPage.jsx'), 'SettingsPage');
+const RecordsPage = sonraYukle(() => import('./screens/RecordsPage.jsx'), 'RecordsPage');
+const ArchivePage = sonraYukle(() => import('./screens/ArchivePage.jsx'), 'ArchivePage');
+const TaskDrawer = sonraYukle(() => import('./screens/TaskDrawer.jsx'), 'TaskDrawer');
+const ModalHost = sonraYukle(() => import('./screens/ModalHost.jsx'), 'ModalHost');
+const EKRAN_PARCASI = {
+  tasks: TaskListPage, team: TeamPage, notifications: NotificationsPage, settings: SettingsPage, archive: ArchivePage,
+  projects: RecordsPage, decisions: RecordsPage, blockers: RecordsPage,
+};
+/** Açılış ekranı ayrı parçadaysa onu ilk çizimden önce yükler (adres #/isler ile açılınca ekran boş görünmesin) */
+export const ekranHazirla = (screen) => EKRAN_PARCASI[screen]?.onYukle().catch(() => null);
+
 export function App({ demo = false, preview = false }) {
   let [workspace, setWorkspace] = useState(EMPTY_STATE);
   let [workspaces, setWorkspaces] = useState([]);
@@ -731,6 +740,10 @@ export function App({ demo = false, preview = false }) {
   useEffect(() => {
     if (isDemoSpace && page === 'tasks') trackEvent('gorunum:' + taskView);
   }, [taskView, page, isDemoSpace]);
+  // İlk ekran çizilince öteki ekran ve pencere parçaları önden istenir: geçişte çoğunlukla hazırdır (src/lib/sonraYukle.js)
+  useEffect(() => {
+    if (!loading) onYukleHepsi();
+  }, [loading]);
   // Ekranın adresi (#/ekipler): yenileme aynı ekranı açar, geri tuşu önceki ekrana döner (M34).
   // Tutanak aktarımı (#tutanak=…) main.jsx'te ilk çizimden önce adresten alınır.
   useEffect(() => {
