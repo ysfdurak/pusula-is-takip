@@ -1,7 +1,6 @@
 // Arayüz dili: tr (varsayılan) ya da en. Seçim sırası: adresteki ?lang=, "pusula_dil" çerezi, Türkçe.
 // Seçim çereze yazılır; sunucu da (giriş ve hata sayfaları, demo verisi) aynı çerezi okur.
 // Metinler kaynakta Türkçe durur; derlemede ceviri/vite-ceviri.js onları __t / __tt çağrılarına çevirir.
-import en from './shared/i18n/en.json';
 import { translateText, fill, singularize } from './shared/i18n/translate.js';
 
 function pick() {
@@ -18,7 +17,10 @@ function pick() {
 }
 
 export const LANG = typeof document === 'undefined' ? 'tr' : pick();
-const D = LANG === 'en' ? en : null;
+// İngilizce sözlük (~95 KB) yalnız İngilizce açılışta indirilir; Türkçe kullanıcıya inmez. Bütün modüller bu dosyayı içe
+// aktardığı için sözlük gelmeden hiçbiri çalışmaz (metinler modül düzeyinde de çevrilir). Tek dosya derlemesinde aynı
+// dosyanın içindedir. Web derlemesinde index.html İngilizce açılışta bu parçayı önden ister (vite.config.js, pusula-dil-onyukle).
+const D = LANG === 'en' ? (await import('./shared/i18n/en.json')).default : null;
 if (typeof document !== 'undefined') document.documentElement.lang = LANG;
 
 /** Sabit metin */

@@ -71,13 +71,13 @@ Ayrıntılı senaryolar: [docs/DEMO_SENARYOLARI.md](docs/DEMO_SENARYOLARI.md)
 
 ## Kaynak kod ve geliştirme
 
-Uygulama React 19 + Vite ile yazılmıştır; derleme tek bir HTML dosyası üretir ve internetsiz açılabilir.
+Uygulama React 19 + Vite ile yazılmıştır. Tasarım demosu web için parçalı derlenir (hızlı açılış); aynı demo internetsiz açılan tek bir HTML dosyası olarak da üretilir. Pilot derlemeleri tek dosyadır.
 
 ```bash
 npm install
 npm run dev            # geliştirme sunucusu
 npm test               # iş kuralı birim testleri
-npm run build          # dist/index.html  → tasarım demosu
+npm run build          # dist/ → tasarım demosu (web, parçalı) ve dist-tek-dosya/index.html (aynısı tek dosya, internetsiz)
 npm run build:preview  # dist-preview/index.html → pilot önizlemesi (boş başlar, tarayıcıda)
 npm run build:pilot    # dist-pilot/index.html → sunucu modu (/api/workspace)
 npm run dev:api        # pilot derlemesini örnek verilerle çalıştırır; e-postalar tmp/mail-preview/ (yalnızca geliştirme)

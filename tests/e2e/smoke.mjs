@@ -40,6 +40,27 @@ try {
   // M63: derlenmiş sayfada iki farklı CSP etiketi vardı (geliştirme etiketi + derleme etiketi)
   const cspMetas = await d.$$eval('meta[http-equiv="Content-Security-Policy"]', (ms) => ms.map((m) => m.content));
   check(cspMetas.length === 1 && cspMetas[0].startsWith("default-src 'none'"), `Sayfada tek CSP etiketi var (${cspMetas.length}) (M63)`);
+  // Açılış iskeleti (parçalı derleme, vite.config.js acilis()): HTML'deki demo şeridi, betik gelmeden çizilir. Metni
+  // uygulamanın çizdiği şeritle aynı olmalı; ayrışırsa kullanıcı açılışta bir metin görür, sonra başkası gelir.
+  // Tek dosya derlemesinde iskelet yoktur.
+  const rawHtml = (await readFile(join(root, 'index.html'))).toString('utf8');
+  if (rawHtml.includes('class="design-banner"')) {
+    const serit = (p) => p.$eval('.design-banner', (b) => [b.querySelector('div').innerText, b.querySelector('label').childNodes[0].textContent,
+      b.querySelector('select').getAttribute('aria-label'), b.querySelector('.icon-button').getAttribute('aria-label')].join(' | ').replace(/\s+/g, ' '));
+    for (const lang of ['tr', 'en']) {
+      const yalin = await page({ width: 412, height: 823 });
+      await yalin.route('**/assets/*.js', (r) => r.abort()); // betik inmez: yalnız HTML'deki iskelet
+      await yalin.goto(`${base}/?lang=${lang}`);
+      const iskelet = await serit(yalin);
+      await yalin.close();
+      const tam = await page({ width: 412, height: 823 });
+      await tam.goto(`${base}/?lang=${lang}`);
+      await tam.waitForSelector('.ops-heading h1', { timeout: 10000 });
+      const uygulama = await serit(tam);
+      await tam.close();
+      check(iskelet === uygulama, `Açılış iskeletindeki demo şeridi uygulamanınkiyle aynı (${lang}): ${iskelet}${iskelet === uygulama ? '' : ' ≠ ' + uygulama}`);
+    }
+  }
   const title = `Duman testi ${Date.now()}`;
   await d.fill('input[placeholder^="Ne yapılacak?"]', title);
   await d.keyboard.press('Enter');

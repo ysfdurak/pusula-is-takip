@@ -22,7 +22,7 @@
 | `tools/mcp-host/` | MCP App deneme host'u | Yalnızca geliştirme ve tarayıcı testi |
 | `src/lib/` | Çakışma raporu, biçimlendirme, arayüze özel görünümler | Taşınan hesaplar için eski yollar yeniden dışa aktarır |
 | `src/styles.css` | Tüm stiller | |
-| `vite.config.js` | Tek dosyalı derleme, mod ve güvenlik politikası (CSP) | `--mode pilot` sunucu modu |
+| `vite.config.js` | Derleme, mod ve güvenlik politikası (CSP); demo web için parçalı ve açılış iskeletli, öteki modlar tek dosya | `--mode pilot` sunucu modu, `--mode tek-dosya` internetsiz demo |
 | `src/shared/notificationRules.js` | Bildirim alıcıları ve e-posta durumu | Jira benzeri kurallar |
 | `server/mail/` | Outlook göndericisi (Graph), şablon, gönderim kuyruğu | Yalnızca sunucuda çalışır; tarayıcı paketine girmez |
 | `tools/dev-api-server.mjs` | Pilot derlemesini yerelde örnek API ile çalıştırır | Yalnızca geliştirme; giriş ve yetki yok |
