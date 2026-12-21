@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
@@ -107,8 +107,8 @@ test('MCP App giriş noktası (ext-apps 2.2): panom sohbetsiz açılabilir; {} i
   assert.deepEqual(board._meta.ui.entrypoints, [{ type: 'global' }, { type: 'thread' }]);
   assert.deepEqual(board.inputSchema.required ?? [], []);
   assert.equal(board.annotations.readOnlyHint, true);
-  // Kullanımdan kalkan appCapabilities.availableDisplayModes kullanılmıyor (görünüm App'i yetenek bildirmiyor)
-  assert.doesNotMatch((await admin.readResource({ uri: 'ui://pusula/panom.html' })).contents[0].text, /availableDisplayModes/);
+  // Kullanımdan kalkan appCapabilities.availableDisplayModes görünümün kaynağında yok (derlenmiş sayfada kütüphanenin şeması geçer)
+  assert.doesNotMatch(readFileSync('src/mcp-app/panom.js', 'utf8'), /availableDisplayModes/);
 
   const ikinci = app.service.post(ADMIN, { action: 'create', name: 'Güney Depo' }).id;
   const secim = await admin.callTool({ name: 'panom', arguments: {} });
