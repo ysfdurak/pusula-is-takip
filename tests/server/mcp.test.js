@@ -99,6 +99,32 @@ test('MCP App: panom aracı arayüz kaynağına işaret eder; kaynak HTML döner
   assert.match(result.content[0].text, /^Pano: 0 geciken/);
 });
 
+test('MCP App giriş noktası (ext-apps 2.2): panom sohbetsiz açılabilir; {} ile birden fazla alanda hata değil seçim listesi', async () => {
+  const { base, app } = await start();
+  const admin = await connect(base, ADMIN_KEY);
+  const board = (await admin.listTools()).tools.find((t) => t.name === 'panom');
+  // Host bu aracı kendi arayüzünden {} ile çağırır: zorunlu parametre olmamalı, araç yalnız okumalı
+  assert.deepEqual(board._meta.ui.entrypoints, [{ type: 'global' }, { type: 'thread' }]);
+  assert.deepEqual(board.inputSchema.required ?? [], []);
+  assert.equal(board.annotations.readOnlyHint, true);
+  // Kullanımdan kalkan appCapabilities.availableDisplayModes kullanılmıyor (görünüm App'i yetenek bildirmiyor)
+  assert.doesNotMatch((await admin.readResource({ uri: 'ui://pusula/panom.html' })).contents[0].text, /availableDisplayModes/);
+
+  const ikinci = app.service.post(ADMIN, { action: 'create', name: 'Güney Depo' }).id;
+  const secim = await admin.callTool({ name: 'panom', arguments: {} });
+  assert.notEqual(secim.isError, true);
+  assert.equal(secim.structuredContent.secim.length, 2);
+  assert.ok(secim.structuredContent.secim.some((w) => w.id === ikinci && w.ad === 'Güney Depo'));
+  assert.equal(secim.structuredContent.geciken, undefined, 'seçim yapılmadan pano verisi dönmez');
+  assert.match(secim.content[0].text, /^Birden fazla çalışma alanın var, birini seç: .*Güney Depo/);
+  const en = await admin.callTool({ name: 'panom', arguments: { dil: 'en' } });
+  assert.match(en.content[0].text, /^You have more than one workspace, choose one: /);
+  // Seçilen alanla pano gelir
+  const secilen = await admin.callTool({ name: 'panom', arguments: { calismaAlani: ikinci } });
+  assert.equal(secilen.structuredContent.calismaAlani, ikinci);
+  assert.deepEqual(secilen.structuredContent.geciken, []);
+});
+
 // Hep gelecekte kalan ama 10 yıllık termin sınırının içinde bir yıl (2099 artık reddediliyor)
 const FUTURE_YEAR = new Date().getUTCFullYear() + 2;
 

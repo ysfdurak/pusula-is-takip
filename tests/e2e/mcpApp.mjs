@@ -85,6 +85,25 @@ try {
   const audits = store.db.prepare("SELECT action FROM audit WHERE action LIKE 'mcp:%'").all().map((r) => r.action);
   assert.ok(audits.filter((a) => a === 'mcp:durum_degistir').length >= 2);
   assert.deepEqual(errors, []);
+
+  // Giriş noktası (ext-apps 2.2): pano sohbetsiz açılır, araç {} ile çağrılır. İki çalışma alanında önce seçim düğmeleri;
+  // seçilen alan host'ta saklanır (ui/set-view-state) ve yeniden açılışta pano doğrudan o alanla gelir.
+  app.service.post(USER, { action: 'create', name: 'Güney Depo' });
+  const global = await browser.newPage({ viewport: { width: 760, height: 900 } });
+  global.on('pageerror', (e) => errors.push(e.message));
+  await global.goto(base + '/__host?giris=global');
+  const board2 = global.frameLocator('iframe[title="Benim panom"]');
+  await board2.getByText('Çalışma alanını seç').waitFor({ timeout: 15000 });
+  await board2.getByRole('button', { name: 'Güney Depo' }).click();
+  await board2.getByText('Geciken işin yok.').waitFor();
+  await global.locator('#log').getByText('Görünüm durumu saklandı').waitFor();
+  console.log('✓ Giriş noktasından açılan panoda çalışma alanı seçildi ve host\'ta saklandı');
+  await global.reload();
+  await board2.getByText('Geciken işin yok.').waitFor({ timeout: 15000 });
+  assert.equal(await board2.getByText('Çalışma alanını seç').count(), 0, 'saklanan seçim geri gelmedi');
+  assert.equal(await board2.getByText('Vardiya kapanış raporu').count(), 0, 'yanlış çalışma alanı açıldı');
+  console.log('✓ Yeniden açılışta saklanan çalışma alanı doğrudan geldi (useViewState karşılığı)');
+  assert.deepEqual(errors, []);
   if (process.env.MCP_APP_SCREENSHOT) await page.screenshot({ path: process.env.MCP_APP_SCREENSHOT, fullPage: true });
   console.log('MCP App tarayıcı testi geçti.');
 } catch (err) {
