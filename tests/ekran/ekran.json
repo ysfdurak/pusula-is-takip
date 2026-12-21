@@ -1,0 +1,23 @@
+{
+  "diller": {
+    "tr": "?lang=tr",
+    "en": "?lang=en"
+  },
+  "yok": {
+    "esit": "Ortak ekran testi bu depoya ilk kez açılış ölçümü (kayma) için bağlandı (20 Aralık 2026); ekranlar arası sayı eşitliği şimdilik tests/e2e/smoke.mjs'de (proje kartı sayaçları, müdahale sayısı). Bölüme geçiş ayrı iş.",
+    "dil": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; TR/EN geçişi şimdilik tests/e2e/smoke.mjs (dil değişince ekran korunur, M26) ve tests/e2e/misafir.mjs (İngilizce şerit) denetliyor. Sayı karşılaştırmasına geçiş ayrı iş.",
+    "gecersiz": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; geçersiz tarih ve uzun ad tests/e2e/smoke.mjs'de (M21, termin/başlangıç sırası, 200 karakter sınırı). Bölüme geçiş ayrı iş.",
+    "taslak": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; yazılmış formu kapatırken onay tests/e2e/smoke.mjs'de (M59). Yenileme ve dil değişiminde taslak denetimi ayrı iş.",
+    "rastgele": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; iş akışı kuralları birim testlerinde (tests/unit). Tohumlu rastgele kullanım kuralları ayrı iş.",
+    "duzen": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; telefonda yatay taşma ve alt menü şimdilik tests/e2e/smoke.mjs'de. Her ekranın 360 px TR/EN düzen denetimine geçiş ayrı iş.",
+    "bos": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; boş form uyarısı tests/e2e/smoke.mjs'de (zorunlu alan, odak). Bölüme geçiş ayrı iş.",
+    "dosya": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; Excel ve JSON dışa aktarımı tests/e2e/smoke.mjs ile tests/unit'te denetleniyor. Bölüme geçiş ayrı iş.",
+    "iki_sekme": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; sunucu modunda eşzamanlı yazma çakışma penceresiyle (ConflictDialog, tests/server) korunuyor. Tarayıcı içi demoda iki sekme denetimi ayrı iş."
+  },
+  "kayma": {
+    "ad": "Tasarım demosu açılışı (dist)",
+    "bekle": ".ops-heading h1",
+    "lcp": 6000,
+    "gerekce": "Uygulama internetsiz açılsın diye tek dosya (dist/index.html 930 KB: betik 672 KB, yazı tipleri 127 KB, CSS 122 KB satır içi); ilk ekran betik çalışınca çiziliyor ve betik, tarayıcı dosyanın tamamını indirmeden başlamıyor. Yerel sunucu sıkıştırmıyor: 1,6 Mbit/s'de yalnız indirme ~4,7 sn, çizim ~0,4 sn; telefonda LCP 5,1–5,4 sn (20 Aralık 2026). Canlıda sayfa sıkıştırılıyor (sunucu br, GitHub Pages gzip ~330 KB): aynı ölçüm br ile 2,0 sn, varsayılan sınırın altında. CLS 0,000–0,002. Sınır, sayfa %15'ten çok büyürse kırmızı olsun diye 6000 ms. Yapısal plan: (1) tasarım demosunu tek dosyadan çıkarıp parçalı derlemek (ekranlar ve İngilizce sözlük ~90 KB, zod ~83 KB açılışta gerekmez), internetsiz tek dosya ayrı indirme olarak kalır; ya da (2) ilk ekranı (pano başlığı, demo şeridi) HTML'de çizip betiği sayfanın sonuna almak. İkisi de ayrı iş."
+  }
+}
