@@ -988,7 +988,8 @@ export function App({ demo = false, preview = false }) {
     );
   }
   async function changeAssignees(e, n) {
-    if (!(busy || !canWrite)) {
+    if (!(busy || !canWrite || gonderiliyor.current)) {
+      gonderiliyor.current = true;
       setBusy(true);
       setError('');
       try {
@@ -1019,11 +1020,14 @@ export function App({ demo = false, preview = false }) {
       } catch (err) {
         setError(err.message);
       } finally {
+        gonderiliyor.current = false;
         setBusy(false);
       }
     }
   }
   async function toggleWatch(e) {
+    if (gonderiliyor.current) return;
+    gonderiliyor.current = true;
     setBusy(true);
     try {
       await saveState({
@@ -1044,6 +1048,7 @@ export function App({ demo = false, preview = false }) {
     } catch (err) {
       setError(err.message);
     } finally {
+      gonderiliyor.current = false;
       setBusy(false);
     }
   }
