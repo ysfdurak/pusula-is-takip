@@ -1,7 +1,7 @@
 // Excel dışa aktarma: geçerli ZIP yapısı, başlık, tarih ve özel karakterler.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildXlsx, safeFileName } from '../../src/lib/xlsx.js';
+import { buildXlsx, dateFormat, safeFileName } from '../../src/lib/xlsx.js';
 
 test('xlsx: ZIP imzası, beklenen parçalar, kaçışlı metin ve Excel tarihi', async () => {
   const blob = buildXlsx('İşler', [{ header: 'İş' }, { header: 'Termin' }, { header: 'Sayı' }], [
@@ -19,4 +19,9 @@ test('xlsx: ZIP imzası, beklenen parçalar, kaçışlı metin ve Excel tarihi',
 
 test('dosya adı: Türkçe harfler sadeleşir', () => {
   assert.equal(safeFileName('pusula-Örnek Şube Çalışma-2026-11-09'), 'pusula-ornek-sube-calisma-2026-11-09');
+});
+
+test('tarih hücresi: İngilizcede ay adıyla, Türkçede gg.aa.yyyy', () => {
+  assert.equal(dateFormat('en'), 'd mmm yyyy hh:mm');
+  assert.equal(dateFormat('tr'), 'dd.mm.yyyy hh:mm');
 });
