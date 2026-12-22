@@ -11,12 +11,13 @@
 // Böylece yetki, termin, bildirim ve geçmiş kuralları tek yerde (workspaceService) kalır.
 //
 // MCP araçları ve ileride başka kapılar (ör. REST API) bu komutları çağırır.
-import { dtf } from './dtf.js';
 import { completionIssues, taskObstacles } from './taskRules.js';
 import { agendaFor } from './digest.js';
 import { buildDashboardStats } from './dashboardStats.js';
 import { workloadPeople } from './workspaceModel.js';
 import { projectSummaries } from './projectStats.js';
+import { adAnahtari, adBul } from './ortak-metin.js';
+import { trGunu } from './ortak-zaman.js';
 
 const STATUSES = ['todo', 'doing', 'done', 'cancelled'];
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
@@ -26,7 +27,7 @@ export const PRIORITY_LABELS = { low: 'Düşük', normal: 'Normal', high: 'Yüks
 const isOpen = (task) => !['done', 'cancelled'].includes(task.status);
 const dueTime = (task) =>
   task.dueAt ? Date.parse(task.dueAt) : task.date ? Date.parse(task.date + 'T23:59:59+03:00') : null;
-const istanbulDay = (ms) => dtf('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date(ms));
+const istanbulDay = trGunu;
 
 /** Terminin kabul edildiği aralık: bugünden en çok bu kadar yıl ileri / geri. */
 export const DUE_YEARS_AHEAD = 10;
@@ -83,7 +84,7 @@ export function summarizeTask(task, state, now = Date.now()) {
  */
 const TEKRAR_PENCERESI_MS = 10 * 60 * 1000;
 /** Ad karşılaştırması: büyük/küçük harf ve I/ı/İ/i farkı yok sayılır ("ISG" = "isg" = "İSG"). */
-const katla = (x) => String(x).trim().toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/\s+/g, ' ');
+const katla = adAnahtari;
 
 export function createTaskCommands(service, { newId, now = () => Date.now() }) {
   /** Çalışma alanı belirtilmemişse ve kullanıcının tek alanı varsa onu seçer. */
@@ -155,8 +156,10 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
       const tanidik = (list, value, bulunamadi) => {
         const key = katla(value);
         if (list.some((x) => x.id === value || katla(x.name) === key)) return;
-        const yakin = list.filter((x) => katla(x.name).includes(key)).map((x) => x.name);
-        throw Error(bulunamadi + value + ' · ' + (yakin.length ? 'Bunu mu demek istediniz: ' + yakin.join(', ') : 'Seçenekler: ' + list.map((x) => x.name).join(', ')));
+        const yakin = adBul(value, list.map((x) => x.name)), adlar = list.map((x) => x.name);
+        // Yalnız harfi farklı yazılan ad ("siparis" → "Sipariş") da öneri olur: süzgeç adı birebir arar
+        const oneriler = yakin.indeks >= 0 ? [adlar[yakin.indeks]] : yakin.oneriler;
+        throw Error(bulunamadi + value + ' · ' + (oneriler.length ? 'Bunu mu demek istediniz: ' + oneriler.join(', ') : 'Seçenekler: ' + adlar.join(', ')));
       };
       if (ekip) tanidik(snap.state.teams, ekip, 'Ekip bulunamadı: ');
       if (proje) tanidik(snap.state.projects, proje, 'Proje bulunamadı: ');

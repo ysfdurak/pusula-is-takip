@@ -6,6 +6,7 @@ import { PreviewSetup } from './components/PreviewSetup.jsx';
 import { configurePreview, previewNeedsSetup } from './demo/demoServer.js';
 import { stashMinutesFromLocation } from './lib/minutesImport.js';
 import { screenFromHash } from './i18n.js';
+import { sayiAlaniKoru } from './lib/ortak-arayuz.js';
 
 // Derleme modları:
 //   (varsayılan)   tasarım demosu: örnek verilerle, tarayıcı içi örnek sunucu
@@ -25,9 +26,7 @@ function Root() {
 
 // Odaktaki sayı alanı fare tekerleğiyle sessizce değişmesin (sayfayı kaydırırken "tahmini dakika" 60 → 57 oluyordu).
 // Hata defteri: "Sayı alanı fare tekerleğiyle değişti" (Emanet'te bulundu, Pusula ön testinde de vardı).
-document.addEventListener('wheel', (e) => {
-  if (e.target === document.activeElement && e.target.type === 'number') e.target.blur();
-}, { passive: true });
+sayiAlaniKoru();
 
 // Açılış ekranı ayrı parçadaysa (adres #/isler, ya da dil değişiminden dönülen ekran) ilk çizimden önce yüklenir
 let acilisEkrani = '';

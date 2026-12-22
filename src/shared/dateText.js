@@ -1,10 +1,11 @@
 // Tarih ve sayı yazımı (arayüz): yıl, gecikme günü ve yüzde. Saf fonksiyonlar; birim testleri Node'da çalıştırır.
 // 'tr-TR' derlemede seçili dilin yerel ayarına çevrilir (ceviri/vite-ceviri.js), bu yüzden varsayılan değer olarak yazılır.
 import { dtf } from './dtf.js';
+import { trGunu } from './ortak-zaman.js';
 
 const TZ = 'Europe/Istanbul';
 /** Anın İstanbul takvim günü (YYYY-AA-GG) */
-export const dayKey = (ms) => dtf('sv-SE', { timeZone: TZ }).format(new Date(ms));
+export const dayKey = trGunu;
 
 /** Tarih bu yıldan değilse biçime yıl eklenir ("18 Kas 2025"); bu yılın tarihleri kısa kalır. */
 export const yearOption = (ms, now = Date.now()) =>
