@@ -44,7 +44,7 @@ jobs:
     needs: zaman
     if: needs.zaman.outputs.atla != '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: ${{ inputs.kademeler && 90 || 25 }}   # gece ve PR yalnız 1000 kişi (~10 dk); 90 dk elle istenen kademeler için
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -58,7 +58,7 @@ jobs:
           npx playwright install --with-deps chromium >/dev/null
       - name: Yük testi
         env:
-          KADEMELER: ${{ inputs.kademeler || (github.event_name == 'schedule' && '1000') || '100 250 500 1000' }}
+          KADEMELER: ${{ inputs.kademeler || '1000' }}
           AJAN: ${{ (github.event_name != 'workflow_dispatch' || inputs.ajan) && '1' || '0' }}
           ARTIS: ${{ inputs.artis || '1m' }}
           SURE: ${{ inputs.sure || '5m' }}
