@@ -360,6 +360,7 @@ Kısa kart: [MULAKAT.md](MULAKAT.md). Ek olarak:
 
 | Tarih | Değişiklik |
 |---|---|
+| 2026-12-22 | Ortak çatının tarih, arama, arayüz ve MCP parçaları bağlandı. Günlük olay bütçesi artık Türkiye gününe göre sıfırlanır (önce UTC'ye göre 03.00'te sıfırlanıyordu); ekip araması ve tutanak ad eşleştirmesi I/ı farkına takılmaz. |
 | 2026-12-18 | 5.7 eklendi: yetki tablosu (ekipsiz iş kişiye özel) ve yetki geçmişi ekranı. |
 | 2026-12-10 | 5.6 eklendi: MCP bağlantısının kapsamı (çalışma alanı, yalnız okuma); sürüm 0.8.0. |
 | 2026-12-07 | Doküman oluşturuldu (MCP İngilizce yanıtlar, MCP host İngilizce pano, yük testi sonuçları, satır düzeni). MULAKAT.md ve CEVIRI.md'deki "MCP şimdilik Türkçe" ifadeleri güncellendi. |

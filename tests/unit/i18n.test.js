@@ -66,7 +66,7 @@ test('arayüzdeki Türkçe harfli her metnin İngilizce karşılığı var', asy
   const walk = (d) => readdirSync(d, { withFileTypes: true }).forEach((e) => {
     const p = join(d, e.name);
     if (e.isDirectory()) { if (e.name !== 'mcp-app' && e.name !== 'i18n') walk(p); }
-    else if (/\.(js|jsx)$/.test(e.name) && e.name !== 'i18n.js') files.push(p);
+    else if (/\.(js|jsx)$/.test(e.name) && e.name !== 'i18n.js' && !e.name.startsWith('ortak-')) files.push(p); // ortak-*: iki dili kendi taşır
   });
   walk(join(root, 'src'));
   const missing = [];

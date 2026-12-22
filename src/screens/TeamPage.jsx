@@ -5,6 +5,7 @@ import { newId } from '../lib/format.js';
 import { ROLE_LABELS } from '../lib/labels.js';
 import { ArrowUpRightIcon, EyeIcon, PencilIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import { useApp } from '../AppContext.js';
+import { matchesSearch } from '../shared/search.js';
 
 export function TeamPage() {
   const {
@@ -80,12 +81,7 @@ export function TeamPage() {
       </div>
       <div className="team-grid">
         {members
-          .filter((member) =>
-            [member.name, member.email, member.department]
-              .join(' ')
-              .toLocaleLowerCase('tr')
-              .includes(searchQuery.toLocaleLowerCase('tr')),
-          )
+          .filter((member) => matchesSearch(searchQuery, member.name, member.email, member.department))
           .map((member) => {
             let n = workspace.tasks.filter(
               (task) => task.assignees.includes(member.email) && isOpen(task),

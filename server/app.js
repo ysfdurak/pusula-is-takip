@@ -11,6 +11,8 @@ import { createOAuthServer } from './oauth.js';
 import { createDemoSandboxes, isGuestEmail, newGuest } from './demo.js';
 import { createAnalytics, isAutomated } from './analytics.js';
 import { langOf, wrapResponse } from './i18n.js';
+import { anahtarBul, ozet, sunulanAnahtar } from './ortak-mcp.js';
+import { trGunu } from '../src/shared/ortak-zaman.js';
 
 const MAX_BODY = 8 * 1024 * 1024; // 5 MB ek dosya base64 ile ~6,7 MB eder
 const COOKIE = 'pusula_sid';
@@ -188,8 +190,7 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
       })
     : null;
   // Anahtarlar özetleriyle (SHA-256) sabit sürede karşılaştırılır: zamanlama ile tahmin edilemez.
-  const digestOf = (value) => createHash('sha256').update(value).digest();
-  const mcpKeys = [...(config.mcpTokens || new Map())].map(([token, email]) => ({ hash: digestOf(token), email }));
+  const mcpKeys = [...(config.mcpTokens || new Map())].map(([token, email]) => ({ ozet: ozet(token), email }));
   // OAuth yetkilendirme sunucusu: claude.ai gibi istemciler kullanıcının normal girişiyle (Google/Microsoft) izin alır.
   const oauth = config.mcpEnabled
     ? createOAuthServer({
@@ -215,12 +216,11 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
    * Dönüş: { email, grantId, scope } ya da null. scope: izin ekranında seçilen çalışma alanları ve "yalnız okuma".
    */
   function mcpUser(req) {
-    const m = String(req.headers.authorization || '').match(/^Bearer\s+(\S+)$/i);
-    if (!m) return null;
-    const hash = digestOf(m[1]);
-    const personal = mcpKeys.find((k) => timingSafeEqual(k.hash, hash))?.email;
+    const sunulan = sunulanAnahtar(req);
+    if (!sunulan) return null;
+    const personal = anahtarBul(sunulan, mcpKeys)?.email;
     if (personal) return { email: personal, grantId: null, scope: null };
-    const granted = oauth?.verifyAccessToken(m[1]);
+    const granted = oauth?.verifyAccessToken(sunulan);
     return granted ? { email: granted.email, grantId: granted.grantId, scope: granted.scope } : null;
   }
 
@@ -728,7 +728,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         }
         const name = String(body.name || '');
         if (!/^(ekran|gorunum):[a-z]{1,24}$|^is:excel$/.test(name)) return json(res, 400, { error: 'Bilinmeyen olay.' });
-        const today = new Date().toISOString().slice(0, 10);
+        const today = trGunu();   // UTC günü değil: günlük sınır 03.00'te değil gece yarısı yenilenir
         const budget = eventBudget.get(session.email);
         if (budget?.day === today && budget.count >= 500) return json(res, 429, { error: 'Çok fazla olay.' });
         eventBudget.set(session.email, { day: today, count: budget?.day === today ? budget.count + 1 : 1 });

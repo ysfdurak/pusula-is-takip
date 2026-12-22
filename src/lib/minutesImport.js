@@ -4,6 +4,7 @@
 // # kısmı sunucuya gitmez; veri yalnız tarayıcıda okunur. Gelen her alan sınırlanır ve
 // kullanıcı onay penceresinde hangi işlerin açılacağını seçmeden hiçbir şey kaydedilmez.
 
+import { foldSearch } from '../shared/search.js';
 import { dayText } from '../shared/dateText.js';
 
 export const MINUTES_KEY = 'pusula-tutanak';
@@ -67,14 +68,7 @@ export function parseMinutes(payload) {
 }
 
 function fold(text) {
-  return String(text || '')
-    .toLocaleLowerCase('tr')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ı/g, 'i')
-    .replace(/\(.*?\)/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return foldSearch(String(text || '').replace(/\(.*?\)/g, ' '));
 }
 
 /** Tutanaktaki sorumlu adını çalışma alanındaki üyelerden biriyle eşleştirir (tam ad, sonra tek ilk ad). */
