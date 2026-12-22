@@ -63,7 +63,8 @@ satırları yeter. `APP_URL` bu adresle aynı olmalı (çerezler buna göre `Sec
 | Soru | Cevap |
 |---|---|
 | Veri nerede? | `/data` Docker biriminde (pusula.db ve açılış yedekleri). |
-| Yedek | Birimi yedekleyin: `docker run --rm -v pusula_pusula-data:/v -v $PWD:/y alpine tar czf /y/pusula-yedek.tgz -C /v .` |
+| Yedek | `docker compose exec pusula node server/backup.js` (çalışırken alınır, son 14 yedek kalır), sonra sunucu dışına: `docker compose cp pusula:/data/backups ./yedek`. Çalışan veritabanının dosyasını doğrudan kopyalamayın (`tar`, `cp`): kopya bozuk çıkabilir. |
+| Geri yükleme | `docker compose stop pusula` → `docker compose run --rm pusula sh -c "rm -f /data/pusula.db-wal /data/pusula.db-shm && mv /data/pusula.db /data/pusula.db.eski && cp /data/backups/<dosya> /data/pusula.db"` → `docker compose start pusula`. |
 | Dışarıya ne gider? | Yalnız giriş için Microsoft kimlik servisi (Entra ID). Başka hiçbir yere. |
 | Kap güvenliği | Kök dosya sistemi salt okunur, Linux yetkileri kapalı, yetki yükseltme yok, bellek ve süreç sınırlı (`compose.yml`). |
 | Güncelleme | `.env`'de `SURUM`'u yeni sürüme yazın → `docker compose pull && docker compose up -d` (internetsiz: yeni imaj arşivini `docker load`). Veri birimi korunur. |
