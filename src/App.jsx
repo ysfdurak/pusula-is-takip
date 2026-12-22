@@ -155,6 +155,7 @@ export function App({ demo = false, preview = false }) {
   let [conflictSaving, setConflictSaving] = useState(false);
   let [conflictError, setConflictError] = useState('');
   let conflictResolver = useRef(null);
+  let gonderiliyor = useRef(false); // düğme pasifleşmeden gelen ikinci basış aynı kaydı bir daha açmasın
   let syncGuard = useRef({
     space: '',
     revision: 0,
@@ -1154,6 +1155,8 @@ export function App({ demo = false, preview = false }) {
     }
   }
   async function recordTime(e, t, n = {}) {
+    if (gonderiliyor.current) return;
+    gonderiliyor.current = true;
     setBusy(true);
     setError('');
     try {
@@ -1168,6 +1171,7 @@ export function App({ demo = false, preview = false }) {
     } catch (err) {
       setError(err.message);
     } finally {
+      gonderiliyor.current = false;
       setBusy(false);
     }
   }
@@ -1198,6 +1202,15 @@ export function App({ demo = false, preview = false }) {
   }
   async function submitModal(event) {
     event.preventDefault();
+    if (gonderiliyor.current) return;
+    gonderiliyor.current = true;
+    try {
+      await sendModal(event);
+    } finally {
+      gonderiliyor.current = false;
+    }
+  }
+  async function sendModal(event) {
     setBusy(true);
     setError('');
     let formElement = event.currentTarget;
