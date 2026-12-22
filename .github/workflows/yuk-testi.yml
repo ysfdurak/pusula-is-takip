@@ -68,8 +68,12 @@ jobs:
       - name: Özet
         if: always()
         run: |
-          [ -f sonuc/ajan-kod.txt ] && [ "$(cat sonuc/ajan-kod.txt)" != 0 ] && echo "::warning::Ajan yük altında kritik/yüksek bulgu buldu (sonuc/ajan.txt)" || true
           { echo '## Pusula yük testi'; echo; cat sonuc/makine.txt | sed 's/^/    /'; echo; cat sonuc/ozet.md 2>/dev/null; echo; cat sonuc/ilerleme.txt 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Sonuç sınırı (1000 kişide en çok %1 hata; ajanda kritik/yüksek bulgu yok)
+        if: always()
+        run: |
+          node tools/yuk-testi/sinir.mjs sonuc/ozet-[0-9]*.json
+          if [ -f sonuc/ajan-kod.txt ] && [ "$(cat sonuc/ajan-kod.txt)" != 0 ]; then echo "::error::Ajan yük altında kritik/yüksek bulgu buldu (sonuc/ajan.txt)"; exit 1; fi
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: yuk-testi-sonuc, path: sonuc, retention-days: 30 }
