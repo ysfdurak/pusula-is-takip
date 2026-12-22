@@ -11,6 +11,12 @@ export const dayKey = trGunu;
 export const yearOption = (ms, now = Date.now()) =>
   Number.isFinite(ms) && dayKey(ms).slice(0, 4) !== dayKey(now).slice(0, 4) ? { year: 'numeric' } : {};
 
+/** YYYY-AA-GG → Türkçede 02.03.2026, İngilizcede 2 Mar 2026 (gün mü ay mı karışmasın). */
+export const dayText = (day, locale = 'tr-TR') =>
+  locale.startsWith('tr') // sabit dizgi yazılmaz: derleme onu seçili dilin ayarına çevirir
+    ? day.split('-').reverse().join('.')
+    : dtf(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(day + 'T12:00:00Z'));
+
 /** Yüzde, dilin kuralıyla: Türkçe "%53", İngilizce "53%" (M31) */
 export const formatPercent = (n, locale = 'tr-TR') =>
   new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format((Number(n) || 0) / 100);

@@ -7,6 +7,7 @@ import { TaskRouting } from '../components/TaskRouting.jsx';
 import { TeamEditor } from '../components/TeamEditor.jsx';
 import { trapFocus } from '../lib/focusTrap.js';
 import { formatDateTime, fromDateTimeInput, toDateTimeInput } from '../lib/format.js';
+import { dayText } from '../shared/dateText.js';
 import { PRIORITY_LABELS, TASK_STATUS_LABELS, TITLE_HINT } from '../lib/labels.js';
 import { autoStartFor, completionIssues, taskObstacles } from '../lib/taskViews.js';
 import { MAX_ESTIMATED_MINUTES, WAITING_REASON_LABELS, taskTeamIds, titleLimit, watcherScope } from '../shared/workspaceModel.js';
@@ -184,7 +185,7 @@ export function ModalHost() {
               <div className="minutes-import">
                 <p className="form-intro">
                   {(modal.item.meeting || 'Toplantı tutanağı') +
-                    (modal.item.meetingDate ? ' (' + modal.item.meetingDate.split('-').reverse().join('.') + ')' : '') +
+                    (modal.item.meetingDate ? ' (' + dayText(modal.item.meetingDate) + ')' : '') +
                     ' tutanağından ' +
                     modal.item.items.length +
                     ' aksiyon geldi. Açmak istediklerini seç; sorumluyu ekipten biriyle eşleştir. Eşleşmeyenler atanmamış iş olarak açılır, tutanaktaki ad işin tarifine yazılır.'}

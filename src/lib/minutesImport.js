@@ -5,6 +5,7 @@
 // kullanıcı onay penceresinde hangi işlerin açılacağını seçmeden hiçbir şey kaydedilmez.
 
 import { foldSearch } from '../shared/search.js';
+import { dayText } from '../shared/dateText.js';
 
 export const MINUTES_KEY = 'pusula-tutanak';
 export const MINUTES_HASH = '#tutanak=';
@@ -84,7 +85,7 @@ export function matchMember(owner, members) {
 /** Açılacak işin tarifi: nereden geldiği ve tutanaktaki sorumlu adı. */
 export function minutesDescription(minutes, item) {
   let lines = [];
-  let from = [minutes.meeting, minutes.meetingDate && minutes.meetingDate.split('-').reverse().join('.')]
+  let from = [minutes.meeting, minutes.meetingDate && dayText(minutes.meetingDate)]
     .filter(Boolean)
     .join(', ');
   lines.push('Toplantı tutanağından açıldı' + (from ? ': ' + from : '') + '.');
