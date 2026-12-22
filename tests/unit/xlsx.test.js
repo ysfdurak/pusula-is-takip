@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildXlsx, dateFormat, safeFileName } from '../../src/lib/xlsx.js';
+import { dayText } from '../../src/shared/dateText.js';
 
 test('xlsx: ZIP imzası, beklenen parçalar, kaçışlı metin ve Excel tarihi', async () => {
   const blob = buildXlsx('İşler', [{ header: 'İş' }, { header: 'Termin' }, { header: 'Sayı' }], [
@@ -24,4 +25,9 @@ test('dosya adı: Türkçe harfler sadeleşir', () => {
 test('tarih hücresi: İngilizcede ay adıyla, Türkçede gg.aa.yyyy', () => {
   assert.equal(dateFormat('en'), 'd mmm yyyy hh:mm');
   assert.equal(dateFormat('tr'), 'dd.mm.yyyy hh:mm');
+});
+
+test('elle dizilen gün: İngilizcede ay adıyla', () => {
+  assert.equal(dayText('2026-03-02', 'en-GB'), '2 Mar 2026');
+  assert.equal(dayText('2026-03-02', 'tr-TR'), '02.03.2026');
 });
