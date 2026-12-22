@@ -1,0 +1,238 @@
+{
+ "_aciklama": "Hoyrat kullanıcı testi (tests/ekran/hoyrat.py). Gerçek sunucu, geliştirme girişi: her deneme kendi örnek alanını açar (yalnız yerelde; AUTH_MODE=dev üretimde açılmaz).",
+ "diller": {
+  "tr": ""
+ },
+ "gorunum": [
+  [
+   390,
+   844
+  ]
+ ],
+ "bekle_ms": 900,
+ "hazirla": [
+  {
+   "js": "async () => { await fetch('/auth/dev?email=h' + crypto.randomUUID().slice(0, 12) + '@deneme.test'); location.href = '/' }"
+  },
+  {
+   "bekle": 1500
+  },
+  {
+   "js": "() => { if (!document.querySelector('.sidebar, .bottom-nav, main')) throw new Error('örnek alan açılmadı'); if (document.querySelector('main.auth-page')) throw new Error('giriş ekranında kaldı') }"
+  }
+ ],
+ "duzen": [
+  {
+   "ad": "Benim panom",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/panom'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    }
+   ]
+  },
+  {
+   "ad": "Ekip panosu",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/ekip-panosu'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    }
+   ]
+  },
+  {
+   "ad": "İş listesi",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/isler'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    }
+   ]
+  },
+  {
+   "ad": "Ekipler",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/ekipler'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    }
+   ]
+  },
+  {
+   "ad": "Bildirimler",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/bildirimler'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    }
+   ]
+  },
+  {
+   "ad": "Projeler",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/projeler'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    }
+   ]
+  },
+  {
+   "ad": "Kararlar",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/kararlar'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    }
+   ]
+  },
+  {
+   "ad": "Engeller",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/engeller'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    }
+   ]
+  },
+  {
+   "ad": "Arşiv",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/arsiv'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    }
+   ]
+  },
+  {
+   "ad": "Ayarlar",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/ayarlar'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    }
+   ]
+  },
+  {
+   "ad": "Yeni karar penceresi",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/kararlar'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    },
+    {
+     "js": "() => [...document.querySelectorAll('main button')].find(b => b.innerText.trim() === 'Karar ekle').click()"
+    },
+    {
+     "bekle": 700
+    }
+   ]
+  },
+  {
+   "ad": "Yeni engel penceresi",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/engeller'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    },
+    {
+     "js": "() => [...document.querySelectorAll('main button')].find(b => b.innerText.trim() === 'Engel ekle').click()"
+    },
+    {
+     "bekle": 700
+    }
+   ]
+  },
+  {
+   "ad": "Yeni proje penceresi",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/projeler'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    },
+    {
+     "js": "() => [...document.querySelectorAll('main button')].find(b => b.innerText.trim() === 'Proje ekle').click()"
+    },
+    {
+     "bekle": 700
+    }
+   ]
+  },
+  {
+   "ad": "Yeni ekip penceresi",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/ekipler'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    },
+    {
+     "js": "() => [...document.querySelectorAll('main button')].find(b => b.innerText.trim() === 'Ekip oluştur').click()"
+    },
+    {
+     "bekle": 700
+    }
+   ]
+  },
+  {
+   "ad": "Yeni iş penceresi",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/isler'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    },
+    {
+     "js": "() => [...document.querySelectorAll('main button')].find(b => b.innerText.trim() === 'Yeni iş').click()"
+    },
+    {
+     "bekle": 700
+    }
+   ]
+  },
+  {
+   "ad": "İş kartı",
+   "adimlar": [
+    {
+     "js": "() => { location.hash = '#/isler'; dispatchEvent(new PopStateEvent('popstate')) }"
+    },
+    {
+     "bekle": 600
+    },
+    {
+     "js": "() => document.querySelector('.ops-task-title, .task-title-cell').click()"
+    },
+    {
+     "bekle": 900
+    }
+   ]
+  }
+ ]
+}
