@@ -2,7 +2,7 @@ name: Tests and build
 on:
   pull_request:
   push:
-    branches-ignore: [main]
+    branches: [main]   # dal gönderimi PR koşusuyla aynı testi ikinci kez koşuyordu (22 Aralık 2026)
 # İş akışı yalnızca kodu okur; GITHUB_TOKEN'a yazma yetkisi verilmez.
 permissions:
   contents: read
