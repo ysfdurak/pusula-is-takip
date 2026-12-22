@@ -164,3 +164,7 @@
 .toast-undo{color:#fff;background:0 0;border:1px solid #ffffff80;border-radius:6px;min-height:28px;margin-left:4px;padding:4px 10px;font-weight:600}
 
 .log-list{max-height:340px;margin:0 0 14px;padding:0;list-style:none;overflow-y:auto}.log-list li{border-top:1px solid var(--line);gap:12px;padding:11px 0;font-size:12px;display:flex}.log-list time{color:#626e53;white-space:nowrap;flex-shrink:0;width:92px}.log-list span{min-width:0}.log-list strong{color:#5c6f4b;font-weight:600;display:block}.log-list small{color:#626e53;overflow-wrap:anywhere;margin-top:3px;display:block}
+/* Özet kutuları dar pencerede: "bugün tamamlanacak" kutusundan taşıyordu (hoyrat testi, 22 Aralık 2026) */
+.work-summary>button>span:nth-child(2){min-width:0}.work-summary small,.work-summary>button:first-child small{max-width:none;min-width:0;overflow-wrap:anywhere;hyphens:auto}
+/* Özet kutusundan süzülünce dördüncü sekme ("Bugün") dar telefonda sığmıyordu: sekmeler yana kayar */
+@media (width<=700px){.surface-toolbar>.work-tabs{scrollbar-width:none;overflow-x:auto}.surface-toolbar>.work-tabs>button{flex:none}}
