@@ -2,6 +2,8 @@
 
 ## Yayımlanmamış
 
+- **İngilizce arayüz:** sekme başlığı Türkçe kalıyordu ("İnternetsiz Tasarım Demosu"), çevrildi.
+
 ## 0.8.3 — 2026-12-22 — Güvenli yedek kılavuzu ve hızlı tasarım demosu
 - **Kurulum kılavuzu:** yedek ve geri yükleme adımları, uygulama çalışırken bozuk kopya üretmeyen yola geçti.
 - **Demo açılışı:** yazı tipi geç gelince demo şeridi ikinci kez çizilip telefonda LCP 4,5 saniyeye çıkabiliyordu; şerit artık yazı tipini bekleyip bir kez çiziliyor (yazı tipi 0,7 sn gecikince 4,5 → 2,3 sn, gecikmeyince 1,3 sn). İngilizce açılışta şerit bir an Türkçe görünüyordu; çevrilene kadar gizli kalıyor.
