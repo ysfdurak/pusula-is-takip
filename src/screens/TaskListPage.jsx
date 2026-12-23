@@ -53,6 +53,7 @@ export function TaskListPage() {
     requestStatusChange,
     canStatus,
     canManage,
+    canEdit,
     role,
     scopedTasks,
     searchQuery,
@@ -437,7 +438,7 @@ export function TaskListPage() {
                   </div>
                   <button
                     className={'date-cell ' + (isLate(task) ? 'late' : '')}
-                    onClick={() => (canWrite ? openModal('reschedule', task) : openTaskDetails(task.id))}
+                    onClick={() => (canEdit(task) ? openModal('reschedule', task) : openTaskDetails(task.id))}
                   >
                     <span>
                       {task.dueAt
@@ -489,6 +490,7 @@ export function TaskListPage() {
               onStatus={requestStatusChange}
               canStatus={canStatus}
               canManage={canManage}
+              canEdit={canEdit}
               onNew={(e) =>
                 openModal('task', {
                   status: e,

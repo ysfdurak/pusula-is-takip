@@ -84,6 +84,8 @@ export function ModalHost() {
     const prev = savedTask(item);
     return !prev || canManage(prev);
   };
+  // Zorunlu doğrulamayı ve ölçütünü işi yöneten değiştirir (24 Aralık 2026)
+  const approvalLocked = (item) => !!savedTask(item)?.requireApproval && !canManage(savedTask(item));
   // İşten açılan yeni engel o işin projesinde kalır (M11)
   const blockerLocked = modal.type === 'blocker' && !modal.item.id && !!modal.item.task;
   return (
@@ -1148,15 +1150,19 @@ export function ModalHost() {
                           ))}
                       </select>
                     </label>
-                    {textareaField('Kabul ölçütü', 'criteria', modal.item.criteria)}
+                    {textareaField('Kabul ölçütü', 'criteria', modal.item.criteria, false, approvalLocked(modal.item))}
                     <label className="check-label">
                       <input
                         name="requireApproval"
                         type="checkbox"
                         defaultChecked={modal.item.requireApproval}
+                        disabled={approvalLocked(modal.item)}
                       />
                       {' Kapanmadan önce doğrulama zorunlu olsun'}
                     </label>
+                    {approvalLocked(modal.item) && (
+                      <p className="form-footnote">Doğrulama zorunluluğunu ve kabul ölçütünü işi yöneten değiştirir.</p>
+                    )}
                     <label className="check-label">
                       <input name="verified" type="checkbox" defaultChecked={modal.item.verified} disabled={!verifyAllowed(modal.item)} />
                       {' Kabul ölçütünü doğruladım'}

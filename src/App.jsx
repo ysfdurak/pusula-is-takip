@@ -70,6 +70,7 @@ import {
   workloadPeople,
   canChangeStatus,
   canManageTask,
+  canEditTask,
   STATUS_DENIED,
 } from './shared/workspaceModel.js';
 // Açılışta gerekmeyen ekranlar ve pencereler ayrı parça (src/lib/sonraYukle.js); ilk ekran Benim panom / Ekip panosu (BoardsPage)
@@ -1449,7 +1450,7 @@ export function App({ demo = false, preview = false }) {
           criteria: r('criteria'),
           // Doğrulama kutusu kapalıysa (yetki yok) kayıtlı değer korunur; kapalı kutu formda hiç gönderilmez
           verified: formElement.querySelector('[name="verified"]')?.disabled ? member.verified : form.get('verified') === 'on',
-          requireApproval: form.get('requireApproval') === 'on',
+          requireApproval: formElement.querySelector('[name="requireApproval"]')?.disabled ? member.requireApproval : form.get('requireApproval') === 'on',
           depends: form.getAll('depends').map(String),
         };
         if (!Number.isInteger(a.estimatedMinutes) || a.estimatedMinutes < 0 || a.estimatedMinutes > MAX_ESTIMATED_MINUTES) {
@@ -1806,10 +1807,10 @@ export function App({ demo = false, preview = false }) {
       />
     </label>
   );
-  let textareaField = (e, t, description = '', r = false) => (
+  let textareaField = (e, t, description = '', r = false, readOnly = false) => (
     <label className="form-label">
       {e}
-      <textarea name={t} defaultValue={description} rows={3} required={r} maxLength={4e3} />
+      <textarea name={t} defaultValue={description} rows={3} required={r} readOnly={readOnly} maxLength={4e3} />
     </label>
   );
   let statusSelect = (task, t = false) => (
@@ -1921,6 +1922,7 @@ export function App({ demo = false, preview = false }) {
     requestStatusChange,
     canStatus: (task) => canChangeStatus(task, workspace, user, role),
     canManage: (task) => canManageTask(task, workspace, user, role),
+    canEdit: (task) => canWrite && canEditTask(task, workspace, user, role),
     role,
     saveAsTemplate,
     savePolicy,

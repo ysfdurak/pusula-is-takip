@@ -48,6 +48,7 @@ export function TaskDrawer() {
     avatarStack,
     busy,
     canWrite,
+    canEdit,
     changeAssignees,
     commentDraft,
     commentRequestId,
@@ -121,7 +122,7 @@ export function TaskDrawer() {
                 <CopyIcon size={16} />
               </button>
             )}
-            {canWrite && (
+            {canEdit(selectedTask) && (
               <button className="button small-button" onClick={() => openModal('task', selectedTask)}>
                 <PencilIcon size={14} />
                 {' Düzenle'}
@@ -226,7 +227,7 @@ export function TaskDrawer() {
             <div>
               <label>
                 {'Termin '}
-                {canWrite && (
+                {canEdit(selectedTask) && (
                   <button className="inline-revise" onClick={() => openModal('reschedule', selectedTask)}>
                     Revize et
                   </button>
@@ -305,7 +306,7 @@ export function TaskDrawer() {
                     type="checkbox"
                     aria-label={step.text}
                     checked={step.done}
-                    disabled={!canWrite || busy}
+                    disabled={!canEdit(selectedTask) || busy}
                     onChange={() => toggleChecklistItem(selectedTask, step.id)}
                   />
                   <span>
@@ -394,7 +395,7 @@ export function TaskDrawer() {
                     : 'Kabul ölçütü doğrulandı'
                   : 'Bu iş tamamlanmadan önce doğrulama bekliyor.'}
               </span>
-              {canWrite && !selectedTask.verified && (
+              {canEdit(selectedTask) && !selectedTask.verified && (
                 <button className="text-button" onClick={() => openModal('task', selectedTask)}>
                   İncele
                 </button>

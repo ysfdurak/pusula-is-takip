@@ -480,6 +480,32 @@ export function canManageTask(task, state, actor, role) {
   );
 }
 
+export const CONTENT_DENIED = 'Bu işin içeriğini (ad, termin, öncelik, adımlar…) yalnız sorumlusu ve işi yöneten değiştirebilir. Yorum yazabilirsin.';
+export const APPROVAL_DENIED = 'Doğrulama zorunluluğunu ve kabul ölçütünü yalnız işi yöneten değiştirebilir (ekip lideri, koordinatör ya da alan yöneticisi).';
+
+/**
+ * İşin içeriğini (ad, termin, öncelik, açıklama, kontrol adımları…) kim değiştirir (24 Aralık 2026 kullanıcı kararı):
+ * sorumlusu ve işi yöneten. Ekip arkadaşı işi görür ve yorum yazar; geciken işin terminini sorumlusundan habersiz
+ * ileri alamaz. Sorumlusu olmayan (havuzdaki) işi açan kişi de düzenler; üstlenen kişi aynı kayıtta düzenleyebilir.
+ */
+export function canEditTask(previous, state, actor, role, next = previous) {
+  return (
+    previous.assignees.includes(actor) ||
+    (!previous.assignees.length && (previous.createdBy === actor || next.assignees.includes(actor))) ||
+    canManageTask(previous, state, actor, role)
+  );
+}
+
+// İçerik sayılmayanlar: kendi yetki kuralı olan alanlar ve sunucunun yazdığı damgalar. Yeni eklenen alan
+// kendiliğinden korunur; serbest kalması isteniyorsa buraya yazılır.
+const OWN_RULE_FIELDS = new Set([
+  'status', 'assignees', 'assignee', 'kind', 'verified', 'verifiedBy', 'selfVerified', 'coordinator', 'teamId', 'relatedTeamIds', 'watchers',
+  'waitingReason', 'waitingNote', 'closedAt', 'startedAt', 'completedAt', 'revisionCount', 'dueRevisionCount', 'originalDueAt',
+  'createdBy', 'createdAt', 'createKey', 'recurrenceOf', 'recurrenceDay',
+]);
+const contentChanged = (previous, task) =>
+  Object.keys(task).some((key) => !OWN_RULE_FIELDS.has(key) && JSON.stringify(previous[key]) !== JSON.stringify(task[key]));
+
 /**
  * Kimi takipçi (izleyici) ekleyebilir (19 Aralık 2026 kullanıcı kararı B): işi yöneten herkesi ekler; yönetmeyen
  * yalnız işin ekiplerinden, kendisinin de bulunduğu ekipten birini (ve kendini) ekler. Takipçi işi görür, yani
@@ -595,6 +621,17 @@ export function assertPermittedChanges(current, proposed, actor, role, only = nu
     }
     if (previous && previous.verified !== task.verified && !canManageTask(previous, current, actor, role)) {
       throw Error(VERIFY_DENIED);
+    }
+    if (previous && previous !== task) {
+      if (!canEditTask(previous, current, actor, role, task) && contentChanged(previous, task)) throw Error(CONTENT_DENIED);
+      // Doğrulama kuralını kaldırmak da doğrulamaktır: işi yapan kutuyu kapatıp ikinci gözü atlayamaz (24 Aralık 2026)
+      if (
+        previous.requireApproval &&
+        (previous.requireApproval !== task.requireApproval || previous.criteria !== task.criteria) &&
+        !canManageTask(previous, current, actor, role)
+      ) {
+        throw Error(APPROVAL_DENIED);
+      }
     }
     // Ekip ve koordinatör de yönetimdir (Tur 2): üye kendini koordinatör yapıp sorumluyu değiştiriyor, ya da ekibi
     // kaldırıp işi lidere görünmez yapıyordu. İlgili ekip eklemek (üyesi olduğu ekip) serbest kalır, çıkarmak değil.

@@ -38,6 +38,7 @@ export function BoardsPage() {
     requestStatusChange,
     canStatus,
     canManage,
+    canEdit,
     searchQuery,
     setDashboardProject,
     setFocusSettings,
@@ -278,6 +279,7 @@ export function BoardsPage() {
               onStatus={requestStatusChange}
               canStatus={canStatus}
               canManage={canManage}
+              canEdit={canEdit}
               onNew={(e) =>
                 openModal('task', {
                   status: e,
