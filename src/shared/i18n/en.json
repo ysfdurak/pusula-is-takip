@@ -495,7 +495,7 @@
  "E-posta sırada": "Email queued",
  "E-posta tercihi": "Email preference",
  "E-posta tercihi kapalı": "Email preference off",
- "Halil bir gelişme paylaştı.": "Halil shared an update.",
+ "Halil bir gelişme paylaştı.": "Adam shared an update.",
  "Ek yok.": "No attachments.",
  "Eki": "Oct",
  "Ekibe yalnızca aktif kişiler eklenebilir.": "Only active people can be added to a team.",
@@ -1384,5 +1384,9 @@
  "Seçenekler: ": "Options: ",
  "Kişi bu çalışma alanında üye değil: ": "Person is not a member of this workspace: ",
  "Kendin için \"ben\" yaz.": "Use \"ben\" for yourself.",
- "Bu iş az önce açılmıştı; yeni iş açılmadı.": "This task was just created; no new task was created."
+ "Bu iş az önce açılmıştı; yeni iş açılmadı.": "This task was just created; no new task was created.",
+ "Nihat Bozkurt": "Mark Wilson",
+ "Ozan Kılınç": "Jason Reed",
+ "Sevgi Kara": "Emma Hughes",
+ "Halil Ekinci": "Adam Scott"
 }

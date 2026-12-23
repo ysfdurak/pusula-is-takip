@@ -18,3 +18,13 @@ test('örnek ekip evrenin Gebze kişileri', () => {
   const ornek = createSampleData(Date.parse('2026-12-18T09:00:00Z'));
   assert.equal(ornek.workspaces[0].name, evren.depolar.find((d) => d.kod === 'GBZ').ad);
 });
+
+// İngilizce örnek alanda kişi adları da İngilizcedir (kullanıcı kararı, 23 Aralık 2026).
+test('İngilizce örnek veride Türkçe kişi adı kalmaz', async () => {
+  const { translateSample } = await import('../../server/i18n.js');
+  const { createSampleData, DEMO_USERS: kisiler } = await import('../../src/shared/sampleData.js');
+  const { default: e } = await import('../../src/shared/evren/evren.json', { with: { type: 'json' } });
+  const metin = JSON.stringify(translateSample('en', createSampleData()));
+  assert.deepEqual(e.kisiler.map((k) => k.ad).filter((ad) => metin.includes(ad)), []);
+  for (const k of kisiler) assert.ok(metin.includes(e.kisiler.find((x) => x.ad === k.name).ad_en), k.name);
+});
