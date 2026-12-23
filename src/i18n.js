@@ -22,6 +22,8 @@ export const LANG = typeof document === 'undefined' ? 'tr' : pick();
 // dosyanın içindedir. Web derlemesinde index.html İngilizce açılışta bu parçayı önden ister (vite.config.js, pusula-dil-onyukle).
 const D = LANG === 'en' ? (await import('./shared/i18n/en.json')).default : null;
 if (typeof document !== 'undefined') document.documentElement.lang = LANG;
+// Sekme başlığı index.html'de Türkçedir; İngilizce arayüzde Türkçe kalıyordu (23 Aralık 2026).
+if (typeof document !== 'undefined' && LANG === 'en') document.title = 'Pusula — ' + (/Tasarım Demosu/.test(document.title) ? 'Offline design demo' : /Önizleme/.test(document.title) ? 'Pilot preview' : 'Pilot');
 
 /** Sabit metin */
 export const __t = (s) => (D && Object.prototype.hasOwnProperty.call(D, s) ? D[s] : s);
