@@ -17,6 +17,10 @@ import { summaryText } from '../src/shared/board.js';
 import { EN } from './i18n.js';
 import { translateText, translateDeep } from '../src/shared/i18n/translate.js';
 
+// Katı girdi: tanınmayan alan sessizce atılmaz, geçerli alanlarla birlikte söylenir. Yanlış yazılan ayar yok sayılınca
+// araç başka bir işi yapıp başarılı görünüyordu (MCP turu, 24 Aralık 2026; ilk kez Teşvik'te görüldü, TSV-01).
+const kati = (sekil) => z.strictObject(sekil, { error: (i) => (i.code === 'unrecognized_keys' ? `Tanınmayan alan / unknown field: ${i.keys.join(', ')}. Geçerli alanlar / valid fields: ${Object.keys(sekil).join(', ') || '-'}` : undefined) });
+
 /** "Benim panom" MCP App'inin adresi: araç bu adresi gösterir, host sayfayı buradan okur. */
 export const BOARD_URI = 'ui://pusula/panom.html';
 
@@ -192,7 +196,7 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
     for (const [name, title, description, inputSchema, annotations, run] of TOOLS) {
       if (readOnly && WRITE_TOOL_NAMES.has(name)) continue;
       // SDK 2: girdi şeması ham alan nesnesi değil, z.object(...) olmalı.
-      server.registerTool(name, { title, description, inputSchema: z.object({ ...inputSchema, dil: lang }), annotations }, async (args) => {
+      server.registerTool(name, { title, description, inputSchema: kati({ ...inputSchema, dil: lang }), annotations }, async (args) => {
         const dil = dilOf(args);
         try {
           const result = toLang(dil, run(commands, actor, args));
@@ -230,7 +234,7 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
         title: 'Show my board',
         description:
           'Shows the user\'s Pusula board interactively: overdue tasks and tasks due today and this week; for team managers, team tasks waiting for an assignee. The user can start and complete tasks from the board. Use it for requests like "show my board" or "let\'s look at my tasks"; if only information is needed, gundemim is enough.',
-        inputSchema: z.object({ calismaAlani: ws, dil: lang }),
+        inputSchema: kati({ calismaAlani: ws, dil: lang }),
         annotations: READ,
         // ext-apps 2.2 entrypoints: kullanıcı panoyu sohbet açmadan host'un kendi menüsünden (global) ya da bir sohbetin
         // içinden (thread) açabilir. Host aracı `{}` ile çağırır; bu yüzden çalışma alanı verilmeden de sonuç döner.
@@ -295,7 +299,7 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
           title: 'Send feedback about Pusula',
           description:
             "Sends the user's feedback about Pusula to its developer. Use only when the user explicitly wants to give feedback, in their own words; add no comments of your own. The user's e-mail is shared only if they ask to be contacted (iletisim: true).",
-          inputSchema: z.object({
+          inputSchema: kati({
             metin: z.string().max(2000).describe("The user's own words"),
             puan: z.number().int().min(1).max(5).optional().describe('Rating 1-5, if the user gave one'),
             iletisim: z.boolean().optional().describe('true if the user wants a reply by e-mail'),
@@ -314,7 +318,7 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
           title: 'Usage statistics (admin)',
           description:
             'Pusula administrators only: usage summary of the visitor demo workspaces: how many people tried it, how many came back, which features they used on the web and through Claude, the funnel and feedback (rating and text).',
-          inputSchema: z.object({ dil: lang }),
+          inputSchema: kati({ dil: lang }),
           annotations: READ,
         },
         async (args) => reply(() => stats(), args),

@@ -2,6 +2,7 @@
 
 ## Yayımlanmamış
 
+- **MCP: yanlış alan reddedilir:** tanınmayan alan (ör. `termin` yerine `tarih`) sessizce yok sayılmıyor; araç hata ve geçerli alanların listesini döndürüyor.
 - **İngilizce arayüz:** sekme başlığı Türkçe kalıyordu ("İnternetsiz Tasarım Demosu"), çevrildi.
 
 ## 0.8.3 — 2026-12-22 — Güvenli yedek kılavuzu ve hızlı tasarım demosu
