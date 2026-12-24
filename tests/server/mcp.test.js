@@ -92,6 +92,8 @@ test('MCP App: panom aracı arayüz kaynağına işaret eder; kaynak HTML döner
   assert.equal(contents[0].mimeType, 'text/html;profile=mcp-app');
   assert.match(contents[0].text, /<!doctype html>/i);
   assert.deepEqual(contents[0]._meta.ui.csp, { connectDomains: [], resourceDomains: [] });
+  // Tanınmayan alan her araçta reddedilir ve söylenir (MCP turu, 24 Aralık 2026)
+  for (const { name } of (await admin.listTools()).tools) { const y = await admin.callTool({ name, arguments: { boyle_bir_alan_yok: 1 } }); assert.ok(y.isError && /boyle_bir_alan_yok/.test(y.content[0].text), name); }
   const result = await admin.callTool({ name: 'panom', arguments: {} });
   assert.equal(result.structuredContent.kullanici, ADMIN);
   assert.ok(result.structuredContent.calismaAlani);
