@@ -45,3 +45,15 @@ test('Kararlar en yeniden eskiye sıralanır; portföy verisinde de (M50)', asyn
   const dates = decisionsNewestFirst(decisions).map((d) => d.date);
   assert.deepEqual(dates, [...dates].sort().reverse());
 });
+
+test('Bugün boşsa sıradaki açık iş söylenir: en yakın termin, termin yoksa en son (PUS-04)', async () => {
+  const { nextOpenTask } = await import('../../src/lib/taskViews.js');
+  const is = (id, o = {}) => ({ id, title: id, status: 'todo', dueAt: '', date: '', createdAt: '2026-12-01T00:00:00Z', ...o });
+  const gec = is('gec', { dueAt: '2026-12-29T09:00:00Z' });
+  const yakin = is('yakin', { date: '2026-12-25' });
+  const terminsiz = is('terminsiz');
+  const bitti = is('bitti', { status: 'done', date: '2026-12-24' });
+  assert.deepEqual(nextOpenTask([terminsiz, gec, bitti, yakin]), { task: yakin, count: 3 });
+  assert.deepEqual(nextOpenTask([terminsiz]), { task: terminsiz, count: 1 });
+  assert.equal(nextOpenTask([bitti]), null);
+});

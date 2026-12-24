@@ -279,6 +279,17 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
     if (body.action === 'policy' || body.action === 'archive_days') return `${body.id} · ${body.action === 'archive_days' ? body.days : ''}`;
     return body.action === 'detach' ? body.file : body.reason || body.name || '';
   }
+  /**
+   * Kişinin erişimi kapanınca ya da yeniden açılınca eski oturumu ve Claude bağlantıları silinir (PUS-03): yalnız
+   * "istek gelirse sil" yetmiyordu, arada istek yapmayan kişi yeniden açılınca eski çerezi canlanıyordu.
+   * Başka alanda üyeliği süren kişinin erişimi değişmediği için oturumu kapanmaz.
+   */
+  function closeAccess(email) {
+    store.sessions.deleteForEmail(email);
+    const n = oauth?.revokeForEmail(email) || 0;
+    if (n) store.audit(email, 'oauth_revoke', `erişim değişti · ${n} bağlantı`);
+  }
+  const hasAccess = (email) => admins.has(email) || isMember(email);
   const isMember = (email) => Object.values(store.load().members).some((list) => list.some((m) => m.email === email && m.active));
 
   /**
@@ -691,7 +702,10 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
           ? store.load().members[body.id]?.find((m) => m.email === String(body.email || '').trim().toLowerCase())
           : null;
         const before = found ? { role: found.role, active: found.active } : null;
+        const target = body.action === 'member' ? String(body.email || '').trim().toLowerCase() : '';
+        const hadAccess = target && hasAccess(target);
         const result = service.post(email, body);
+        if (target && hadAccess !== hasAccess(target)) closeAccess(target);
         // Ölçüm: kaydın ürettiği yeni geçmiş kayıtlarının türü (oluşturma, durum, düzenleme, engel); içerik yazılmaz
         if (body.action === 'save' || body.action === 'patch') {
           for (const kind of store.history.takeActivityKinds()) analytics.track(email, 'is:' + kind);

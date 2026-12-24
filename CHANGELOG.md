@@ -2,6 +2,9 @@
 
 ## Yayımlanmamış
 
+- **Pasife alınan kişinin oturumu hemen kapanır:** kişinin son erişimi kapanınca açık oturumu, bekleyen izinleri ve Claude bağlantıları o anda silinir. Eskiden arada istek yapmayan kişi yeniden etkinleştirilince eski çerezi (kaybolan telefondaki oturum) yeniden çalışıyordu. Başka alanda üyeliği süren kişinin oturumu kapanmaz.
+- **Boş "Bugün" ekranı sıradaki işi söyler:** bugüne işi olmayan ama açık işi olan kişi "Bugün için iş yok. Sıradaki: … · 25 Ara" görür; işin adına basınca ayrıntı açılır.
+- **Belgeler:** README'de MCP yanıtlarının İngilizce de olabildiği yazıyor; Docker imaj etiketi `package.json` sürümüyle aynı ve `tests/unit/surumEtiketi.test.js` ayrışmayı yakalıyor.
 - **MCP: yanlış alan reddedilir:** tanınmayan alan (ör. `termin` yerine `tarih`) sessizce yok sayılmıyor; araç hata ve geçerli alanların listesini döndürüyor.
 - **İngilizce arayüz:** sekme başlığı Türkçe kalıyordu ("İnternetsiz Tasarım Demosu"), çevrildi.
 

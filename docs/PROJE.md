@@ -19,6 +19,7 @@ Projenin merkez belgesi. Ayrıntılı belgeler `docs/` altında; burada tekrar e
 | 5.4 Yük testi ve satır düzeni | | | |
 | 5.5 İki dil: derleme eklentisi ve MCP `dil` | | | |
 | 5.6 Bağlantının kapsamı: alan ve yalnız okuma | | | |
+| 5.8 Erişim kapanınca ne kapanır | | | |
 | 7. Testler | | | |
 
 ## 1. Bir bakışta
@@ -31,7 +32,7 @@ Projenin merkez belgesi. Ayrıntılı belgeler `docs/` altında; burada tekrar e
 | **Canlı** | https://pusula.ysfdurak.com/ ("Örnek veriyle dene" ile girişsiz 24 saatlik demo alanı ya da Google ile giriş; İngilizce: `?lang=en`) |
 | **Depo** | https://github.com/ysfdurak/pusula-is-takip |
 | **Sürüm** | 0.8.3 (0.8.0: MCP, ölçek ve bağlantı kapsamı; 0.8.1: Node.js 26.15.1 güvenlik imajı; 0.8.2: MCP App giriş noktası ve görünüm durumu; 0.8.3: kurulum kılavuzunda güvenli yedek; bkz. CHANGELOG) |
-| **Boyut** | ~7.800 satır (arayüz kabuğu, sunucu, ortak çekirdek); 20 bileşen; 126 birim/sunucu testi + tarayıcı testleri |
+| **Boyut** | ~17.500 satır (arayüz, sunucu, ortak çekirdek; `src/fonts` ve testler hariç); 20 bileşen, 9 ekran; 210 birim ve sunucu testi + tarayıcı testleri |
 | **Durum** | Portföyde canlı; 1000 eş zamanlı kişi yük testinden hatasız geçti; gerçek ekiple pilot yok |
 
 ## 2. Sorun ve senin kararların
@@ -178,12 +179,12 @@ export function applyPatch(current, patch) {      // sunucuda: base hâlâ günc
 
    Tarayıcıda 1500 işlik alanda yönetici panosu 12 sn → 1 sn, İş listesi 42 sn → 0,5 sn.
 5. **Yanlış / doğru:** "Bütün belgeyi oku-değiştir-yaz" küçük ölçekte basittir; ölçekte her işlemin maliyeti veri büyüdükçe büyür. Satır düzeninde maliyet değişen veriyle orantılıdır. "Her şeyi bellekte tut" hızlı başlar ama bellek geçmişle büyür; sık okunan bellekte, seyrek okunan tabloda.
-6. **Kendin dene:** `node tools/yuk-testi/tohum.mjs ./tmp/yuk-3ay 1000 90 4` ve `bash tools/yuk-testi/kademeli.sh tmp/yuk-3ay tmp/sonuc "100 250 500 1000" 2m 8m` (k6 gerekir). Her gece 02:43'te Actions 1000 kişi kademesini kullanıcı gibi deneyen ajanla birlikte koşar.
+6. **Kendin dene:** `node tools/yuk-testi/tohum.mjs ./tmp/yuk-3ay 1000 90 4` ve `bash tools/yuk-testi/kademeli.sh tmp/yuk-3ay tmp/sonuc "100 250 500 1000" 2m 8m` (k6 gerekir). Her gece 00:43'te Actions 1000 kişi kademesini kullanıcı gibi deneyen ajanla birlikte koşar.
 7. **Kontrol:** Node'un bellek dersi neydi? <details><summary>Cevap</summary>Node varsayılan olarak kabın belleğinin yarısını yığın kullanır; 3 aylık veride test sunucusu açılırken çöktü. `--max-old-space-size` kabın %75'ine ayarlandı.</details>
 
 ### 5.5 İki dil: derleme eklentisi ve MCP `dil`
 
-1. **Neden var:** Web arayüzü ~1.170 Türkçe metin; kaynağı Türkçe bırakıp İngilizce eklemek istendi. Claude bağlayıcı dizini incelemesi de İngilizce yapılıyor.
+1. **Neden var:** Web arayüzü ~1.400 Türkçe metin; kaynağı Türkçe bırakıp İngilizce eklemek istendi. Claude bağlayıcı dizini incelemesi de İngilizce yapılıyor.
 2. **Kavram:** Web'de çeviri **derleme anında**: Vite eklentisi (`ceviri/vite-ceviri.js`) sözlükte karşılığı olan her Türkçe metni dile göre seçen çağrıya çevirir (`"Yeni iş"` → `__t("Yeni iş")`, `` `${n} iş seçildi` `` → `__tt("{0} iş seçildi", n)`). Sözlük: `src/shared/i18n/en.json`. MCP'de her araca isteğe bağlı `dil` (`tr`/`en`) girdisi; varsayılan bağlantı adresindeki `?lang=en`, yoksa demo alanının dili.
 3. **İçeride ne oluyor:** Dil sırası: adres `?lang=` → `pusula_dil` çerezi → Türkçe. Sunucu aynı sözlükle giriş/hata sayfalarını çevirir. İngilizcede "1 tasks" olmasın diye `PLURAL` tablosu ve `__tn`.
 4. **Karar ve sonucu:** Araç ve alan **adları** değişmedi (mevcut bağlantılar bozulmasın); İngilizce `title` ve açıklamalar eklendi. Kişi adları ve kullanıcı içeriği çevrilmez.
@@ -211,6 +212,25 @@ export function applyPatch(current, patch) {      // sunucuda: base hâlâ günc
 6. **Kendin dene:** `npm run start:dev` → Ekipler'den bir üye ekle, rolünü Görüntüleyici yap ve pasifleştir → Ayarlar → Yetki geçmişi: "Ekip üyesi → Görüntüleyici (pasif)". Üye olarak gir, ekip seçmeden iş aç; başka üye o işi görmez.
 7. **Kontrol:** Ekipsiz iş kuralını değiştirince e-posta özetini ayrıca düzeltmek gerekti mi? <details><summary>Cevap</summary>Hayır. Özet de `canAccessTask` kullanıyor; kural tek yerde olduğu için bütün yollar birlikte değişti.</details>
 
+### 5.8 Erişim kapanınca ne kapanır: oturum ve Claude bağlantısı
+
+1. **Neden var:** Yönetici bir kişiyi pasife aldığında "artık giremez" sanır. 24 Aralık 2026'ya kadar bu yarı doğruydu: açık oturum, ancak kişi *pasifken* bir istek yaparsa siliniyordu. Kaybolan telefon kapalıysa hiç istek gelmez; kişi yeniden etkinleştirilince telefondaki eski çerez yeniden çalışıyordu.
+2. **Kavram:** *Tembel iptal* (ilk istekte denetle, geçersizse sil) ile *anında iptal* (karar verildiği an sil). Depo benzetmesi: işten ayrılanın kartını "bir daha turnikeye gelirse alırız" demek yerine kartı o gün sistemden kapatmak.
+3. **İçeride ne oluyor:** `server/app.js`, üye kaydından önce ve sonra kişinin erişimi var mı diye bakar; cevap değiştiyse eski oturumları ve Claude izinlerini siler:
+
+```js
+const target = body.action === 'member' ? String(body.email || '').trim().toLowerCase() : '';
+const hadAccess = target && hasAccess(target);
+const result = service.post(email, body);
+if (target && hadAccess !== hasAccess(target)) closeAccess(target);
+```
+
+   `closeAccess` iki yere gider: `store.sessions.deleteForEmail` (tarayıcı oturumları) ve `oauth.revokeForEmail` (`server/oauth.js`: bekleyen izin ekranı, tek kullanımlık kod, erişim ve yenileme anahtarları, izin kaydı). Kapanan Claude bağlantısı denetim kaydına `oauth_revoke` olarak düşer.
+4. **Karar ve sonucu:** Ölçü "bu alanda pasif mi" değil "hiçbir yerde erişimi kaldı mı". İki alanda üye olan kişi birinden çıkarılınca oturumu sürer; zaten çıkarıldığı alanı göremez. Bedeli: yalnız bir alandan çıkarılan kişinin kayıp telefonu bu yolla kapanmaz, kişinin kendisi oturumunu kapatmalıdır.
+5. **Yanlış / doğru:** Yanlış: yalnız "pasifken 401 dönüyor mu" diye test etmek (eski kod bunu geçiyordu). Doğru: arada hiç istek yapmadan pasif → etkin yapıp eski çerezi denemek (`tests/server/server.test.js`, `tests/server/oauth.test.js`, "PUS-03").
+6. **Kendin dene:** `node --disable-warning=ExperimentalWarning --test tests/server/server.test.js`. `closeAccess` çağrısını silersen PUS-03 testleri "expected 401, actual 200" ile düşer.
+7. **Kontrol:** Kişinin yalnız adı ya da rolü değişince oturumu kapanır mı? <details><summary>Cevap</summary>Hayır. Erişim durumu değişmediği için `closeAccess` çağrılmaz; yeni rol zaten sonraki istekte geçerlidir.</details>
+
 ### 5a. "Şunu değiştirmek istersem" haritası
 
 | Değişiklik | Dokunulacak yerler |
@@ -219,6 +239,8 @@ export function applyPatch(current, patch) {      // sunucuda: base hâlâ günc
 | Yeni MCP aracı | `taskCommands.js` (komut) → `server/mcp.js` (araç, `title`, ek açıklamalar, `dil`) → `tests/server/mcp.test.js` → MCP.md tablosu |
 | Yeni ekran | `src/components/` → `App.jsx` → `en.json` → kullanıcı gözüyle inceleme (390/1350 px) → duman testi |
 | Bildirim kuralı | `notificationRules.js` → test |
+| "Bugün" boşken gösterilen sıradaki iş | `src/lib/taskViews.js` (`nextOpenTask`) → `src/components/FocusQueue.jsx` → `en.json` → `tests/unit/isFormu.test.js`, `tests/e2e/pilot.mjs` |
+| Sürüm artışı | `package.json`, `package-lock.json`, `server.json`, `docker-compose.yml` ve `Dockerfile` etiketi (`tests/unit/surumEtiketi.test.js` ayrışmayı yakalar), `DURUM.md`, `CHANGELOG.md` |
 
 ## 6. Sunucu ve yayın
 
@@ -237,11 +259,11 @@ Gizli değerler (OAuth istemci sırrı, oturum anahtarı) `.env`'de, depoda yok.
 
 | Katman | Komut |
 |---|---|
-| Birim + sunucu | `npm test` (119 test: kurallar, yetki matrisi, MCP, OAuth, demo, ölçüm, sayfa, SEO) |
+| Birim + sunucu | `npm test` (24 Aralık 2026'da 210 test: kurallar, yetki matrisi, MCP, OAuth, demo, ölçüm, sayfa, SEO) |
 | Statik | `python tests/check_static.py` (JWKS imza doğrulama, yetki matrisi) |
 | Tarayıcı | `tests/e2e/` duman, pilot, önizleme, MCP App |
 | Kullanıcı gibi ajan | `npm run test:ajan` (6 persona; kritik/yüksek bulguda 1 ile çıkar) |
-| Yük | `.github/workflows/yuk-testi.yml` (gece 02:43, 1000 kişi + ajan) |
+| Yük | `.github/workflows/yuk-testi.yml` (gece 00:43, 1000 kişi + ajan) |
 | Erişilebilirlik | axe: demo alanında 10 ekran masaüstü + telefon 0 ihlal |
 
 **Örneklem testi (7 Aralık 2026):**
@@ -354,12 +376,15 @@ Kısa kart: [MULAKAT.md](MULAKAT.md). Ek olarak:
 | Claude'u yalnız bir alanla ya da yalnız okumayla sınırlayabilir miyim? | Evet (10 Aralık 2026): izin ekranında alan seçimi ve "Yalnız okuma"; kapsam Bağlı uygulamalar sayfasında görünür. Değiştirmek için bağlantıyı kaldırıp yeniden kur. |
 | MCP yanıtları İngilizce olabiliyor mu? | Evet (7 Aralık 2026): `dil: en`, bağlantı adresinde `?lang=en` ya da demo alanının dili. |
 | `/mcp` 401 dönüyor, sorun mu? | Hayır; anahtarsız istek reddedilir, doğru davranış. Sağlık adresi `/healthz`. |
+| Pasife aldığım kişinin telefonundaki oturum ne olur? | Kişinin hiçbir alanda erişimi kalmadıysa o anda silinir, Claude bağlantısı da kapanır; yeniden etkinleştirince yeniden giriş yapması gerekir (5.8). |
+| Bugün ekranım boş, işim yok mu? | Boş ekran "Sıradaki: …" satırında en yakın terminli açık işini gösterir; satır yoksa açık işin yoktur. |
 | Kapanan işler siliniyor mu? | Hayır, arşivlenir; aranır, raporda sayılır, yeniden açılır. |
 
 ## 14. Değişiklik günlüğü
 
 | Tarih | Değişiklik |
 |---|---|
+| 2026-12-24 | 5.8 eklendi: erişim kapanınca oturum ve Claude bağlantısı anında kapanır (PUS-03). Boş "Bugün" ekranı sıradaki işi söyler (PUS-04). README'deki MCP dili ve imaj etiketi düzeltildi (PUS-06). Test, satır ve metin sayıları yeniden sayıldı. |
 | 2026-12-22 | Ortak çatının tarih, arama, arayüz ve MCP parçaları bağlandı. Günlük olay bütçesi artık Türkiye gününe göre sıfırlanır (önce UTC'ye göre 03.00'te sıfırlanıyordu); ekip araması ve tutanak ad eşleştirmesi I/ı farkına takılmaz. |
 | 2026-12-18 | 5.7 eklendi: yetki tablosu (ekipsiz iş kişiye özel) ve yetki geçmişi ekranı. |
 | 2026-12-10 | 5.6 eklendi: MCP bağlantısının kapsamı (çalışma alanı, yalnız okuma); sürüm 0.8.0. |

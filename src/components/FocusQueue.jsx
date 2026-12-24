@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRightIcon, CalendarDaysIcon, CheckIcon, FlagIcon, UserRoundIcon } from 'lucide-react';
 import { isTaskLate, lateText, shortDate } from '../shared/dateText.js';
+import { nextOpenTask } from '../lib/taskViews.js';
 import { taskObstacles } from '../shared/taskRules.js';
 import { WAITING_REASON_LABELS, taskTeamIds, teamName } from '../shared/workspaceModel.js';
 
@@ -19,10 +20,13 @@ export function FocusQueue({
   canStatus,
   onWait,
   mode,
+  pool = [],
   now = Date.now(),
 }) {
   // Uzun listede sayfa binlerce piksel uzuyordu (M52): ilk 10 iş, gerisi isteğe bağlı
   const [showAll, setShowAll] = useState(false);
+  // İşi olan kişi boş "Bugün" ekranında "işim yok" sanmasın: sıradaki iş söylenir (PUS-04)
+  const next = mode === 'today' && !tasks.length ? nextOpenTask(pool) : null;
   const obstaclesOf = (task) => (['done', 'cancelled'].includes(task.status) ? [] : taskObstacles(task, state));
   return (
     <section className="focus-queue">
@@ -49,8 +53,22 @@ export function FocusQueue({
       {!tasks.length && (
         <div className="empty-state light">
           <CheckIcon size={26} />
-          <h3>Bu görünümde iş yok.</h3>
-          <p>Diğer açık işlere statü panosundan ulaşabilirsin.</p>
+          <h3>{next ? 'Bugün için iş yok.' : 'Bu görünümde iş yok.'}</h3>
+          {next ? (
+            <>
+              <p>
+                {'Sıradaki: '}
+                <button className="text-button" onClick={() => onOpen(next.task.id)}>
+                  {next.task.title}
+                </button>
+                {' · '}
+                {next.task.dueAt || next.task.date ? shortDate(next.task.dueAt || next.task.date, { now }) : 'Termin yok'}
+              </p>
+              {next.count > 1 && <p>{`Toplam ${next.count} açık iş var; hepsi statü panosunda.`}</p>}
+            </>
+          ) : (
+            <p>Diğer açık işlere statü panosundan ulaşabilirsin.</p>
+          )}
         </div>
       )}
       <div className="focus-queue-list">

@@ -24,6 +24,14 @@ const isOpenTask = (task) => !['done', 'cancelled'].includes(task.status);
 const dueTimestamp = (task) =>
   task.dueAt ? Date.parse(task.dueAt) : task.date ? Date.parse(task.date + 'T23:59:59+03:00') : null;
 
+/** "Bugün" boşken gösterilecek sıradaki açık iş: en yakın termin, terminsizler sonda. Açık iş yoksa null (PUS-04). */
+export function nextOpenTask(tasks) {
+  const open = tasks
+    .filter(isOpenTask)
+    .sort((a, b) => (dueTimestamp(a) ?? 1 / 0) - (dueTimestamp(b) ?? 1 / 0));
+  return open.length ? { task: open[0], count: open.length } : null;
+}
+
 export const DEFAULT_FOCUS_SETTINGS = {
   focus: 'all',
   person: 'all',

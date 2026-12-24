@@ -508,3 +508,43 @@ test('silme izi (19 Ara kararı A): alan yöneticisinin sildiği iş başlığı
   assert.deepEqual(rows.map((r) => [r.email, r.detail]), [['deniz@sirket.test', 'task · Kişisel veri içeren kayıt']]);
   await s.close();
 });
+
+test('pasife alınan kişi yeniden etkinleştirilince eski oturumu canlanmaz (PUS-03)', async () => {
+  const s = await start();
+  const admin = (await s.login('deniz@sirket.test')).cookie;
+  const id = (await s.api(admin)).body.workspaces[0].id;
+  const uye = (email, active, originalEmail) => s.api(admin, { method: 'POST', body: { action: 'member', id, email, name: 'Dış', department: '', role: 'editor', active, originalEmail } });
+  await uye('dis@sirket.test', true, '');
+  const eski = (await s.login('dis@sirket.test')).cookie;
+  assert.equal((await s.api(eski)).status, 200);
+  // Kaybolan telefon: kişi arada hiç istek yapmadan pasife alınıp hemen açılır (eskiden oturum bu durumda silinmiyordu)
+  await uye('dis@sirket.test', false, 'dis@sirket.test');
+  await uye('dis@sirket.test', true, 'dis@sirket.test');
+  assert.equal((await s.api(eski)).status, 401, 'eski çerez geçersiz');
+  const yeni = (await s.login('dis@sirket.test')).cookie;
+  assert.equal((await s.api(yeni)).status, 200, 'yeniden giriş yapılabilir');
+  // Yalnız ad ya da rol düzeltmesi kimsenin oturumunu kapatmaz; yöneticininki de durur
+  await s.api(admin, { method: 'POST', body: { action: 'member', id, email: 'dis@sirket.test', name: 'Dış Ekip', department: 'Sevk', role: 'viewer', active: true, originalEmail: 'dis@sirket.test' } });
+  assert.equal((await s.api(yeni)).status, 200);
+  assert.equal((await s.api(admin)).status, 200);
+  await s.close();
+});
+
+test('iki alanda üye olan kişi birinde pasife alınınca öteki alandaki oturumu sürer (PUS-03)', async () => {
+  const s = await start();
+  const admin = (await s.login('deniz@sirket.test')).cookie;
+  const id = (await s.api(admin)).body.workspaces[0].id;
+  const ikinci = await s.api(admin, { method: 'POST', body: { action: 'create', name: 'İkinci Depo' } });
+  assert.equal(ikinci.status, 200, JSON.stringify(ikinci.body));
+  const id2 = (await s.api(admin)).body.workspaces.find((w) => w.id !== id).id;
+  const uye = (wsId, active, originalEmail) => s.api(admin, { method: 'POST', body: { action: 'member', id: wsId, email: 'ece@sirket.test', name: 'Ece', department: '', role: 'editor', active, originalEmail } });
+  await uye(id, true, '');
+  await uye(id2, true, '');
+  const ece = (await s.login('ece@sirket.test')).cookie;
+  await uye(id, false, 'ece@sirket.test');
+  assert.equal((await s.api(ece)).status, 200);
+  await uye(id2, false, 'ece@sirket.test');
+  await uye(id2, true, 'ece@sirket.test');
+  assert.equal((await s.api(ece)).status, 401, 'son üyeliği de kapanınca oturum silinir');
+  await s.close();
+});
