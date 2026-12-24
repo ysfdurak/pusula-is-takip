@@ -52,7 +52,7 @@ Operasyon ekiplerinde işler WhatsApp, e-posta ve Excel arasında dağılır. Ki
 | Bildirim | Uygulama içi bildirimler ve Jira benzeri Outlook e-postaları: atama, durum, tamamlama, yorum; hafta içi sabah özeti ([kurulum](docs/OUTLOOK_BILDIRIMLERI.md)) |
 | Veri | JSON dışa aktarma (üyeler, yorumlar ve geçmiş dahil), örnek verileri sıfırlama |
 | Claude (MCP) | 15 araç: 13 iş aracı (7 okuma, 6 yazma), sohbet içinde açılan pano ve geri bildirim (yöneticiye ayrıca kullanım istatistikleri); web arayüzüyle aynı kurallar ve yetkiler. Üye yönetimi, silme ve ekler bilerek yapay zekâya açılmadı. Bağlanırken kullanıcı bağlantıyı **seçtiği çalışma alanlarıyla** sınırlayabilir ve **yalnız okuma** verebilir ([aşağıda](#claude-bağlantısının-kapsamı), [docs/MCP.md](docs/MCP.md)) |
-| Dil | Türkçe ve İngilizce web arayüzü (`?lang=en`); MCP araçları ve e-postalar şimdilik Türkçe |
+| Dil | Türkçe ve İngilizce web arayüzü (`?lang=en`); MCP araçları da iki dilde yanıt verir (`dil: en` ya da bağlantı adresinde `?lang=en`); e-postalar şimdilik Türkçe |
 
 <p>
 <img src="docs/img/is-listesi-pano.png" width="49%" alt="Statü panosu">
@@ -128,7 +128,7 @@ Pilot sunucusu hazır: Microsoft hesabıyla giriş, SQLite veritabanı, Outlook 
 - [Yayın kontrol listesi](docs/YAYIN_KONTROL.md)
 - [Kullanıcı gibi deneyen ajan (npm run test:ajan)](docs/AJAN.md)
 
-## Proje durumu (Kasım 2026)
+## Proje durumu (Aralık 2026)
 
 **Portföy sürümü tamamlandı (0.8.3).** Sunucu sürümü pusula.ysfdurak.com'da Google girişi, ziyaretçi demo alanları ve Claude (MCP) bağlantısıyla çalışıyor. Açık iş, açık PR ve bilinen güvenlik açığı yok (`npm audit`: 0).
 
@@ -146,7 +146,7 @@ Pilot sunucusu hazır: Microsoft hesabıyla giriş, SQLite veritabanı, Outlook 
 - **Live:** https://pusula.ysfdurak.com/?lang=en — press **Try with sample data** (no account needed) to get your own workspace with a fictional warehouse team, deleted after 24 hours; sign in with Google to keep it for 7 days and connect Claude. Connect it to Claude at `https://pusula.ysfdurak.com/mcp`: 15 tools: 13 task tools (7 read, 6 write), a clickable “My board” inside the chat (MCP App) and feedback; administrators also get usage statistics. Member management, deletion and attachments are deliberately not exposed to AI. When connecting, you can limit the connection to the workspaces you choose and make it read-only; the Connected apps page shows each connection's scope.
 - **Serverless browser demos:** [sample data](https://ysfdurak.github.io/pusula-is-takip/?lang=en) and an [empty pilot preview](https://ysfdurak.github.io/pusula-is-takip/pilot-onizleme/?lang=en); data stays in your browser.
 - **Features:** personal and team boards, Kanban, quick add, templates, shared tasks, checklists, verification step, recurring tasks, attachments; the original deadline and every revision with its reason are kept; blockers with an owner; in-app and Outlook notifications with a morning digest.
-- **Language:** the web interface is in English and Turkish; MCP tools and e-mails are in Turkish for now.
+- **Language:** the web interface is in English and Turkish; MCP tools answer in English too (pass `dil: "en"`, or add `?lang=en` to the connection URL). E-mails are in Turkish for now.
 - **Stack:** React 19 + Vite, Node.js server with SQLite, Google or Microsoft sign-in, OAuth 2.1 for Claude, Docker and Caddy. One core serves both the web UI and the MCP server, so rules and permissions are the same.
 
 ## Lisans

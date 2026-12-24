@@ -1391,5 +1391,8 @@
  "Halil Ekinci": "Adam Scott",
  "Bu işin içeriğini (ad, termin, öncelik, adımlar…) yalnız sorumlusu ve işi yöneten değiştirebilir. Yorum yazabilirsin.": "Only the assignee and the person managing the task can change its content (name, due date, priority, steps…). You can add a comment.",
  "Doğrulama zorunluluğunu ve kabul ölçütünü yalnız işi yöneten değiştirebilir (ekip lideri, koordinatör ya da alan yöneticisi).": "Only the person managing the task (team lead, coordinator or workspace manager) can change the required verification and the acceptance criteria.",
- "Doğrulama zorunluluğunu ve kabul ölçütünü işi yöneten değiştirir.": "The person managing the task changes the required verification and the acceptance criteria."
+ "Doğrulama zorunluluğunu ve kabul ölçütünü işi yöneten değiştirir.": "The person managing the task changes the required verification and the acceptance criteria.",
+ "Bugün için iş yok.": "Nothing for today.",
+ "Sıradaki: ": "Next up: ",
+ "Toplam {0} açık iş var; hepsi statü panosunda.": "{0} open tasks in total; all of them are on the status board."
 }

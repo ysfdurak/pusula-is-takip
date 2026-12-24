@@ -8,7 +8,7 @@ Bu belge, Pusula'yı şirket içinde 5–50 kişilik bir pilot için kurmak iste
 
 | Parça | Açıklama |
 |---|---|
-| Uygulama | Tek bir Node.js 22 süreci (Docker imajı). Arayüzü, API'yi ve girişi sunar |
+| Uygulama | Tek bir Node.js süreci (Docker imajı Node.js 26 ile gelir). Arayüzü, API'yi ve girişi sunar |
 | Veritabanı | Aynı sunucuda SQLite dosyası (`/data/pusula.db`); ayrı veritabanı sunucusu gerekmez |
 | Giriş | Microsoft Entra ID (şirket hesabı, tek oturum açma) |
 | E-posta | İsteğe bağlı: Outlook / Microsoft Graph ([OUTLOOK_BILDIRIMLERI.md](OUTLOOK_BILDIRIMLERI.md)) |

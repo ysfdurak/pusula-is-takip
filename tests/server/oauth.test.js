@@ -234,6 +234,30 @@ test('Pusula\'dan çıkarılan kişinin anahtarı çalışmaz', async () => {
   assert.equal(r.status, 403);
 });
 
+test('pasife alınıp yeniden açılan kişinin eski Claude bağlantısı canlanmaz (PUS-03)', async () => {
+  const { base, login, app } = await start();
+  const ws = app.service.get(ADMIN, '').workspaces[0].id;
+  app.service.post(ADMIN, { action: 'member', id: ws, email: ECE, name: 'Ece', department: '', role: 'editor', active: true, originalEmail: '' });
+  const reg = await (await fetch(base + '/oauth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: 'X', redirect_uris: [CALLBACK] }) })).json();
+  const verifier = 'v'.repeat(50);
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const url = `${base}/oauth/authorize?` + new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: CALLBACK, code_challenge: challenge, code_challenge_method: 'S256' });
+  const { location } = await consent(base, await login(ECE), url);
+  const tokens = await (await fetch(base + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'authorization_code', code: location.searchParams.get('code'), client_id: reg.client_id, redirect_uri: CALLBACK, code_verifier: verifier }) })).json();
+  const admin = await login(ADMIN);
+  const uye = (active) => fetch(base + '/api/workspace', { method: 'POST', headers: { Cookie: admin, Origin: base, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'member', id: ws, email: ECE, name: 'Ece', department: '', role: 'editor', active, originalEmail: ECE }) });
+  assert.equal((await uye(false)).status, 200);
+  assert.equal((await uye(true)).status, 200);
+  const r = await fetch(base + '/mcp', { method: 'POST', headers: { Authorization: `Bearer ${tokens.access_token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
+  assert.equal(r.status, 401);
+  const yenile = await (await fetch(base + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: reg.client_id }) })).json();
+  assert.equal(yenile.error, 'invalid_grant');
+});
+
 test('istemci kaydı sınırı kalıcı olarak doldurulamaz: kullanılmamış eski kayıtlar silinir', async () => {
   const { base, store } = await start();
   const reg = () => fetch(base + '/oauth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' }) });

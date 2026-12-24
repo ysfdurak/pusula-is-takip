@@ -305,6 +305,7 @@ export function BoardsPage() {
             canStatus={canStatus}
             onWait={(e) => openModal('waiting', e)}
             mode={focusView}
+            pool={focusPool}
             now={now}
           />
         )}

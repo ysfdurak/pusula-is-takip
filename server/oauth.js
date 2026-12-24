@@ -404,6 +404,17 @@ ${spaceList}
     return oauthError(res, 400, 'unsupported_grant_type', 'Desteklenen: authorization_code, refresh_token.');
   }
 
+  /** Kişinin bütün Claude bağlantıları kapanır (bekleyen izin ekranı ve kod dahil). Kapanan bağlantı sayısını döner. */
+  function revokeForEmail(email) {
+    const grants = db.prepare('SELECT DISTINCT grant_id FROM oauth_tokens WHERE email = ?').all(email);
+    db.prepare('DELETE FROM oauth_pending WHERE email = ?').run(email);
+    db.prepare('DELETE FROM oauth_codes WHERE email = ?').run(email);
+    db.prepare('DELETE FROM oauth_tokens WHERE email = ?').run(email);
+    for (const { grant_id: grant } of grants) db.prepare('DELETE FROM oauth_usage WHERE grant_id = ?').run(grant);
+    db.prepare('DELETE FROM oauth_grants WHERE email = ?').run(email);
+    return grants.length;
+  }
+
   /** Bağlı uygulamalar: kullanıcı kendi bağlantılarını görür ve kaldırır. */
   async function connections(req, res) {
     const user = session(req);
@@ -511,5 +522,5 @@ ${scopeLine(g)}
     return false;
   }
 
-  return { handle, verifyAccessToken, recordUse, purge, resource, resourceMetadataUrl };
+  return { handle, revokeForEmail, verifyAccessToken, recordUse, purge, resource, resourceMetadataUrl };
 }

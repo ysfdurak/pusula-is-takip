@@ -207,7 +207,8 @@ test('girişsiz demo: yalnız POST ve yalnız bu siteden; şirket kurulumunda ve
 
 test('girişsiz demo: IP başına günlük sınır ve toplam sınır; Google ile girene yer kalır', async () => {
   const { base, login } = await start({ DEMO_GUEST_PER_IP: '2', DEMO_GUEST_MAX: '3', DEMO_MAX_SANDBOXES: '4' });
-  const ip = (x) => ({ 'CF-Connecting-IP': x });
+  // Adres ters vekilin (Caddy) yazdığı X-Forwarded-For'dan okunur; ziyaretçinin kendi yazdığı CF-Connecting-IP sayılmaz
+  const ip = (x) => ({ 'X-Forwarded-For': x, 'CF-Connecting-IP': `198.51.100.${Math.floor(Math.random() * 250)}` });
   assert.equal((await openGuest(base, ip('203.0.113.1'))).status, 302);
   assert.equal((await openGuest(base, ip('203.0.113.1'))).status, 302);
   const limited = await openGuest(base, ip('203.0.113.1'));
@@ -301,4 +302,12 @@ test('DEMO_DATASET=portfoy iken misafir kurgusal depo ekibini kendi dilinde gör
     assert.equal(page.history.items.length, 1, 'yorumlar sunucudan da dışa aktarılır');
   }
   await close();
+});
+
+test('girişsiz demo: aynı IPv6 bağlantısı adres değiştirerek günlük sınırı aşamaz (DIY-02)', async () => {
+  const { base } = await start({ DEMO_GUEST_PER_IP: '1' });
+  const ip = (x) => ({ 'X-Forwarded-For': x });
+  assert.equal((await openGuest(base, ip('2a02:1:2:3::1'))).status, 302);
+  assert.equal((await openGuest(base, ip('2a02:1:2:3:ffff::99'))).status, 429, 'aynı /64 bloğu tek bağlantı sayılır');
+  assert.equal((await openGuest(base, ip('2a02:1:2:4::1'))).status, 302, 'başka bağlantı etkilenmez');
 });

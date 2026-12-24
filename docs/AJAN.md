@@ -108,7 +108,7 @@ Süre: ~2 dakika (zayıf bağlantı personası otomatik yenilemeyi görmek için
 
 ## Gece koşusu: yük altında ajan
 
-`yuk-testi` iş akışı ([`.github/workflows/yuk-testi.yml`](../.github/workflows/yuk-testi.yml)) her gece **02:43'te (Türkiye)** GitHub'ın makinesinde çalışıyor. Canlı sunucuya dokunmuyor:
+`yuk-testi` iş akışı ([`.github/workflows/yuk-testi.yml`](../.github/workflows/yuk-testi.yml)) her gece **00:43'te (Türkiye)** GitHub'ın makinesinde çalışıyor. Canlı sunucuya dokunmuyor:
 
 ```
 1000 kişilik test verisi (19 alan, 27 bin açık iş, 3 aylık geçmiş)

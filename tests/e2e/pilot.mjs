@@ -56,6 +56,11 @@ try {
   await page.fill('input[placeholder^="Ne yapılacak?"]', 'Rampa 3 kontrolü');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(800);
+  // PUS-04: bugüne işi olmayan ama açık işi olan kişi boş ekranda "işim yok" sanmasın
+  await page.click('.queue-tabs button:has-text("Bugün")');
+  const bos = page.locator('.focus-queue .empty-state');
+  check(/Bugün için iş yok/.test(await bos.innerText()) && /Sıradaki: Rampa 3 kontrolü/.test((await bos.innerText()).replace(/\s+/g, ' ')), 'Boş "Bugün" ekranı sıradaki işi söylüyor');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/pilot-siradaki.png' });
   await page.click('.sidebar nav button:has-text("İş listesi")');
   check(await page.isVisible('text=Rampa 3 kontrolü'), 'Yeni iş sunucuya kaydedildi');
 
