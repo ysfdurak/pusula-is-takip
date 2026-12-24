@@ -9,7 +9,7 @@ import { demoGet, demoPost, setDemoActor, resetDemoData } from '../../src/demo/d
 import { applyDelta, applyPatch, makePatch } from '../../src/shared/statePatch.js';
 import { openStore } from '../../server/store.js';
 import { createWorkspaceService } from '../../src/shared/workspaceService.js';
-import { taskSchema } from '../../src/shared/workspaceModel.js';
+import { MAX_ACTIVE_TASKS, WARN_OPEN_TASKS, taskSchema } from '../../src/shared/workspaceModel.js';
 
 const OWNER = 'nihat@example.test';
 const fresh = (actor = OWNER) => (resetDemoData(), setDemoActor(actor), demoGet('design'));
@@ -127,6 +127,23 @@ test('arşiv: süresi dolan kapanmış işler taşınır, listelenir, raporda sa
   assert.equal(back.status, 'todo');
   assert.equal(back.completedAt, '');
   assert.equal(service.get(A, id, '', '', { archive: {} }).archive.total, 0);
+});
+
+test('açık iş sınırı: sayı yalnız yöneticiye gider, kapanan iş sayılmaz, sınırda yeni iş reddedilir (PUS-07)', () => {
+  const data = { workspaces: [], members: {}, states: {}, revisions: {}, policies: {}, notifications: [], comments: [], activities: [], times: [], files: [] };
+  let n = 0;
+  const service = createWorkspaceService({ load: () => data, persist: () => {}, newId: () => 'id' + ++n });
+  const A = 'yonetici@example.test', B = 'uye@example.test';
+  const { id } = service.post(A, { action: 'create', name: 'Depo' });
+  service.post(A, { action: 'member', id, email: B, name: 'Üye', role: 'editor', active: true });
+  const is = (i, status = 'todo') => ({ ...taskSchema.parse({ id: 't' + i, title: 'İş ' + i, assignees: [A], status: 'todo', requireApproval: false }), status });
+  const yaz = (tasks) => { const ws = service.get(A, id); const s = structuredClone(ws.state); s.tasks = [...s.tasks, ...tasks]; service.post(A, { action: 'patch', id, revision: ws.revision, patch: makePatch(ws.state, s), reason: '' }); };
+  yaz([...Array.from({ length: WARN_OPEN_TASKS }, (_, i) => is(i)), is('kapali', 'done')]);
+  assert.equal(service.get(A, id).openTasks, WARN_OPEN_TASKS);
+  assert.equal(service.get(B, id).openTasks, undefined, 'üyeye sayı gitmez');
+  yaz(Array.from({ length: MAX_ACTIVE_TASKS - WARN_OPEN_TASKS - 1 }, (_, i) => is('a' + i)));
+  assert.throws(() => yaz([is('b1'), is('b2')]), /en fazla 2000 aktif iş/);
+  assert.ok(service.get(A, id).openTasks > WARN_OPEN_TASKS);
 });
 
 test('arşiv: açık işin bağlı olduğu kapanmış iş arşive gitmez', () => {

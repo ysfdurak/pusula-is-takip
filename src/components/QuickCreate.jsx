@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDaysIcon, CornerDownLeftIcon, LayersIcon, PlusIcon } from 'lucide-react';
+import { CalendarDaysIcon, ChevronDownIcon, CornerDownLeftIcon, LayersIcon, PlusIcon } from 'lucide-react';
 import { MAX_TITLE } from '../shared/workspaceModel.js';
 import { TITLE_HINT } from '../lib/labels.js';
 import { EMPTY_QUICK_DRAFT, istanbulDay } from '../lib/taskViews.js';
@@ -22,6 +22,8 @@ export function QuickCreate({
   let [h, g] = useState(false);
   let _ = useRef(false);
   let v = useRef(null);
+  // Telefonda kutu tek satırlık düğmedir (PUS-05): açılışta ilk iş görünsün. Yarım kalan taslak varsa açık gelir.
+  let [acik, setAcik] = useState(!!draft?.title);
   let y = useRef(false);
   useEffect(() => {
     if (y.current && !busy && !h) {
@@ -66,7 +68,20 @@ export function QuickCreate({
     }
   }
   return (
-    <section className="quick-create">
+    <section className={'quick-create' + (acik ? '' : ' kapali')}>
+      <button
+        type="button"
+        className="quick-create-ac"
+        aria-expanded={acik}
+        onClick={() => {
+          setAcik(!acik);
+          if (!acik) requestAnimationFrame(() => v.current?.focus());
+        }}
+      >
+        <PlusIcon size={18} />
+        Hızlı iş ekle
+        <ChevronDownIcon size={16} />
+      </button>
       <header>
         <span>
           <PlusIcon size={17} />

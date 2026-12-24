@@ -261,7 +261,7 @@ Gizli değerler (OAuth istemci sırrı, oturum anahtarı) `.env`'de, depoda yok.
 
 | Katman | Komut |
 |---|---|
-| Birim + sunucu | `npm test` (24 Aralık 2026'da 213 test: kurallar, yetki matrisi, MCP, OAuth, demo, ölçüm, sayfa, SEO) |
+| Birim + sunucu | `npm test` (24 Aralık 2026'da 214 test: kurallar, yetki matrisi, MCP, OAuth, demo, ölçüm, sayfa, SEO) |
 | Statik | `python tests/check_static.py` (JWKS imza doğrulama, yetki matrisi) |
 | Tarayıcı | `tests/e2e/` duman, pilot, önizleme, MCP App |
 | Kullanıcı gibi ajan | `npm run test:ajan` (6 persona; kritik/yüksek bulguda 1 ile çıkar) |
@@ -386,6 +386,7 @@ Kısa kart: [MULAKAT.md](MULAKAT.md). Ek olarak:
 
 | Tarih | Değişiklik |
 |---|---|
+| 2026-12-24 (2) | Telefonda ilk iş kaydırmadan görünür: hızlı ekleme ve ekip kapsamı düğme arkasında (PUS-05). 1.600 açık işte yöneticiye uyarı ve "eski açık işler" süzgeci; sınır `src/shared/workspaceModel.js` › `MAX_ACTIVE_TASKS`, `WARN_OPEN_TASKS` (PUS-07). |
 | 2026-12-24 | 5.8 eklendi: erişim kapanınca oturum ve Claude bağlantısı anında kapanır (PUS-03). Boş "Bugün" ekranı sıradaki işi söyler (PUS-04). Girişsiz demo sınırı ortak gerçek IP kuralını ve IPv6 /64 bloğunu kullanır (`server/gercek-ip.js`). README'deki MCP dili ve imaj etiketi düzeltildi (PUS-06). Test, satır ve metin sayıları yeniden sayıldı. |
 | 2026-12-22 | Ortak çatının tarih, arama, arayüz ve MCP parçaları bağlandı. Günlük olay bütçesi artık Türkiye gününe göre sıfırlanır (önce UTC'ye göre 03.00'te sıfırlanıyordu); ekip araması ve tutanak ad eşleştirmesi I/ı farkına takılmaz. |
 | 2026-12-18 | 5.7 eklendi: yetki tablosu (ekipsiz iş kişiye özel) ve yetki geçmişi ekranı. |
