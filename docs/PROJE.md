@@ -50,7 +50,8 @@ Projenin merkez belgesi. Ayrıntılı belgeler `docs/` altında; burada tekrar e
 7. Aralık 2026 yük testi gerçek kullanıcı gibi: ekip başına ayrı alan, saha vardiya başı/sonu, ~1000 kişi stres düzeyi (senin verdiğin kullanım deseni).
 8. Kapanan işler silinmesin, arşivlensin (aranabilir, raporda, yeniden açılabilir); alan başına 7/30/90 gün, varsayılan 30. Kök çözüm olarak iş başına satır düzeni (SQLite'ta kalarak).
 9. MCP'li projelerde kurum kurulumu tek paket; MCP bir ayarla açılır, kurumda varsayılan kapalı.
-10. Pusula en çok emek verdiğin ve en değer verdiğin proje; ziyaretçi çekme yolları aranıyor.
+10. İşin adını, terminini, önceliğini, açıklamasını ve kontrol adımlarını yalnız sorumlusu ve işi yöneten değiştirir; ekip arkadaşı görür ve yorum yazar (24 Aralık 2026, [kararlar.md](kararlar.md)). Silmeyi yalnız alan yöneticisi yapar, silinen kayıt başlığıyla yetki geçmişinde kalır (19 Aralık 2026).
+11. Pusula en çok emek verdiğin ve en değer verdiğin proje; ziyaretçi çekme yolları aranıyor.
 
 **Benzerlerinden farkı:**
 
@@ -208,6 +209,7 @@ export function applyPatch(current, patch) {      // sunucuda: base hâlâ günc
 2. **Kavram:** *Yetki tablosu*: satırda kayıt türü, sütunda rol, hücrede "görür / yazar". Koddan önce yazılır; testler bu tablonun satırlarıdır. *Yan kapı*: aynı veriye ekran dışından giden yol (e-posta özeti, dışa aktarma, bildirim, MCP). Kural yalnız ekrana konursa yan kapı açık kalır.
 3. **İçeride ne oluyor:** Görünürlüğün tek kaynağı `canAccessTask` (`src/shared/workspaceModel.js`). Ekran (`visibleStateFor`), arşiv, dışa aktarma, sabah özeti (`digest.js`), bildirimler ve MCP (`scopedService`) hepsi bu fonksiyondan geçer. Bu yüzden ekipsiz iş kuralı tek satır silinerek değişti ve yan kapıların hepsine kendiliğinden uydu. Yetki geçmişi: sunucu `audit` tablosuna zaten yazıyordu; üye kaydına eski rol eklendi (`auditDetail`, servis üyeyi yerinde güncellediği için eski değer **kopyalanarak** okunur), `store.permissionLog` alanın kayıtlarını süzer, Ayarlar kartı yalnız alan yöneticisine görünür.
 4. **Karar ve sonucu:** Ekip panosu ortak kaldı (iş takibinde kim neyle meşgul görünmeli; çağrı sisteminden farkı bu). Görüntüleyici üyesi olduğu ekipleri okur. Ekipsiz iş kişiye özel oldu, arayüzde "Kişisel işler". Ekipsiz şablon ortak kütüphane olarak kaldı (şablon kişisel veri taşımaz). KVKK (saklama süresi, çalışanı bilgilendirme) kurumun kararı; Pusula kural koymaz.
+   24 Aralık 2026'da bir satır daha eklendi: *görmek* ile *değiştirmek* ayrıldı. `canEditTask` işin içeriğini sorumlusuna ve işi yönetene bırakır; önceden ekip arkadaşı geciken işin terminini ileri alıp işi "zamanında" gösterebiliyordu (PUS-02).
 5. **Yanlış / doğru:** Yanlış: `const before = list.find(...)` alıp servisi çağırdıktan sonra `before.role` okumak (servis aynı nesneyi değiştirdi, geçmişte "viewer → viewer" yazdı; test yakaladı). Doğru: değişiklikten önce `{ role, active }` kopyası.
 6. **Kendin dene:** `npm run start:dev` → Ekipler'den bir üye ekle, rolünü Görüntüleyici yap ve pasifleştir → Ayarlar → Yetki geçmişi: "Ekip üyesi → Görüntüleyici (pasif)". Üye olarak gir, ekip seçmeden iş aç; başka üye o işi görmez.
 7. **Kontrol:** Ekipsiz iş kuralını değiştirince e-posta özetini ayrıca düzeltmek gerekti mi? <details><summary>Cevap</summary>Hayır. Özet de `canAccessTask` kullanıyor; kural tek yerde olduğu için bütün yollar birlikte değişti.</details>
