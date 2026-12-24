@@ -32,7 +32,7 @@ Projenin merkez belgesi. Ayrıntılı belgeler `docs/` altında; burada tekrar e
 | **Canlı** | https://pusula.ysfdurak.com/ ("Örnek veriyle dene" ile girişsiz 24 saatlik demo alanı ya da Google ile giriş; İngilizce: `?lang=en`) |
 | **Depo** | https://github.com/ysfdurak/pusula-is-takip |
 | **Sürüm** | 0.8.3 (0.8.0: MCP, ölçek ve bağlantı kapsamı; 0.8.1: Node.js 26.15.1 güvenlik imajı; 0.8.2: MCP App giriş noktası ve görünüm durumu; 0.8.3: kurulum kılavuzunda güvenli yedek; bkz. CHANGELOG) |
-| **Boyut** | ~17.500 satır (arayüz, sunucu, ortak çekirdek; `src/fonts` ve testler hariç); 20 bileşen, 9 ekran; 210 birim ve sunucu testi + tarayıcı testleri |
+| **Boyut** | ~17.500 satır (arayüz, sunucu, ortak çekirdek; `src/fonts` ve testler hariç); 20 bileşen, 9 ekran; 213 birim ve sunucu testi + tarayıcı testleri |
 | **Durum** | Portföyde canlı; 1000 eş zamanlı kişi yük testinden hatasız geçti; gerçek ekiple pilot yok |
 
 ## 2. Sorun ve senin kararların
@@ -261,7 +261,7 @@ Gizli değerler (OAuth istemci sırrı, oturum anahtarı) `.env`'de, depoda yok.
 
 | Katman | Komut |
 |---|---|
-| Birim + sunucu | `npm test` (24 Aralık 2026'da 210 test: kurallar, yetki matrisi, MCP, OAuth, demo, ölçüm, sayfa, SEO) |
+| Birim + sunucu | `npm test` (24 Aralık 2026'da 213 test: kurallar, yetki matrisi, MCP, OAuth, demo, ölçüm, sayfa, SEO) |
 | Statik | `python tests/check_static.py` (JWKS imza doğrulama, yetki matrisi) |
 | Tarayıcı | `tests/e2e/` duman, pilot, önizleme, MCP App |
 | Kullanıcı gibi ajan | `npm run test:ajan` (6 persona; kritik/yüksek bulguda 1 ile çıkar) |
@@ -386,7 +386,7 @@ Kısa kart: [MULAKAT.md](MULAKAT.md). Ek olarak:
 
 | Tarih | Değişiklik |
 |---|---|
-| 2026-12-24 | 5.8 eklendi: erişim kapanınca oturum ve Claude bağlantısı anında kapanır (PUS-03). Boş "Bugün" ekranı sıradaki işi söyler (PUS-04). README'deki MCP dili ve imaj etiketi düzeltildi (PUS-06). Test, satır ve metin sayıları yeniden sayıldı. |
+| 2026-12-24 | 5.8 eklendi: erişim kapanınca oturum ve Claude bağlantısı anında kapanır (PUS-03). Boş "Bugün" ekranı sıradaki işi söyler (PUS-04). Girişsiz demo sınırı ortak gerçek IP kuralını ve IPv6 /64 bloğunu kullanır (`server/gercek-ip.js`). README'deki MCP dili ve imaj etiketi düzeltildi (PUS-06). Test, satır ve metin sayıları yeniden sayıldı. |
 | 2026-12-22 | Ortak çatının tarih, arama, arayüz ve MCP parçaları bağlandı. Günlük olay bütçesi artık Türkiye gününe göre sıfırlanır (önce UTC'ye göre 03.00'te sıfırlanıyordu); ekip araması ve tutanak ad eşleştirmesi I/ı farkına takılmaz. |
 | 2026-12-18 | 5.7 eklendi: yetki tablosu (ekipsiz iş kişiye özel) ve yetki geçmişi ekranı. |
 | 2026-12-10 | 5.6 eklendi: MCP bağlantısının kapsamı (çalışma alanı, yalnız okuma); sürüm 0.8.0. |

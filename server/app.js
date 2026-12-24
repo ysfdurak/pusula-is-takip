@@ -10,6 +10,7 @@ import { createMcpHandler, MCP_TOOL_KINDS, WRITE_TOOL_NAMES } from './mcp.js';
 import { createOAuthServer } from './oauth.js';
 import { createDemoSandboxes, isGuestEmail, newGuest } from './demo.js';
 import { createAnalytics, isAutomated } from './analytics.js';
+import { gercekIp, sinirAnahtari } from './gercek-ip.js';
 import { langOf, wrapResponse } from './i18n.js';
 import { anahtarBul, ozet, sunulanAnahtar } from './ortak-mcp.js';
 import { trGunu } from '../src/shared/ortak-zaman.js';
@@ -125,7 +126,7 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
   // Misafir alanı açma sınırı: IP başına günde DEMO_GUEST_PER_IP. IP adresi saklanmaz, yalnız bellekte özeti tutulur
   // (sunucu yeniden başlayınca sayaç sıfırlanır; bu kabul edilebilir: üst sınır DEMO_GUEST_MAX ayrıca korur).
   const guestOpens = new Map(); // ip özeti -> açılış zamanları
-  const ipKey = (req) => createHash('sha256').update(String(req.headers['cf-connecting-ip'] || req.socket?.remoteAddress || '').split(',')[0].trim()).digest('base64url');
+  const ipKey = (req) => createHash('sha256').update(sinirAnahtari(gercekIp(req))).digest('base64url');
   function guestAllowed(req, now = Date.now()) {
     const key = ipKey(req);
     const recent = (guestOpens.get(key) || []).filter((t) => t > now - 864e5);
