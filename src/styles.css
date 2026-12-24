@@ -168,3 +168,5 @@
 .work-summary>button>span:nth-child(2){min-width:0}.work-summary small,.work-summary>button:first-child small{max-width:none;min-width:0;overflow-wrap:anywhere;hyphens:auto}
 /* Özet kutusundan süzülünce dördüncü sekme ("Bugün") dar telefonda sığmıyordu: sekmeler yana kayar */
 @media (width<=700px){.surface-toolbar>.work-tabs{scrollbar-width:none;overflow-x:auto}.surface-toolbar>.work-tabs>button{flex:none}}
+/* Kısa ekranda yan çubuk kendi içinde kayar; alttaki düğmeler ekranın dışında kalmaz (24 Aralık 2026) */
+.sidebar{overscroll-behavior:contain;overflow-y:auto}.sidebar>*{flex-shrink:0}
