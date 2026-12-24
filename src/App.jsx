@@ -27,6 +27,7 @@ import {
   SearchIcon,
   Settings2Icon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
   UsersIcon,
   XIcon,
 } from 'lucide-react';
@@ -58,6 +59,8 @@ import {
   istanbulDay,
 } from './lib/taskViews.js';
 import {
+  MAX_ACTIVE_TASKS,
+  WARN_OPEN_TASKS,
   DEFAULT_NOTIFY_POLICY,
   EMPTY_STATE,
   MAX_ESTIMATED_MINUTES,
@@ -99,11 +102,13 @@ export function App({ demo = false, preview = false }) {
   let [revision, setRevision] = useState(0);
   let [version, setVersion] = useState(0);
   let [archiveDays, setArchiveDays] = useState(30);
+  let [openTasks, setOpenTasks] = useState(0); // alandaki açık iş sayısı; sunucu yalnız yöneticiye gönderir (PUS-07)
   let [timeEntries, setTimeEntries] = useState([]);
   let [notifications, setNotifications] = useState([]);
   let [notifyPolicy, setNotifyPolicy] = useState(DEFAULT_NOTIFY_POLICY);
   let [mailConfigured, setMailConfigured] = useState(false);
   let [teamScope, setTeamScope] = useState('all');
+  let [scopeOpen, setScopeOpen] = useState(false); // telefonda ekip kapsamı seçimi açık mı (PUS-05)
   let [focusView, setFocusView] = useState('today');
   let [groupNotifications, setGroupNotifications] = useState(true);
   let [page, setPage] = useState(screenAfterLangSwitch);
@@ -428,6 +433,7 @@ export function App({ demo = false, preview = false }) {
       setRevision(nextWorkspace.revision);
       setVersion(nextWorkspace.version ?? 0);
       setArchiveDays(nextWorkspace.archiveDays || 30);
+      setOpenTasks(nextWorkspace.openTasks || 0);
       setRole(nextWorkspace.role);
       setMembers(nextWorkspace.members);
       setTimeEntries(nextWorkspace.times || []);
@@ -1722,6 +1728,7 @@ export function App({ demo = false, preview = false }) {
     .filter(
       (task) =>
         (metricFilter === 'all' ||
+          (metricFilter === 'oldOpen' && isOpen(task) && Date.parse(task.createdAt || 0) < now - 90 * 864e5) ||
           (metricFilter === 'periodDone'
             ? dashboardStats.completed
             : dashboardStats[metricFilter] || []
@@ -1740,7 +1747,7 @@ export function App({ demo = false, preview = false }) {
         matchesSearch(searchQuery, task.title, task.description, task.phase, task.assignees.map(memberName)),
     )
     .sort(
-      (a, b) => Number(isLate(b)) - Number(isLate(a)) || (a.dueAt || '9999').localeCompare(b.dueAt || '9999'),
+      (a, b) => (metricFilter === 'oldOpen' ? (a.createdAt || '').localeCompare(b.createdAt || '') : 0) || Number(isLate(b)) - Number(isLate(a)) || (a.dueAt || '9999').localeCompare(b.dueAt || '9999'),
     );
   let filtersActive =
     statusFilter !== 'all' ||
@@ -2385,6 +2392,17 @@ export function App({ demo = false, preview = false }) {
                   </button>
                 </div>
               )}
+              {openTasks >= WARN_OPEN_TASKS && ['dashboard', 'tasks'].includes(page) && (
+                <div className="sync-notice limit-notice" role="status">
+                  <ArchiveIcon size={17} />
+                  <span>
+                    {`Bu alanda ${openTasks.toLocaleString('tr-TR')} açık iş var. ${MAX_ACTIVE_TASKS.toLocaleString('tr-TR')} işe gelince kimse yeni iş açamaz; eski açık işleri gözden geçirip kapat.`}
+                  </span>
+                  <button className="button small-button" onClick={() => showTaskList('oldOpen')}>
+                    Eski açık işleri göster
+                  </button>
+                </div>
+              )}
               {error && !modal && !selectedTask && (
                 <div className="error-banner" role="alert">
                   {error}
@@ -2401,7 +2419,7 @@ export function App({ demo = false, preview = false }) {
               ) : workspaceId ? (
                 <>
                   {['mine', 'dashboard', 'tasks'].includes(page) && (
-                    <section className="team-context">
+                    <section className={'team-context' + (page !== 'tasks' && !scopeOpen ? ' kapsam-kapali' : '')}>
                       <div>
                         <label>
                           <UsersIcon size={15} />
@@ -2435,6 +2453,18 @@ export function App({ demo = false, preview = false }) {
                         </small>
                       </div>
                       {page !== 'tasks' && (
+                        <div className="kapsam-satiri">
+                        {/* Telefonda ekip kapsamı bu düğmenin arkasında (PUS-05); seçili ekip kapalıyken de okunur. */}
+                        <button
+                          type="button"
+                          className={'kapsam-dugme' + (teamScope === 'all' ? '' : ' secili')}
+                          aria-expanded={scopeOpen}
+                          aria-label="Ekip kapsamını seç"
+                          onClick={() => setScopeOpen(!scopeOpen)}
+                        >
+                          <SlidersHorizontalIcon size={18} />
+                          {teamScope !== 'all' && <span>{visibleTeams.find((team) => team.id === teamScope)?.name}</span>}
+                        </button>
                         <div className="queue-tabs" aria-label="İş görünümü">
                           {[
                             ['today', 'Bugün'],
@@ -2460,6 +2490,7 @@ export function App({ demo = false, preview = false }) {
                               {e === 'pool' && <b>{poolTasks(workspace, user, role, teamScope).length}</b>}
                             </button>
                           ))}
+                        </div>
                         </div>
                       )}
                     </section>

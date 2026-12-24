@@ -170,3 +170,16 @@
 @media (width<=700px){.surface-toolbar>.work-tabs{scrollbar-width:none;overflow-x:auto}.surface-toolbar>.work-tabs>button{flex:none}}
 /* Kısa ekranda yan çubuk kendi içinde kayar; alttaki düğmeler ekranın dışında kalmaz (24 Aralık 2026) */
 .sidebar{overscroll-behavior:contain;overflow-y:auto}.sidebar>*{flex-shrink:0}
+
+/* Telefonda ilk iş açılışta görünsün (PUS-05): hızlı ekleme tek düğme, ekip kapsamı süzgeç düğmesinin arkasında. Geniş ekran aynı. */
+.kapsam-satiri{display:contents}.kapsam-dugme,.quick-create-ac{display:none}
+@media (width<=700px){
+.team-context{padding:10px 12px}.kapsam-kapali>div:first-child{display:none}
+.kapsam-satiri{display:flex;align-items:center;gap:8px;min-width:0}.kapsam-satiri .queue-tabs{flex:1;min-width:0;margin:0}
+.kapsam-dugme{display:inline-flex;align-items:center;gap:6px;flex:none;min-width:48px;min-height:48px;justify-content:center;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--green);font-size:13px;max-width:40%}
+.kapsam-dugme span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kapsam-dugme.secili{background:var(--mint);font-weight:600}
+.quick-create-ac{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;border:0;background:none;color:#3f6b2b;font-size:14px;font-weight:600;padding:0 4px;text-align:left}.quick-create-ac>svg:last-child{margin-left:auto;transform:rotate(180deg)}
+.quick-create{padding:0 13px 13px}.quick-create.kapali{padding:0 13px;margin-bottom:12px}.quick-create.kapali>*:not(.quick-create-ac){display:none}.quick-create.kapali .quick-create-ac>svg:last-child{transform:none}
+.quick-create>header>span{display:none}.quick-create>header>small{max-width:none;text-align:left}
+}
+@media (width<=700px){.team-context:not(.kapsam-kapali) .kapsam-satiri{margin-top:10px}.limit-notice>span{flex:1 1 calc(100% - 40px)}.limit-notice .button{margin-left:0;width:100%;min-height:48px;font-size:14px}}

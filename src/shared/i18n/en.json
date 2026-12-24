@@ -1394,5 +1394,10 @@
  "Doğrulama zorunluluğunu ve kabul ölçütünü işi yöneten değiştirir.": "The person managing the task changes the required verification and the acceptance criteria.",
  "Bugün için iş yok.": "Nothing for today.",
  "Sıradaki: ": "Next up: ",
- "Toplam {0} açık iş var; hepsi statü panosunda.": "{0} open tasks in total; all of them are on the status board."
+ "Toplam {0} açık iş var; hepsi statü panosunda.": "{0} open tasks in total; all of them are on the status board.",
+ "Bu alanda {0} açık iş var. {1} işe gelince kimse yeni iş açamaz; eski açık işleri gözden geçirip kapat.": "This workspace has {0} open tasks. At {1} tasks nobody can create new ones; review and close the old open tasks.",
+ "Eski açık işleri göster": "Show old open tasks",
+ "90 günden önce açılmış, hâlâ açık işler (en eskisi üstte)": "Tasks created more than 90 days ago and still open (oldest first)",
+ "Ekip kapsamını seç": "Choose team scope",
+ "Bir çalışma alanında en fazla {0} aktif iş olabilir.": "A workspace can have at most {0} active tasks."
 }

@@ -4,6 +4,10 @@ import { foldSearch } from './search.js';
 
 const longText = z.string().max(4e3);
 
+/** Bir alandaki en çok aktif iş. Açık iş uyarı sayısına gelince yöneticiye söylenir (PUS-07): sınırda kimse yeni iş açamaz. */
+export const MAX_ACTIVE_TASKS = 2000;
+export const WARN_OPEN_TASKS = 1600;
+
 /**
  * İş adının üst sınırı. Şemada değil kayıt kuralında denetlenir (titleError): sınırdan önce yazılmış uzun adlar
  * kısaltılmaz ve işin diğer alanları kaydedilmeye devam eder.
@@ -139,7 +143,7 @@ const workspaceStateSchema = z.object({
       }),
     )
     .max(100),
-  tasks: z.array(taskSchema).max(2e3),
+  tasks: z.array(taskSchema).max(MAX_ACTIVE_TASKS),
   decisions: z
     .array(
       z.object({

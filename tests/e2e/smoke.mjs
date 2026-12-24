@@ -318,6 +318,32 @@ try {
   check(await k.isVisible('select[name=role]'), 'Üye ekle formunda yetki alanı açıkta');
   if (process.env.KARAR_GORSEL) await k.screenshot({ path: process.env.KARAR_GORSEL + '/uye.png' });
   check(!k.errors.length, `Karar akışlarında sayfa hatası yok ${k.errors.join(' | ')}`);
+
+  // PUS-05: telefonda ilk iş, kaydırmadan alt menünün üstünde görünür; hızlı ekleme ve ekip kapsamı düğme arkasında
+  const tel = await page({ width: 390, height: 800 });
+  await tel.goto(`${base}/`);
+  await tel.waitForSelector('.focus-queue');
+  const kisiler = await tel.$$eval('.design-banner select option', (o) => o.map((x) => x.value));
+  for (const kisi of kisiler) {
+    await tel.selectOption('.design-banner select', kisi);
+    await tel.click('.bottom-nav button >> nth=0');
+    await tel.waitForTimeout(400);
+    if (await tel.locator('.focus-queue article').count()) break;
+  }
+  await tel.evaluate(() => scrollTo(0, 0));
+  const kart = await tel.locator('.focus-queue article').first().boundingBox();
+  const menu = await tel.locator('.bottom-nav').boundingBox();
+  check(!!kart && kart.y + kart.height * 0.6 < menu.y, `Telefonda ilk iş kaydırmadan görünüyor (kart ${Math.round(kart?.y)}, menü ${Math.round(menu.y)}) (PUS-05)`);
+  check(!(await tel.isVisible('[aria-label="Hızlı iş adı"]')) && !(await tel.isVisible('select[aria-label="Ekip kapsamı"]')), 'Hızlı ekleme ve ekip kapsamı telefonda kapalı gelir');
+  await tel.click('.quick-create-ac');
+  await tel.fill('[aria-label="Hızlı iş adı"]', 'Telefondan hızlı iş');
+  await tel.click('.quick-create button[type=submit]');
+  await tel.waitForSelector('text=Telefondan hızlı iş');
+  await tel.click('.kapsam-dugme');
+  await tel.selectOption('select[aria-label="Ekip kapsamı"]', { index: 1 });
+  await tel.click('.kapsam-dugme');
+  check((await tel.innerText('.kapsam-dugme')).trim().length > 2 && !(await tel.isVisible('select[aria-label="Ekip kapsamı"]')), 'Seçilen ekip, seçim kapalıyken düğmede yazıyor');
+  check(!tel.errors.length, `Telefon panosunda sayfa hatası yok ${tel.errors.join(' | ')}`);
 } catch (e) {
   check(false, `Beklenmeyen hata: ${e.message}`);
 } finally {

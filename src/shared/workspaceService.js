@@ -3,6 +3,7 @@
 // Tarayıcı demosu (src/demo/demoServer.js, localStorage) ve pilot sunucusu (server/, SQLite) aynı servisi kullanır.
 import { matchesSearch } from './search.js';
 import {
+  MAX_ACTIVE_TASKS,
   normalizeTask,
   DEFAULT_NOTIFY_POLICY,
   EMPTY_STATE,
@@ -115,7 +116,7 @@ export function createWorkspaceService({
   }
   /** İş bazlı kayıtta yalnız değişen işleri doğrular; diğerleri kayıtlı (doğrulanmış) nesnelerdir */
   function normalizeChanged(state, ids) {
-    if (state.tasks.length > 2e3) throw Error('Bir çalışma alanında en fazla 2000 aktif iş olabilir.');
+    if (state.tasks.length > MAX_ACTIVE_TASKS) throw Error('Bir çalışma alanında en fazla 2000 aktif iş olabilir.');
     return { ...state, tasks: state.tasks.map((t) => (ids.has(t.id) ? normalizeTask(t) : t)) };
   }
 
@@ -460,6 +461,8 @@ export function createWorkspaceService({
       policy: demoData.policies[workspaceId],
       archiveDays: demoData.archiveDays[workspaceId] || 30,
       mailConfigured: mailMode() === 'live',
+      // Yalnız yöneticiye: görünürlükten bağımsız, alandaki bütün açık işler (sınır alan başınadır)
+      ...(role === 'owner' ? { openTasks: cached(demoData, workspaceId, 'openTasks', () => st.tasks.filter((t) => !CLOSED.includes(t.status)).length) } : {}),
     });
   }
 
@@ -657,7 +660,7 @@ export function createWorkspaceService({
       if (!archived || !canAccessTask(archived, current, actor, membership.role)) {
         throw Error('Bu işe erişimin yok.');
       }
-      if (current.tasks.length >= 2e3) {
+      if (current.tasks.length >= MAX_ACTIVE_TASKS) {
         throw Error('Aktif iş sayısı sınırda; önce bazı işleri kapat.');
       }
       const { archivedAt, archivedRev, ...task } = archived;
@@ -767,7 +770,7 @@ export function createWorkspaceService({
           previous &&
           previous.status !== 'done' &&
           !recurrenceOf.has(task.id) &&
-          merged.tasks.length < 2e3
+          merged.tasks.length < MAX_ACTIVE_TASKS
         ) {
           merged.tasks.push(taskSchema.parse(recurringCopy(task, newId(), newId, now)));
         }

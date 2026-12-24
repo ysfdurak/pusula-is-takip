@@ -2,6 +2,8 @@
 
 ## Yayımlanmamış
 
+- **Telefonda ilk iş açılışta görünür (PUS-05):** Benim panom'da hızlı ekleme tek satırlık "Hızlı iş ekle" düğmesine indi, ekip kapsamı sekmelerin başındaki süzgeç düğmesine girdi (seçili ekibin adı düğmede yazar). İlk iş kartı 390×800 ekranda kaydırmadan tam görünüyor. Yarım kalan hızlı iş taslağı varsa kutu açık gelir. Bilgisayar görünümü değişmedi.
+- **İş sınırına yaklaşınca uyarı (PUS-07):** alanda 1.600 açık iş olunca yönetici Ekip panosu ve İş listesi'nde uyarı görür; "Eski açık işleri göster" 90 günden önce açılmış işleri en eskisinden sıralar. 2.000 işe gelince alanda kimse yeni iş açamıyordu ve önceden haber verilmiyordu. Sayı yalnız yöneticiye gider.
 - **Pasife alınan kişinin oturumu hemen kapanır:** kişinin son erişimi kapanınca açık oturumu, bekleyen izinleri ve Claude bağlantıları o anda silinir. Eskiden arada istek yapmayan kişi yeniden etkinleştirilince eski çerezi (kaybolan telefondaki oturum) yeniden çalışıyordu. Başka alanda üyeliği süren kişinin oturumu kapanmaz.
 - **Boş "Bugün" ekranı sıradaki işi söyler:** bugüne işi olmayan ama açık işi olan kişi "Bugün için iş yok. Sıradaki: … · 25 Ara" görür; işin adına basınca ayrıntı açılır.
 - **Girişsiz demo sınırı (DIY-02):** ziyaretçi adresi portföyün ortak kuralıyla okunur (`server/gercek-ip.js`): başlıklar yalnız ters vekilden gelince sayılır, IPv6'da /64 bloğu tek bağlantıdır. Eskiden `CF-Connecting-IP` başlığına koşulsuz güveniliyordu; canlıda Caddy bu başlığı kendisi yazdığı için aşılamıyordu, başka vekil arkasında aşılabilirdi.

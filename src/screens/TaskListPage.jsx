@@ -251,6 +251,7 @@ export function TaskListPage() {
                     blocked: 'Engeli / ön koşulu olan işler',
                     review: 'Kontrol bekleyen işler',
                     undated: 'Termini olmayan işler',
+                    oldOpen: '90 günden önce açılmış, hâlâ açık işler (en eskisi üstte)',
                     periodDone: 'Son ' + reportDays + ' günde tamamlanan işler',
                   }[metricFilter]}
             </span>
