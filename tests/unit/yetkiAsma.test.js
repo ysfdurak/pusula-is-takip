@@ -109,3 +109,42 @@ test('başkası adına işlem: yorumda yazar, kontrol adımında işaretleyen ve
   assert.equal(kayit.checklist[0].doneBy, ALI);
   assert.notEqual(kayit.checklist[0].doneAt, '2026-01-01T00:00:00Z');
 });
+
+// Denetim PUS-01 / PUS-02 (24 Aralık 2026): kuralı kapatan alan ve içerik de yetkiye bağlı
+test('işi yapan, zorunlu doğrulamayı kapatıp ya da ölçütü değiştirip kendi işini bitiremez', () => {
+  const { data, service, commands, id } = setup();
+  const is = commands.createTask(LIDER, { baslik: 'Raf etiketi kontrolü', ekip: 't1', sorumlular: [ALI] });
+  patchTask(service, id, LIDER, is.id, (t) => ({ ...t, requireApproval: true, criteria: 'Etiketlerin hepsi okunuyor' }));
+  assert.throws(() => patchTask(service, id, ALI, is.id, (t) => ({ ...t, requireApproval: false })), /Doğrulama zorunluluğunu/);
+  assert.throws(() => patchTask(service, id, ALI, is.id, (t) => ({ ...t, requireApproval: false, status: 'done' })), /Doğrulama zorunluluğunu/);
+  assert.throws(() => patchTask(service, id, ALI, is.id, (t) => ({ ...t, criteria: 'Bakıldı' })), /Doğrulama zorunluluğunu/);
+  const kayit = () => data.states[id].tasks.find((t) => t.id === is.id);
+  assert.equal(kayit().requireApproval, true);
+  // Sorumlu kendi işinin öteki alanlarını düzenler; lider kuralı kaldırabilir
+  patchTask(service, id, ALI, is.id, (t) => ({ ...t, description: 'A koridoru bitti' }));
+  patchTask(service, id, LIDER, is.id, (t) => ({ ...t, requireApproval: false }));
+  assert.equal(kayit().requireApproval, false);
+});
+
+test('ekip arkadaşı başkasının işinin terminini, adını, önceliğini ve adımlarını değiştiremez; sorumlu ve yöneten değiştirir', () => {
+  const { data, service, commands, id } = setup();
+  const is = commands.createTask(LIDER, { baslik: 'Acil sayım', ekip: 't1', sorumlular: [AYSE], termin: '2026-12-20' });
+  patchTask(service, id, LIDER, is.id, (t) => ({ ...t, checklist: [{ id: 'a1', text: 'Say', done: false, doneBy: '', doneAt: '' }] }));
+  for (const degisim of [{ dueAt: '2027-01-20T15:00:00Z', date: '2027-01-20' }, { title: 'Başka iş' }, { priority: 'low' }, { description: 'x' }]) {
+    assert.throws(() => patchTask(service, id, ALI, is.id, (t) => ({ ...t, ...degisim })), /yalnız sorumlusu ve işi yöneten/, JSON.stringify(degisim));
+  }
+  assert.throws(() => patchTask(service, id, ALI, is.id, (t) => ({ ...t, checklist: t.checklist.map((x) => ({ ...x, done: true })) })), /yalnız sorumlusu/);
+  assert.throws(() => commands.changeDue(ALI, { isId: is.id, termin: '2027-01-20', gerekce: 'x' }), /yalnız sorumlusu/);
+  patchTask(service, id, AYSE, is.id, (t) => ({ ...t, checklist: t.checklist.map((x) => ({ ...x, done: true })) }));
+  commands.changeDue(AYSE, { isId: is.id, termin: '2026-12-22', gerekce: 'Araç gecikti' });
+  patchTask(service, id, LIDER, is.id, (t) => ({ ...t, priority: 'high' }));
+  assert.equal(data.states[id].tasks.find((t) => t.id === is.id).priority, 'high');
+});
+
+test('havuzdaki işi açan düzenler, üstlenen aynı kayıtta düzenler, öteki üye düzenleyemez', () => {
+  const { service, commands, id } = setup();
+  const is = commands.createTask(ALI, { baslik: 'Palet onarımı', ekip: 't1' });
+  patchTask(service, id, ALI, is.id, (t) => ({ ...t, title: 'Palet onarımı (12 adet)' }));
+  assert.throws(() => patchTask(service, id, AYSE, is.id, (t) => ({ ...t, title: 'y' })), /yalnız sorumlusu/);
+  patchTask(service, id, AYSE, is.id, (t) => ({ ...t, assignees: [AYSE], priority: 'high' }));
+});

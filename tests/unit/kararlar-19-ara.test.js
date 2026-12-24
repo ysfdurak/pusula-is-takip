@@ -68,8 +68,8 @@ test('takipçi: üye yalnız kendi ekibinden ekler; başka ekipten kişiyi yaln�
   // Lider (işi yöneten) başka ekipten ekler; eklenen kişi işi görür
   patchTask(service, id, LIDER, is.id, (t) => ({ ...t, watchers: [...t.watchers, DIS] }));
   assert.ok(service.get(DIS, id).state.tasks.some((t) => t.id === is.id));
-  // Var olan dış takipçi kalır; üyenin başka bir değişikliği ona takılmaz
-  patchTask(service, id, ALI, is.id, (t) => ({ ...t, title: 'Rampa 3 kapı arızası (acil)' }));
+  // Var olan dış takipçi kalır; yönetmeyen sorumlunun başka bir değişikliği ona takılmaz
+  patchTask(service, id, AYSE, is.id, (t) => ({ ...t, title: 'Rampa 3 kapı arızası (acil)' }));
   // Kişisel (ekipsiz) işini açan kişi yönetir: dilediğini ekler
   const kisisel = commands.createTask(ALI, { baslik: 'Kendi notum', sorumlular: [ALI] });
   patchTask(service, id, ALI, kisisel.id, (t) => ({ ...t, watchers: [DIS] }));

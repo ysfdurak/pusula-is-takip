@@ -5,6 +5,10 @@
 - **MCP: yanlış alan reddedilir:** tanınmayan alan (ör. `termin` yerine `tarih`) sessizce yok sayılmıyor; araç hata ve geçerli alanların listesini döndürüyor.
 - **İngilizce arayüz:** sekme başlığı Türkçe kalıyordu ("İnternetsiz Tasarım Demosu"), çevrildi.
 
+### İşin içeriği ve zorunlu doğrulama yetkiye bağlı
+- **İçerik:** işin adını, terminini, önceliğini, açıklamasını ve kontrol adımlarını yalnız sorumlusu ve işi yöneten değiştirir; ekip arkadaşı görür ve yorum yazar. Web, API ve MCP aynı kuraldan geçer; yetkisi olmayana "Düzenle" ve "Revize et" gösterilmez.
+- **Zorunlu doğrulama:** işi yapan kişi "doğrulama zorunlu" kutusunu kaldırıp ya da ölçütü değiştirip işini onaysız bitiremez.
+
 ## 0.8.3 — 2026-12-22 — Güvenli yedek kılavuzu ve hızlı tasarım demosu
 - **Kurulum kılavuzu:** yedek ve geri yükleme adımları, uygulama çalışırken bozuk kopya üretmeyen yola geçti.
 - **Demo açılışı:** yazı tipi geç gelince demo şeridi ikinci kez çizilip telefonda LCP 4,5 saniyeye çıkabiliyordu; şerit artık yazı tipini bekleyip bir kez çiziliyor (yazı tipi 0,7 sn gecikince 4,5 → 2,3 sn, gecikmeyince 1,3 sn). İngilizce açılışta şerit bir an Türkçe görünüyordu; çevrilene kadar gizli kalıyor.

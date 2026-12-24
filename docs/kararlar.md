@@ -2,6 +2,19 @@
 
 Tarihli karar kaydı: ne kararlaştırıldı, neden, hangi seçenekler neden seçilmedi, sonucu ne oldu. En yeni üstte.
 
+## 2026-12-24 · İşin içeriğini kim değiştirir
+
+**Karar (kullanıcı, portföy denetimi formu):** işin adını, terminini, önceliğini, açıklamasını ve kontrol adımlarını
+yalnız **sorumlusu ve işi yöneten** değiştirir; ekip arkadaşı görür ve yorum yazar. Havuzdaki (sorumlusuz) işi açan kişi
+de düzenler. Zorunlu doğrulamayı ve kabul ölçütünü, bir kez zorunlu yapıldıysa, yalnız işi yöneten değiştirir.
+
+**Neden:** ekip arkadaşı geciken işin terminini 30 gün ileri alabiliyordu, iş sorumlusu bilmeden "zamanında"
+görünüyordu (PUS-02). İşi yapan da "doğrulama zorunlu" kutusunu kaldırıp ikinci gözü atlıyordu (PUS-01): kuralı kapatan
+alan da kuralın kendisi kadar yetkiye bağlı olmalı. Kural `canEditTask` ile tek yerde; web, API ve MCP aynı koddan geçer.
+Yeni eklenen iş alanı kendiliğinden korunur, serbest kalacaksa `OWN_RULE_FIELDS`'e yazılır.
+
+**Seçilmeyen:** termini herkes değiştirsin, sorumluya bildirim gitsin (değişiklik fark edilene kadar pano yanlış görünür).
+
 ## 2026-12-19 · Takipçi, silme izi, kendi doğrulama ve eş lider (Tur 2 soruları)
 
 **Karar (kullanıcı, 19 Aralık 2026):**

@@ -291,7 +291,7 @@ export function TaskBoard(e) {
                           {l(task) ? lateText(task, e.now) : ''}
                           {task.recurrence ? ' · ' + RECURRENCE_LABELS[task.recurrence].toLocaleLowerCase('tr') : ''}
                         </span>
-                        {e.writable && l(task) && (
+                        {e.writable && (!e.canEdit || e.canEdit(task)) && l(task) && (
                           <button aria-label={task.title + ' terminini revize et'} onClick={() => e.onRevise(task)}>
                             Revize et
                           </button>
@@ -360,7 +360,7 @@ export function TaskBoard(e) {
                               ))}
                             </select>
                             {!l(task) && (
-                              <button className="text-button" disabled={e.busy} onClick={() => e.onRevise(task)}>
+                              <button className="text-button" disabled={e.busy || (e.canEdit && !e.canEdit(task))} onClick={() => e.onRevise(task)}>
                                 Termini değiştir
                               </button>
                             )}
