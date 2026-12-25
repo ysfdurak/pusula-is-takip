@@ -1,0 +1,13 @@
+{
+  "_aciklama": "Uç → en çok SQL sorgusu (küçük veride ölçülen + yaklaşık %20). Test: tests/sorgu-butcesi.test.*; şablon: ysfdurak.com/sablonlar/sorgu-butcesi. Sayı veriyle büyürse ya da bütçeyi aşarsa kırmızı. Bütçeyi yükseltmeden önce satır başına sorgu olmadığını doğrula; düzeltme sayıyı düşürünce bütçe de düşer (gevşek bütçe kırmızı).",
+  "uclar": {
+    "GET /api/workspace (alanlar)": 2,
+    "GET /api/workspace?id (açılış)": 2,
+    "GET /api/workspace?since (yenileme)": 2,
+    "GET /api/workspace?task (iş aç)": 4,
+    "POST /api/workspace comment": 8,
+    "POST /api/workspace patch": 15,
+    "GET /api/session": 2,
+    "POST /demo/misafir": 40
+  }
+}
