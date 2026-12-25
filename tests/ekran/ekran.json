@@ -18,5 +18,6 @@
   "kayma": {
     "ad": "Tasarım demosu açılışı (dist)",
     "bekle": ".ops-heading h1"
-  }
+  },
+ "zaman": {"_aciklama": "Zaman matrisi: termin, gecikme ve tekrarlayan işlere bakan ekranlar 38 anda (demo verisi açılış anına göre kurulur).", "ekranlar": [{"ad": "açılış", "bekle": ".ops-heading h1"}, {"ad": "İş listesi", "adimlar": [{"tikla": ".sidebar nav button:has-text(\"İş listesi\")"}, {"bekle": 400}]}, {"ad": "Ekip panosu", "adimlar": [{"tikla": ".sidebar nav button:has-text(\"Ekip panosu\")"}, {"bekle": 400}]}, {"ad": "Bildirimler", "adimlar": [{"tikla": ".sidebar nav button:has-text(\"Bildirimler\")"}, {"bekle": 400}]}]}
 }
