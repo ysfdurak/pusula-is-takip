@@ -2,6 +2,53 @@
 
 Tarihli karar kaydı: ne kararlaştırıldı, neden, hangi seçenekler neden seçilmedi, sonucu ne oldu. En yeni üstte.
 
+## 2026-12-26 · Kör testlerden sonraki yön: mailden iş, sahiplik ve dönem özeti
+
+**Durum:** Yön kaydı. Kod yazılmadı; kör testler bitmeden yeni özellik eklenmiyor. Aşağıda kullanıcının söyledikleri ile
+Claude'un önerileri ayrı tutuldu; öneriler işe başlarken yeniden konuşulur.
+
+**Kullanıcının söyledikleri (26 Aralık 2026):**
+- Pusula kendi şirketinde açık olsa depo tarafında hem üst ekip hem alttaki ekip kullanırdı. Asıl değer **kurumsal
+  hafıza**: geriye dönüp "ne yapmıştık, ne sorunlarımız vardı" sorusunun ölçülebilmesi. Bugün "sorun çoktu", "iş çoktu"
+  demenin bir karşılığı yok.
+- İlk kullanım yeri **ekiplere e-postayla giden ve atlanabilen işler**; ilk kullanıcı yönetici ve üstü.
+- İş iki nedenle atlanıyor: **kimse sahiplenmiyor** ya da **sahiplenen unutuyor**.
+- İşi veren de ekibin lideri.
+- Farklılaştırıcı özellik seçme ölçütü: **işi yapan kişi programı kullanan kişi olsaydı kullanır mıydı.**
+
+**Bundan çıkan konum:** Pusula genel iş takip aracı olarak Planner, Trello ve Jira ile aynı rafa giriyor. Vardiyalı saha
+ve yönetimi birlikte tutan, biten işi unutmayan araç olarak rakibi e-posta ve WhatsApp oluyor.
+
+**Öneriler (Claude; karar değil):**
+1. **Mailden iş.** Her ekibin bir Pusula adresi; lider ekibe yazarken Bilgi (CC) satırına ekler ya da maili iletir. Konu
+   iş adı, gövde açıklama, gönderen işi açan. Aynı yazışmanın yanıtları o işin yorumu olur.
+2. **Havuzda kalan iş uyarısı.** Mailden gelen iş havuza (sorumlusuz) düşer. Süre içinde kimse üstlenmezse lidere haber
+   gider ve haberin içinden tek dokunuşla atanır.
+3. **Üstlenirken termin.** Üstlenen kişiye tek dokunuşla "ne zamana?" sorulur (bugün, yarın, bu hafta). Maillerde tarih
+   çoğu zaman yok; termin olmayınca unutulan iş hiç "gecikmiş" görünmez.
+4. **Hatırlatma ve hareketsiz iş.** Termin geçince ya da iş günlerce hareketsiz kalınca önce sorumlusuna, sonra lidere.
+5. **Dönem özeti.** Ay, çeyrek, yıl sonunda kendiliğinden: kapanan iş, sorun sayısı, en çok tekrar eden sorunlar, havuzda
+   bir günden uzun kalan ve terminini kaçıran iş sayısı, önceki dönemle karşılaştırma. Bunun için iş ile sorunun kayıt
+   açılırken ayrılması ve aynı sorunun tekrarının tanınması gerekir.
+
+**Uyarı kuralı (öneri):** uyarı her zaman **ekibin liderine**, işi verene yalnız durum bilgisi (üstlenildi mi, ne
+zamana). İkisi aynı kişiyse birleşir. Liderin üstü tek tek işleri değil dönem özetindeki sayıları görür.
+
+**Baştan bilinen riskler:**
+- *Girilmeyen iş yok sayılır:* sözle çözülen iş kayda girmezse özet yükü olduğundan hafif gösterir.
+- *Adet emek değildir:* sayının yanında en azından açık kalma süresi olmalı.
+- *Uyarı yorgunluğu:* iş başına bildirim yerine sabah tek özet; liderin üstüne yükseltme bir kez.
+- *Sahte gönderen ve çift kayıt:* yalnız kayıtlı ve doğrulanmış gönderen; aynı mail için mailin kendi kimliğine bakılır.
+- *Gürültü:* her mailde CC alışkanlığı panoyu doldurur; "bilgi için" ile "iş" ayrımı gerekir.
+- *Kurum:* gelen mail kurumda bir posta kutusunun okunmasını ister (BT işi). MCP'deki ilke geçerli: tek paket, ayarla
+  açılır, kurumda varsayılan kapalı.
+
+**Sonraya bırakılanlar:** WhatsApp'tan iş açma (mevcut ekip grubuna resmî yoldan bot eklenemiyor; gerçekçi yol telefonun
+Paylaş menüsü, sahaya inildiğinde), Outlook içi düğme (kurumda eklenti dağıtımı ayrı onay ister).
+
+**Açık sorular:** havuzda kalma süresinin eşiği; demo tarafında gelen mailin hangi altyapıyla alınacağı (doğrulanmadı);
+iş ile sorun ayrımının kayıt ekranındaki yeri.
+
 ## 2026-12-24 · İşin içeriğini kim değiştirir
 
 **Karar (kullanıcı, portföy denetimi formu):** işin adını, terminini, önceliğini, açıklamasını ve kontrol adımlarını
