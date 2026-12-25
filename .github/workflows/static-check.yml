@@ -41,6 +41,17 @@ jobs:
           node tests/e2e/pilot.mjs
           node tests/e2e/misafir.mjs
           npm run test:mcp-app
+      # Kullanıcı gibi deneyen ajan (docs/AJAN.md) eskiden yalnız gece yük testinde koşuyordu: arayüz değişince (PUS-05,
+      # telefonda hızlı ekleme düğme arkasına girdi) ajan çöktü ve bunu ertesi gece, sessizce gördük. PR'da kendi geçici
+      # sunucusuyla koşar (~2 dk); ÖZET yazmadan çökerse ya da kritik/yüksek bulgu bulursa kırmızı.
+      - name: Kullanıcı gibi deneyen ajan (duman)
+        run: |
+          mkdir -p tmp/ajan-pr
+          bash tools/yuk-testi/ajan-sinir.test.sh
+          kod=0; AJAN_CIKTI=tmp/ajan-pr node tests/ajan/ajan.mjs > tmp/ajan-pr/ajan.txt 2>&1 || kod=$?
+          echo "$kod" > tmp/ajan-pr/ajan-kod.txt
+          grep -E '^(BULGU|ÖZET|AJAN ÇÖKTÜ|bilgi)' tmp/ajan-pr/ajan.txt || true
+          bash tools/yuk-testi/ajan-sinir.sh 1 tmp/ajan-pr
       # Ortak ekran testi (ysfdurak.com/sablonlar/ekran-testleri), şimdilik yalnız açılış: tasarım demosu telefonda (TR/EN) ve
       # masaüstünde yavaş ağ ve işlemciyle açılır; düzen kayması (CLS) ve ilk büyük içerik (LCP) sınırda mı. Sınırlar tests/ekran/ekran.json.
       - name: Ortak ekran testi (açılış kayması ve LCP)

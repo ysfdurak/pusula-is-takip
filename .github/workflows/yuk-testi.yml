@@ -69,11 +69,14 @@ jobs:
         if: always()
         run: |
           { echo '## Pusula yük testi'; echo; cat sonuc/makine.txt | sed 's/^/    /'; echo; cat sonuc/ozet.md 2>/dev/null; echo; cat sonuc/ilerleme.txt 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
-      - name: Sonuç sınırı (1000 kişide en çok %1 hata; ajanda kritik/yüksek bulgu yok)
+      - name: Sonuç sınırı (1000 kişide en çok %1 hata; ajan özet yazdı ve kritik/yüksek bulgu yok)
         if: always()
+        env:
+          AJAN: ${{ (github.event_name != 'workflow_dispatch' || inputs.ajan) && '1' || '0' }}
         run: |
           node tools/yuk-testi/sinir.mjs sonuc/ozet-[0-9]*.json
-          if [ -f sonuc/ajan-kod.txt ] && [ "$(cat sonuc/ajan-kod.txt)" != 0 ]; then echo "::error::Ajan yük altında kritik/yüksek bulgu buldu (sonuc/ajan.txt)"; exit 1; fi
+          # Eskiden yalnız ajan-kod.txt varsa bakılıyordu; ajan çöküp dosya yazılmayınca iş yeşil kalıyordu (24 Aralık 2026).
+          bash tools/yuk-testi/ajan-sinir.sh "$AJAN" sonuc
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: yuk-testi-sonuc, path: sonuc, retention-days: 30 }

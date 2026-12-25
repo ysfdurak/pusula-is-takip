@@ -17,6 +17,8 @@ const CIKTI = resolve(process.env.AJAN_CIKTI || 'tmp/ajan');
 const KANIT = join(CIKTI, 'kanit') + '/';
 mkdirSync(KANIT, { recursive: true });
 const YEREL_ANAHTAR = 'yerel-ajan-anahtari-' + '0'.repeat(40);
+const HIZLI = 'input[placeholder^="Ne yapılacak?"]';
+const HIZLI_AC = '.quick-create-ac'; // telefonda hızlı ekleme bu düğmenin arkasında (PUS-05)
 const KOSU = Date.now().toString(36); // her koşu kendi hesaplarını açar: önceki koşunun verisi sayıma karışmasın
 
 /** Adres verilmediyse sunucuyu kendimiz başlatırız: geçici klasör, demo alanları, MCP açık, e-posta kapalı. */
@@ -54,6 +56,15 @@ async function bulgu(seviye, persona, baslik, { adimlar = [], beklenen = '', ger
   console.log(`BULGU [${seviye}] (${persona}) ${baslik}\n   beklenen: ${beklenen}\n   gerçek:   ${gercek}`);
 }
 const gecti = (persona, ne) => { gecenler.push({ persona, ne }); console.log(`geçti   (${persona}) ${ne}`); };
+// Ajan yarıda çökerse ÖZET satırı yazılmaz; gece yük testi ve PR duman adımı bunu kırmızı sayar. Çöküş nedeni tek satırda
+// görünsün diye (24 Aralık 2026: telefon personası 45 sn bekleyip düştü, yük testi yeşil kaldı).
+for (const olay of ['uncaughtException', 'unhandledRejection']) {
+  process.on(olay, (e) => {
+    console.log(`AJAN ÇÖKTÜ (${gecenler.length} deneme geçmiş, ${bulgular.length} bulgu vardı): ${String(e?.stack || e).split('\n').slice(0, 3).join(' | ')}`);
+    if (sunucu) sunucu.kill('SIGTERM');
+    process.exit(2);
+  });
+}
 
 /** Persona için tarayıcı bağlamı: dev girişiyle oturum açar, demo alanına gelir. */
 async function oturum(email, { viewport = { width: 1440, height: 900 }, olcek = 1 } = {}) {
@@ -66,8 +77,16 @@ async function oturum(email, { viewport = { width: 1440, height: 900 }, olcek = 
   page.on('request', (r) => { if (r.url().endsWith('/api/workspace') && r.method() === 'POST') page._istekler.push(r.postData()); });
   await page.goto(`${BASE}/auth/dev?email=${encodeURIComponent(email.replace('@', '+' + KOSU + '@'))}`);
   await page.goto(BASE + '/');
-  await page.waitForSelector('input[placeholder^="Ne yapılacak?"]', { timeout: 45000 }); // yük altında açılış uzayabilir
+  // Pano açıldı mı: geniş ekranda hızlı ekleme kutusu, telefonda (≤700 px) onun kapalı düğmesi görünür (PUS-05, 24 Aralık 2026).
+  // Yalnız kutuyu beklemek telefon personasında 45 sn bekleyip ajanı çökertiyordu; gece yük testinde ÖZET çıkmadı.
+  await page.waitForSelector(`${HIZLI}:visible, ${HIZLI_AC}:visible`, { timeout: 45000 }); // yük altında açılış uzayabilir
   return { ctx, page };
+}
+/** Hızlı ekleme kutusu kapalıysa (telefon) düğmesine basıp açar; kutu görünür olunca döner. */
+async function hizliKutu(page) {
+  if (!(await page.isVisible(HIZLI)) && (await page.isVisible(HIZLI_AC))) await page.click(HIZLI_AC);
+  await page.waitForSelector(`${HIZLI}:visible`, { timeout: 15000 });
+  return HIZLI;
 }
 /**
  * Hızlı ekle + Enter. Sabit süre beklemez, kaydın sunucu yanıtını bekler (en çok 30 sn): yük altında yanıt
@@ -77,7 +96,7 @@ const hizliEkle = async (page, metin) => {
   const yanit = metin.trim()
     ? page.waitForResponse((r) => r.url().endsWith('/api/workspace') && r.request().method() === 'POST', { timeout: 30000 }).catch(() => null)
     : null;
-  await page.fill('input[placeholder^="Ne yapılacak?"]', metin);
+  await page.fill(await hizliKutu(page), metin);
   await page.keyboard.press('Enter');
   if (yanit) await yanit;
   await page.waitForTimeout(yanit ? 300 : 700);
@@ -123,7 +142,7 @@ const isSay = async (ctx, baslik) => {
   // 1b. Enter'a hızlı iki kez basma (çift kayıt?)
   await page.click('.sidebar nav button:has-text("Benim panom")');
   await page.waitForTimeout(500);
-  await page.fill('input[placeholder^="Ne yapılacak?"]', 'Rampa 4 forklift kontrolü');
+  await page.fill(await hizliKutu(page), 'Rampa 4 forklift kontrolü');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await page.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {}); // iki istek de bitsin (yük altında uzun sürebilir)
@@ -210,7 +229,7 @@ const isSay = async (ctx, baslik) => {
   const P = 'Zayıf bağlantı';
   const { ctx, page } = await oturum('saha@gmail.test');
   await ctx.setOffline(true);
-  await page.fill('input[placeholder^="Ne yapılacak?"]', 'Bağlantısızken açılan iş');
+  await page.fill(await hizliKutu(page), 'Bağlantısızken açılan iş');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(2500);
   const govde = await page.locator('body').innerText();
@@ -223,14 +242,14 @@ const isSay = async (ctx, baslik) => {
   await ctx.setOffline(false);
   await page.waitForTimeout(25000); // otomatik yenileme ~20 sn
   const kaldi = await isSay(ctx, 'Bağlantısızken açılan iş');
-  const taslak = await page.inputValue('input[placeholder^="Ne yapılacak?"]').catch(() => '');
+  const taslak = await page.inputValue(HIZLI).catch(() => '');
   console.log(`bilgi   (${P}) bağlantı gelince iş sunucuda: ${kaldi ? 'VAR (yeniden gönderilmiş)' : 'YOK (kaybolmuş)'}`);
   if (!kaldi && !uyari && !taslak) await bulgu('yüksek', P, 'Bağlantısızken girilen iş sessizce kayboluyor', { adimlar: ['Ağ kapalı iş ekle', 'Ağ açılınca sayfayı yenile'], beklenen: 'Ya kuyruğa alınıp gönderilmeli ya da kullanıcı açıkça uyarılmalı', gercek: 'İş yok, uyarı da yoktu', page });
 
   // Yavaş ağ: her API isteği 4 sn gecikmeli → çift tıklama ve bekleme göstergesi
   await ctx.route('**/api/workspace', async (r) => { await new Promise((s) => setTimeout(s, 4000)); await r.continue(); });
   await page.click('.sidebar nav button:has-text("Benim panom")');
-  await page.fill('input[placeholder^="Ne yapılacak?"]', 'Yavaş ağda açılan iş');
+  await page.fill(await hizliKutu(page), 'Yavaş ağda açılan iş');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
   const bekleme = (await page.locator('[aria-busy="true"], .spinner').count()) + (await page.getByText(/Kaydediliyor|Gönderiliyor/).count());
