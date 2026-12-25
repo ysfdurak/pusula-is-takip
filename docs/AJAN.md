@@ -5,7 +5,10 @@ Birim testleri "bu fonksiyon doğru mu?" sorusunu sorar. Bu ajan başka bir soru
 - Kod: [`tests/ajan/ajan.mjs`](../tests/ajan/ajan.mjs)
 - Çalıştırma: `npm run test:ajan`
 - Çıktı: `tmp/ajan/rapor.json` ve `tmp/ajan/kanit/NN.png`
-- Çıkış kodu: kritik ya da yüksek bulgu varsa `1`, yoksa `0` (CI ve gece koşusu bu kodla uyarı verir)
+- Çıkış kodu: kritik ya da yüksek bulgu varsa `1`, yoksa `0` ; ajan yarıda çökerse `2` ve `AJAN ÇÖKTÜ: …` satırı (ÖZET yazılmaz)
+- Nerede koşar: her PR'da kendi geçici sunucusuyla (`Tests and build` › "Kullanıcı gibi deneyen ajan (duman)", ~2 dk) ve gece yük testinde 1000 kişi yük altında. İkisi de `tools/yuk-testi/ajan-sinir.sh` ile biter: ÖZET satırı yoksa, bitiş kodu yazılmadıysa ya da kritik/yüksek bulgu varsa iş kırmızı.
+
+> **Neden PR'da da (25 Aralık 2026)?** PUS-05 telefonda hızlı ekleme kutusunu "Hızlı iş ekle" düğmesinin arkasına aldı. Ajan oturum açarken kutunun görünmesini bekliyordu; telefon personasında 45 sn bekleyip çöktü. Gece yük testi yine yeşil kaldı, çünkü yük betiğinin alt kabuğu `set -e` ile node düşünce bitiş kodunu hiç yazmıyordu ve sınır adımı yalnız kod dosyası varsa bakıyordu. Özette tek satır "Ajan özeti yok" kaldı. Artık ajan telefonda kapalı kutuyu açar (`hizliKutu`), çöküş tek satırla yazılır ve özetsiz ajan işi kırmızı yapar.
 
 ## Nasıl çalışır?
 

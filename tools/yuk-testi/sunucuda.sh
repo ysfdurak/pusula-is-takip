@@ -89,9 +89,12 @@ for N in $KADEMELER; do
   if [ ${#AJAN_ENV[@]} -gt 0 ]; then
     ( sleep $(( $(sn "$ARTIS") + 60 ))
       echo "Ajan başladı: $(date +%T) ($N kişi yük altında)" | tee -a "$OUT/ilerleme.txt"
+      # Alt kabuk `set -e`yi devralır: node düşünce "echo $?" hiç koşmuyor, ajan-kod.txt yazılmıyor ve sınır adımı yeşil
+      # kalıyordu (24 Aralık 2026). Kod her durumda yazılır.
+      AJAN_KOD=0
       AJAN_CIKTI="$OUT/ajan" AJAN_ETIKET="$N kişi yük altında" AJAN_MCP_ANAHTARI="$AJAN_ANAHTAR" \
-        node "$REPO/tests/ajan/ajan.mjs" http://localhost:18080 > "$OUT/ajan.txt" 2>&1
-      echo $? > "$OUT/ajan-kod.txt" ) &
+        node "$REPO/tests/ajan/ajan.mjs" http://localhost:18080 > "$OUT/ajan.txt" 2>&1 || AJAN_KOD=$?
+      echo "$AJAN_KOD" > "$OUT/ajan-kod.txt" ) &
     AJAN_PID=$!
   fi
   docker run --rm --network host -u 0 -v "$REPO/tools/yuk-testi:/s:ro" -v pusula-yuk-tohum:/veri:ro -v "$OUT:/out" grafana/k6 run -q \
@@ -127,3 +130,5 @@ if [ -f "$OUT/ajan.txt" ]; then
 fi
 echo
 echo "Sonuçlar: $OUT  (bu klasörü paylaşman yeterli: ozet.md, makine.txt, ilerleme.txt)"
+# Ajan istendiyse ÖZET satırı zorunlu: yoksa ajan çöktü ya da yarıda kaldı; test sessizce başarılı sayılmaz.
+bash "$REPO/tools/yuk-testi/ajan-sinir.sh" "$AJAN" "$OUT"
