@@ -11,6 +11,6 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 | **Demo** | https://pusula.ysfdurak.com/ |
 | **Yayın** | VPS, Docker Compose + Caddy (ters vekil); elle `docker compose up -d`; tanıtım GitHub Pages |
 | **Bilinen sınır** | Gerçek ekiple pilot yok. |
-| **Sonraki adım** | VPS’e son sürümü al. |
+| **Sonraki adım** | Kör test (kullanıcı). Sunucu ana dalı kendiliğinden alır (`ysf-guncelle`). |
 
 Commit bilgisi bilerek bu tabloda yok: belge kendi commit'ini yazamaz; doğrulanan commit, CI çalıştırmasının özetinde görünür.
