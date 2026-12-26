@@ -1,6 +1,6 @@
 # Değişiklik geçmişi
 
-## Yayımlanmamış
+## 0.9.0 — 2026-12-26 — İşin içeriği ve doğrulama yetkiye bağlı
 
 - **Telefonda ilk iş açılışta görünür (PUS-05):** Benim panom'da hızlı ekleme tek satırlık "Hızlı iş ekle" düğmesine indi, ekip kapsamı sekmelerin başındaki süzgeç düğmesine girdi (seçili ekibin adı düğmede yazar). İlk iş kartı 390×800 ekranda kaydırmadan tam görünüyor. Yarım kalan hızlı iş taslağı varsa kutu açık gelir. Bilgisayar görünümü değişmedi.
 - **İş sınırına yaklaşınca uyarı (PUS-07):** alanda 1.600 açık iş olunca yönetici Ekip panosu ve İş listesi'nde uyarı görür; "Eski açık işleri göster" 90 günden önce açılmış işleri en eskisinden sıralar. 2.000 işe gelince alanda kimse yeni iş açamıyordu ve önceden haber verilmiyordu. Sayı yalnız yöneticiye gider.

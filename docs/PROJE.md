@@ -31,7 +31,7 @@ Projenin merkez belgesi. Ayrıntılı belgeler `docs/` altında; burada tekrar e
 | **Teknoloji** | React (Vite, tek dosya derleme), Node.js sunucu, SQLite, zod; VPS'te Docker Compose + Caddy; MCP SDK 2 + MCP App |
 | **Canlı** | https://pusula.ysfdurak.com/ ("Örnek veriyle dene" ile girişsiz 24 saatlik demo alanı ya da Google ile giriş; İngilizce: `?lang=en`) |
 | **Depo** | https://github.com/ysfdurak/pusula-is-takip |
-| **Sürüm** | 0.8.3 (0.8.0: MCP, ölçek ve bağlantı kapsamı; 0.8.1: Node.js 26.15.1 güvenlik imajı; 0.8.2: MCP App giriş noktası ve görünüm durumu; 0.8.3: kurulum kılavuzunda güvenli yedek; bkz. CHANGELOG) |
+| **Sürüm** | 0.9.0 (0.8.0: MCP, ölçek ve bağlantı kapsamı; 0.8.1: Node.js 26.15.1 güvenlik imajı; 0.8.2: MCP App giriş noktası ve görünüm durumu; 0.8.3: kurulum kılavuzunda güvenli yedek; 0.9.0: iş içeriği ve doğrulamada yetki, kapanan erişimde oturum; bkz. CHANGELOG) |
 | **Boyut** | ~17.500 satır (arayüz, sunucu, ortak çekirdek; `src/fonts` ve testler hariç); 20 bileşen, 9 ekran; 213 birim ve sunucu testi + tarayıcı testleri |
 | **Durum** | Portföyde canlı; 1000 eş zamanlı kişi yük testinden hatasız geçti; gerçek ekiple pilot yok |
 
