@@ -12,7 +12,7 @@ const UC_SAAT = 3 * 3_600_000, DILIM_MS = 15 * 60_000;
 
 // Durum globalThis'te: aynı uygulama modülü iki kopya yükleyebiliyor (sayfa ve API ayrı paket); ikisi aynı ayarı görmeli.
 const ANAHTAR = Symbol.for('ysf.saatDilimi');
-const durum = globalThis[ANAHTAR] ??= { ad: VARSAYILAN, bicim: null, fark: new Map() };
+const durum = globalThis[ANAHTAR] ??= { ad: VARSAYILAN, bicim: null, fark: new Map(), gun: new Map() };
 
 /** Dilimi kurar. Boş değer Türkiye'dir. Tanınmayan ad ayarı değiştirmez ve false döner (çağıran açılışta durur ya da uyarır). */
 export function saatDilimiKur(ad) {
@@ -23,7 +23,7 @@ export function saatDilimiKur(ad) {
   try {
     bicim = new Intl.DateTimeFormat('en-US', { timeZone: s, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
   } catch { durum.red = s; return false; }
-  Object.assign(durum, { ad: s, bicim: s === VARSAYILAN ? null : bicim, fark: new Map() });
+  Object.assign(durum, { ad: s, bicim: s === VARSAYILAN ? null : bicim, fark: new Map(), gun: new Map() });
   return true;
 }
 export const saatDilimi = () => durum.ad;
@@ -62,8 +62,15 @@ export function kurulumAni(yerel) {
 }
 /** Günün ilk anı ve ertesi günün ilk anı (bas ≤ t < bit). Saatin değiştiği gün 23 ya da 25 saattir. */
 export function gunAraligi(gun) {
-  const ertesi = new Date(Date.parse(`${gun}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  return [kurulumAni(gun), kurulumAni(ertesi)];
+  let a = durum.gun.get(gun);   // liste sıralarken aynı gün binlerce kez sorulur (Pusula gündemi 1.500 işte 6 kat yavaşlamıştı)
+  if (!a) {
+    const ogle = Date.parse(`${gun}T12:00:00Z`);
+    if (Number.isNaN(ogle)) return [NaN, NaN];
+    a = Object.freeze([kurulumAni(gun), kurulumAni(new Date(ogle + 86_400_000).toISOString().slice(0, 10))]);
+    if (durum.gun.size >= 5_000) durum.gun.clear();
+    durum.gun.set(gun, a);
+  }
+  return a;
 }
 /** Günün son anı (ms): "gün sonuna kadar" terminleri. */
 export const gunSonu = gun => gunAraligi(gun)[1] - 1;

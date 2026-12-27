@@ -1,12 +1,11 @@
 // Sabah özeti: her üyeye kendi işlerinden geciken, bugün termini olan ve bu hafta termini olanlar.
 // Saatler kurulumun saat dilimine göre hesaplanır.
 import { gunEkle, haftaGunu } from './ortak-zaman.js';
-import { terminIso } from './termin.js';
+import { terminAni } from './termin.js';
 import { canAccessTask, normalizeState } from './workspaceModel.js';
 import { kurulumGunu, kurulumSaati } from './saat-dilimi.js';
 
 const dayKey = kurulumGunu;
-const dueOf = terminIso;
 
 /** Kurulumun saatine göre tarih (YYYY-AA-GG), saat ve hafta günü (0 pazar) */
 export function localClock(now) {
@@ -28,11 +27,11 @@ export function agendaFor(state, member, now) {
     (task) => !['done', 'cancelled'].includes(task.status) && canAccessTask(task, state, member.email, member.role),
   );
   const mine = open.filter((task) => task.assignees.includes(member.email));
-  const withDue = mine.filter((task) => dueOf(task)).sort((a, b) => dueOf(a).localeCompare(dueOf(b)));
-  const overdue = withDue.filter((task) => Date.parse(dueOf(task)) < now);
-  const todays = withDue.filter((task) => Date.parse(dueOf(task)) >= now && dayKey(Date.parse(dueOf(task))) === today);
+  const withDue = mine.filter((task) => terminAni(task) !== null).sort((a, b) => terminAni(a) - terminAni(b));
+  const overdue = withDue.filter((task) => terminAni(task) < now);
+  const todays = withDue.filter((task) => terminAni(task) >= now && dayKey(terminAni(task)) === today);
   const week = withDue.filter((task) => {
-    const day = dayKey(Date.parse(dueOf(task)));
+    const day = dayKey(terminAni(task));
     return day > today && day <= weekEnd;
   });
   // Ekip yöneticisine, ekibinin havuzunda sorumlu bekleyen işler
