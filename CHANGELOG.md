@@ -1,5 +1,9 @@
 # Değişiklik geçmişi
 
+## Yayınlanmadı
+
+- **Kurumun saat dilimi ayarlanabilir (`PUSULA_SAAT_DILIMI`):** Türkiye dışındaki kurum kendi dilimini yazar (ör. `Europe/London`). Termin girişi, gecikme, "bugün" ve 7 günlük takvim, tekrar eden işler, Excel çıktısı, sabah özeti ve Claude yanıtları ona göre hesaplanır; yaz saati kendiliğinden işler (her gün 09.00'daki iş 09.00'da kalır). Boşsa Türkiye'dir, var olan kurulumda hiçbir şey değişmez. Tanınmayan ad yazılırsa sunucu açık bir iletiyle durur. Termin tek yerden okunur (`src/shared/termin.js`). Test: `tests/unit/saatDilimi.test.js`.
+
 ## 0.9.0 — 2026-12-26 — İşin içeriği ve doğrulama yetkiye bağlı
 
 - **Telefonda ilk iş açılışta görünür (PUS-05):** Benim panom'da hızlı ekleme tek satırlık "Hızlı iş ekle" düğmesine indi, ekip kapsamı sekmelerin başındaki süzgeç düğmesine girdi (seçili ekibin adı düğmede yazar). İlk iş kartı 390×800 ekranda kaydırmadan tam görünüyor. Yarım kalan hızlı iş taslağı varsa kutu açık gelir. Bilgisayar görünümü değişmedi.

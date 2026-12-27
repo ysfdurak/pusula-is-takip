@@ -1,5 +1,8 @@
 // Tekrarlanan işler: tekrar eden bir iş tamamlanınca bir sonraki kopyası açılır.
-// Saatler Türkiye saatine (UTC+3, yaz saati yok) göre hesaplanır.
+// Saatler kurulumun saat dilimine göre hesaplanır (PUSULA_SAAT_DILIMI, varsayılan Türkiye).
+import { ayEkle, gunEkle, gunFarki, haftaGunu } from './ortak-zaman.js';
+import { kurulumAni, kurulumGunu, kurulumYerel } from './saat-dilimi.js';
+
 export const RECURRENCE_LABELS = {
   '': 'Tekrarlanmaz',
   daily: 'Her gün',
@@ -8,33 +11,22 @@ export const RECURRENCE_LABELS = {
   monthly: 'Her ay',
 };
 
-const OFFSET = 3 * 3600e3;
+/** Kurulumun saatine göre ayın günü. */
+export const localDay = (ms) => Number(kurulumGunu(ms).slice(8, 10));
 
-/** Türkiye saatine göre ayın günü. */
-export const localDay = (ms) => new Date(ms + OFFSET).getUTCDate();
+/** Anı takvimde başka güne taşır, saati aynı kalır: yaz saati başlasa da her sabah 09.00'daki iş 09.00'da kalır. */
+const onDay = (ms, day) => kurulumAni(day + kurulumYerel(ms).slice(10)) + (ms % 60_000);
 
 /** @param {number} [anchorDay] aylık tekrarın hedef günü; verilmezse bu terminin günü */
 function step(ms, freq, anchorDay = 0) {
-  let local = new Date(ms + OFFSET);
-  if (freq === 'monthly') {
-    let day = anchorDay || local.getUTCDate();
-    let next = new Date(local);
-    next.setUTCDate(1);
-    next.setUTCMonth(next.getUTCMonth() + 1);
-    let lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
-    next.setUTCDate(Math.min(day, lastDay));
-    return next.getTime() - OFFSET;
-  }
-  if (freq === 'weekly') {
-    return ms + 7 * 864e5;
-  }
-  let next = ms + 864e5;
+  const day = kurulumGunu(ms);
+  if (freq === 'monthly') return onDay(ms, ayEkle(day, 1, anchorDay || localDay(ms)));
+  if (freq === 'weekly') return onDay(ms, gunEkle(day, 7));
+  let next = gunEkle(day, 1);
   if (freq === 'weekdays') {
-    while ([0, 6].includes(new Date(next + OFFSET).getUTCDay())) {
-      next += 864e5;
-    }
+    while ([0, 6].includes(haftaGunu(next))) next = gunEkle(next, 1);
   }
-  return next;
+  return onDay(ms, next);
 }
 
 /** Bir sonraki termin: şu andan sonraki ilk tekrar. Kaçırılan tekrarlar atlanır. */
@@ -52,8 +44,10 @@ export function nextDue(dueAt, freq, now, anchorDay = 0) {
 export function recurringCopy(task, id, createId, now) {
   let anchor = task.recurrenceDay || localDay(Date.parse(task.dueAt));
   let due = nextDue(task.dueAt, task.recurrence, now, task.recurrence === 'monthly' ? anchor : 0);
-  let shift = due - Date.parse(task.dueAt);
-  let start = task.plannedStart ? Date.parse(task.plannedStart) + shift : now;
+  // Başlangıç da aynı gün sayısı kadar kayar, saati değişmez.
+  let shift = gunFarki(kurulumGunu(Date.parse(task.dueAt)), kurulumGunu(due));
+  let planned = Date.parse(task.plannedStart);
+  let start = task.plannedStart ? onDay(planned, gunEkle(kurulumGunu(planned), shift)) : now;
   return {
     ...structuredClone(task),
     id,

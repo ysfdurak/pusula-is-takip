@@ -13,7 +13,7 @@ import { createAnalytics, isAutomated } from './analytics.js';
 import { gercekIp, sinirAnahtari } from './gercek-ip.js';
 import { langOf, wrapResponse } from './i18n.js';
 import { anahtarBul, ozet, sunulanAnahtar } from './ortak-mcp.js';
-import { trGunu } from '../src/shared/ortak-zaman.js';
+import { VARSAYILAN, kurulumGunu, saatDilimi } from '../src/shared/saat-dilimi.js';
 
 const MAX_BODY = 8 * 1024 * 1024; // 5 MB ek dosya base64 ile ~6,7 MB eder
 const COOKIE = 'pusula_sid';
@@ -139,7 +139,9 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
     for (const [k, list] of guestOpens) if (!list.some((t) => t > now - 864e5)) guestOpens.delete(k);
   };
   // Herkese açık demoda arayüz sayfasına arama ve paylaşım etiketleri eklenir; şirket kurulumunda sayfa değişmez.
-  const pageHtml = demo ? withSeoHead(html, config.appUrl) : html;
+  // Kurulumun saat dilimi sayfaya yazılır; tarayıcı gün ve saatleri ona göre gösterir (src/shared/saat-dilimi.js).
+  const dilimliHtml = saatDilimi() === VARSAYILAN ? html : String(html).replace(/<html\b/, `<html data-saat-dilimi="${escapeHtml(saatDilimi())}"`);
+  const pageHtml = demo ? withSeoHead(dilimliHtml, config.appUrl) : dilimliHtml;
   // Tek dosyalık arayüz ~800 KB: her istekte yeniden sıkıştırmak ters vekilde (Caddy) işlemciyi dolduruyordu
   // (Kasım 2026 yük testi). Sayfa herkes için aynı olduğundan açılışta bir kez sıkıştırılır; ETag ile tarayıcı
   // aynı sürümü tekrar indirmez (304). Caddy, Content-Encoding'i olan yanıtı yeniden sıkıştırmaz.
@@ -743,7 +745,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         }
         const name = String(body.name || '');
         if (!/^(ekran|gorunum):[a-z]{1,24}$|^is:excel$/.test(name)) return json(res, 400, { error: 'Bilinmeyen olay.' });
-        const today = trGunu();   // UTC günü değil: günlük sınır 03.00'te değil gece yarısı yenilenir
+        const today = kurulumGunu();   // UTC günü değil: günlük sınır 03.00'te değil gece yarısı yenilenir
         const budget = eventBudget.get(session.email);
         if (budget?.day === today && budget.count >= 500) return json(res, 429, { error: 'Çok fazla olay.' });
         eventBudget.set(session.email, { day: today, count: budget?.day === today ? budget.count + 1 : 1 });

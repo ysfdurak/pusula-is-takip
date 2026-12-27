@@ -293,9 +293,9 @@ export function DashboardInsights(e) {
                   <small>
                     {index === 0
                       ? 'Bugün'
-                      : new Date(day.date + 'T12:00:00+03:00').toLocaleDateString('tr-TR', {
+                      : new Date(day.date + 'T12:00:00Z').toLocaleDateString('tr-TR', {
                           weekday: 'short',
-                          timeZone: 'Europe/Istanbul',
+                          timeZone: 'UTC',
                         })}
                   </small>
                   <strong>{day.date.slice(-2)}</strong>

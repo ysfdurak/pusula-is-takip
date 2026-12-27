@@ -1,4 +1,7 @@
 // Bildirim e-postası şablonları (Outlook uyumlu: tablo düzeni, satır içi stil).
+import { saatDilimi } from '../../src/shared/saat-dilimi.js';
+import { terminIso } from '../../src/shared/termin.js';
+
 const STATUS = { todo: 'Başlanmadı', doing: 'Devam ediyor', done: 'Tamamlandı', cancelled: 'İptal' };
 const PRIORITY = { low: 'Düşük', normal: 'Normal', high: 'Yüksek', urgent: 'Acil' };
 
@@ -6,9 +9,9 @@ export const escapeHtml = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const formatDue = (task) => {
-  const iso = task.dueAt || (task.date ? task.date + 'T20:59:59Z' : '');
+  const iso = terminIso(task);
   if (!iso) return 'Termin yok';
-  return new Date(iso).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleString('tr-TR', { timeZone: saatDilimi(), day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 };
 
 /** Bildirimdeki işe giden bağlantı; uygulama ?workspace= ve ?task= parametreleriyle işi doğrudan açar */

@@ -13,7 +13,7 @@
 //   - Olaylar ANALYTICS_RETENTION_DAYS (varsayılan 180) gün sonra silinir.
 //   - Geri bildirimde e-posta YALNIZCA kişi "bana dönebilirsin" derse saklanır.
 import { createHmac, randomBytes } from 'node:crypto';
-import { trGunu } from '../src/shared/ortak-zaman.js';
+import { kurulumGunu } from '../src/shared/saat-dilimi.js';
 
 const NAME = /^[a-z0-9_:-]{1,48}$/;
 // Otomatik ziyaretler ölçülmez: Claude'un sayfa kontrolleri ve testleri, otomatik/başsız tarayıcılar, botlar.
@@ -26,7 +26,7 @@ export const isAutomated = (req) =>
 const DAY = 864e5;
 
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const dayKey = trGunu;
+const dayKey = kurulumGunu;
 
 /** Ekran ve olay adlarının Türkçe karşılıkları (yönetici sayfası için). */
 export const LABELS = {

@@ -1,3 +1,4 @@
+import { terminAni } from '../shared/termin.js';
 import { ArrowUpRightIcon, PlusIcon, UsersIcon } from 'lucide-react';
 import { taskTeamIds } from '../shared/workspaceModel.js';
 
@@ -24,11 +25,7 @@ export function TeamHub({ state, members, admin, user, onEdit, onOpen }) {
           let matchingTasks = state.tasks.filter(
             (task) => taskTeamIds(task).includes(team.id) && !['done', 'cancelled'].includes(task.status),
           );
-          let c = matchingTasks.filter((task) =>
-            task.dueAt
-              ? Date.parse(task.dueAt) < Date.now()
-              : task.date && Date.parse(task.date + 'T23:59:59+03:00') < Date.now(),
-          );
+          let c = matchingTasks.filter((task) => terminAni(task) !== null && terminAni(task) < Date.now());
           let l = matchingTasks.filter((task) => !task.assignees.length);
           return (
             <article className={team.active ? '' : 'inactive'} key={team.id}>

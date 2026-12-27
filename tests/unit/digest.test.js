@@ -1,7 +1,7 @@
 // Sabah özeti: içerik seçimi, gönderim saati, günde bir kez, tercih ve şirket dışı adres.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { digestFor, istanbulClock } from '../../src/shared/digest.js';
+import { digestFor, localClock } from '../../src/shared/digest.js';
 import { runDigest } from '../../server/mail/digest.js';
 import { buildDigestEmail } from '../../server/mail/templates.js';
 
@@ -49,7 +49,7 @@ test('gönderim: hafta içi saatinde günde bir kez; hafta sonu ve saatinden ön
   const sent = [];
   const mailer = { name: 'test', send: async (m) => sent.push(m.to) };
   const opts = { load: () => d, persist: () => {}, mailer, appUrl: 'https://p.test/', hour: 8, allowedDomains: ['sirket.test'] };
-  assert.equal(istanbulClock(NOW).weekday, 1);
+  assert.equal(localClock(NOW).weekday, 1);
   await runDigest({ ...opts, now: NOW - 3600e3 }); // 07:30
   assert.equal(sent.length, 0);
   await runDigest({ ...opts, now: NOW });

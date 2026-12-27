@@ -1,16 +1,14 @@
 // Ekip panosu istatistikleri: geciken, sahipsiz, engelli, onay bekleyen işler, iş yükü, 7 günlük takvim.
 // Saf fonksiyon: veriyi nereden aldığını bilmez. Web arayüzü (Ekip panosu) ve MCP araçları aynı hesabı kullanır.
-import { dtf } from './dtf.js';
 
-const istanbulDayKey = (now) =>
-  dtf('sv-SE', {
-    timeZone: 'Europe/Istanbul',
-  }).format(new Date(now));
+import { gunEkle } from './ortak-zaman.js';
+import { kurulumGunu } from './saat-dilimi.js';
+import { terminAni } from './termin.js';
+const dayKey = kurulumGunu;
 
 const isActiveTask = (task) => !['done', 'cancelled'].includes(task.status);
 
-export const dueTime = (task) =>
-  task.dueAt ? Date.parse(task.dueAt) : task.date ? Date.parse(task.date + 'T23:59:59+03:00') : null;
+export const dueTime = terminAni;
 
 export function buildDashboardStats(
   workspace,
@@ -23,7 +21,7 @@ export function buildDashboardStats(
 ) {
   let matchingTasks = workspace.tasks.filter(isActiveTask);
   let s = now - reportDays * 864e5;
-  let c = istanbulDayKey(now);
+  let c = dayKey(now);
   let l = matchingTasks.filter((task) => {
     let t = dueTime(task);
     return t !== null && t < now;
@@ -121,7 +119,6 @@ export function buildDashboardStats(
     else if (task.assignees.some((email) => allBalance.overloaded.includes(email))) lateContext.overloaded++;
     else lateContext.unexplained++;
   }
-  let te = Date.parse(c + 'T00:00:00+03:00');
   return {
     balance,
     lateContext,
@@ -146,12 +143,12 @@ export function buildDashboardStats(
         length: 7,
       },
       (e, t) => {
-        let n = istanbulDayKey(te + t * 864e5);
+        let n = gunEkle(c, t);
         return {
           date: n,
           tasks: matchingTasks.filter((task) => {
             let t = dueTime(task);
-            return t !== null && istanbulDayKey(t) === n;
+            return t !== null && dayKey(t) === n;
           }),
         };
       },
@@ -161,14 +158,14 @@ export function buildDashboardStats(
         length: 7,
       },
       (t, n) => {
-        let r = istanbulDayKey(te - (6 - n) * 864e5);
+        let r = gunEkle(c, n - 6);
         return {
           date: r,
           count: reportTasks.filter(
             (task) =>
               task.status === 'done' &&
               task.completedAt &&
-              istanbulDayKey(Date.parse(task.completedAt)) === r,
+              dayKey(Date.parse(task.completedAt)) === r,
           ).length,
         };
       },

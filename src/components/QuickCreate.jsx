@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CalendarDaysIcon, ChevronDownIcon, CornerDownLeftIcon, LayersIcon, PlusIcon } from 'lucide-react';
 import { MAX_TITLE } from '../shared/workspaceModel.js';
 import { TITLE_HINT } from '../lib/labels.js';
-import { EMPTY_QUICK_DRAFT, istanbulDay } from '../lib/taskViews.js';
+import { EMPTY_QUICK_DRAFT, dayInDays } from '../lib/taskViews.js';
 
 export function QuickCreate({
   draft,
@@ -248,7 +248,7 @@ export function QuickCreate({
                   type="button"
                   onClick={() =>
                     ee({
-                      date: istanbulDay(Date.now()),
+                      date: dayInDays(Date.now(), 0),
                     })
                   }
                 >
@@ -258,7 +258,7 @@ export function QuickCreate({
                   type="button"
                   onClick={() =>
                     ee({
-                      date: istanbulDay(Date.now() + 864e5),
+                      date: dayInDays(Date.now(), 1),
                     })
                   }
                 >

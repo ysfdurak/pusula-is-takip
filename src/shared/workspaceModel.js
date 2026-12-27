@@ -1,4 +1,5 @@
-import { dtf } from './dtf.js';
+import { kurulumGunu } from './saat-dilimi.js';
+import { terminIso } from './termin.js';
 import { z } from 'zod';
 import { foldSearch } from './search.js';
 
@@ -383,7 +384,7 @@ export function validateSchedule(next, current) {
     if (next.workRules.dueRequired && !task.dueAt && !task.date) {
       return 'Bu ekipte termin tarihi zorunlu.';
     }
-    let due = task.dueAt || (task.date ? task.date + 'T23:59:59+03:00' : '');
+    let due = terminIso(task);
     if (!due) {
       continue;
     }
@@ -391,10 +392,7 @@ export function validateSchedule(next, current) {
     if (Number.isNaN(Date.parse(due))) {
       return 'Geçerli bir termin tarihi girin.';
     }
-    let dayOf = (e) =>
-      dtf('sv-SE', {
-        timeZone: 'Europe/Istanbul',
-      }).format(new Date(e));
+    let dayOf = (e) => kurulumGunu(Date.parse(e));
     let durationDays =
       (Date.parse(dayOf(due) + 'T00:00:00Z') - Date.parse(dayOf(start) + 'T00:00:00Z')) / 864e5;
     if (durationDays < 0) {
@@ -805,12 +803,8 @@ export function stampTaskMetadata(task, previous, actor, now) {
   task.revisionCount = (previous?.revisionCount || 0) + +!!changes.length;
   task.dueRevisionCount = (previous?.dueRevisionCount || 0) + +!!dueChanged;
   task.originalDueAt = previous
-    ? previous.originalDueAt ||
-      previous.dueAt ||
-      (previous.date
-        ? previous.date + 'T20:59:59Z'
-        : task.dueAt || (task.date ? task.date + 'T20:59:59Z' : ''))
-    : task.dueAt || (task.date ? task.date + 'T20:59:59Z' : '');
+    ? previous.originalDueAt || terminIso(previous) || terminIso(task)
+    : terminIso(task);
   return {
     changes,
     dueChanged,

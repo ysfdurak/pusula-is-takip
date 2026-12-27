@@ -4,6 +4,7 @@
 // Kullananlar:
 //   - Ziyaretçi demosu, DEMO_DATASET=portfoy iken (server/demo.js). Varsayılan demo (örnek depo ekibi) değişmez.
 //   - Kendi hesabına ayrı çalışma alanı yükleyen betik (server/portfoy-yukle.js).
+import { trGunu } from './ortak-zaman.js';
 import { DEFAULT_NOTIFY_POLICY, normalizeState, validateStructure } from './workspaceModel.js';
 import { DEMO_USERS } from './sampleData.js';
 import PORTFOLIO from './portfolio.json' with { type: 'json' };
@@ -42,7 +43,7 @@ export function portfolioState({ owner = PORTFOLIO_OWNER.email, manager = DEMO_U
 export const PORTFOLIO_TODAY = '2026-11-19';
 const DAY = 864e5;
 /** Türkiye saatine göre gün (YYYY-MM-DD) */
-const trDay = (ms) => new Date(ms + 3 * 36e5).toISOString().slice(0, 10);
+const trDay = trGunu;
 
 /** Durumdaki bütün tarihleri `days` gün kaydırır (saat aynı kalır; Türkiye'de yaz saati yok). */
 export function shiftStateDates(state, days) {

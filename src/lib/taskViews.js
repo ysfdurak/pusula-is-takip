@@ -1,4 +1,6 @@
-import { dtf } from '../shared/dtf.js';
+import { gunEkle } from '../shared/ortak-zaman.js';
+import { gunSonu, kurulumGunu } from '../shared/saat-dilimi.js';
+import { terminAni } from '../shared/termin.js';
 import { taskFromTemplate, taskSchema } from '../shared/workspaceModel.js';
 
 // Tamamlama kuralları ortak katmanda: arayüz, sunucu ve MCP aynı kuralı kullanır.
@@ -21,8 +23,7 @@ export const decisionsNewestFirst = (decisions) =>
 
 const isOpenTask = (task) => !['done', 'cancelled'].includes(task.status);
 
-const dueTimestamp = (task) =>
-  task.dueAt ? Date.parse(task.dueAt) : task.date ? Date.parse(task.date + 'T23:59:59+03:00') : null;
+const dueTimestamp = terminAni;
 
 /** "Bugün" boşken gösterilecek sıradaki açık iş: en yakın termin, terminsizler sonda. Açık iş yoksa null (PUS-04). */
 export function nextOpenTask(tasks) {
@@ -53,9 +54,7 @@ export function filterFocusTasks(focusPool, workspace, focusSettings, now, i) {
       let s =
         a === null
           ? ''
-          : dtf('sv-SE', {
-              timeZone: 'Europe/Istanbul',
-            }).format(new Date(a));
+          : kurulumGunu(a);
       return (focusSettings.person !== 'all' && !task.assignees.includes(focusSettings.person)) ||
         (!o &&
           focusSettings.closedDays &&
@@ -90,13 +89,10 @@ export const EMPTY_QUICK_DRAFT = {
   template: '',
 };
 
-export const istanbulDay = (e) =>
-  dtf('sv-SE', {
-    timeZone: 'Europe/Istanbul',
-  }).format(new Date(e));
+/** e anından t gün sonrasının günü. Takvimde sayılır: saatin değiştiği gün 24 saat eklemek aynı güne düşebilir. */
+export const dayInDays = (e, t) => gunEkle(kurulumGunu(e), t);
 
-export const endOfDayInDays = (e, t) =>
-  new Date(istanbulDay(e + t * 864e5) + 'T23:59:59.999+03:00').toISOString();
+export const endOfDayInDays = (e, t) => new Date(gunSonu(dayInDays(e, t))).toISOString();
 
 export function buildQuickTask(e, workspace, n, user, i, a, o, s) {
   let template = workspace.templates.find((template) => template.id === e.template);
@@ -129,7 +125,7 @@ export function buildQuickTask(e, workspace, n, user, i, a, o, s) {
   task.assignees = u;
   task.kind = u.length > 1 ? 'shared' : template?.task.kind || 'individual';
   task.plannedStart = new Date(s).toISOString();
-  task.dueAt = e.date ? new Date(e.date + 'T23:59:59.999+03:00').toISOString() : '';
+  task.dueAt = e.date ? new Date(gunSonu(e.date)).toISOString() : '';
   task.date = e.date;
   task.project = i === null ? task.project : i;
   if (task.project && !workspace.projects.some((project) => project.id === task.project)) {
