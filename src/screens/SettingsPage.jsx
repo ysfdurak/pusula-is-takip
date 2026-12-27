@@ -1,4 +1,5 @@
 // Ayarlar: tercihler, e-posta, bildirim kuralları, termin kuralları. App.jsx'ten ayrıldı; değerleri AppContext üzerinden alır.
+import { saatDilimi } from '../shared/saat-dilimi.js';
 import {
   ArchiveIcon,
   BellIcon,
@@ -329,7 +330,7 @@ function PermissionLog({ demo, workspaceId }) {
           {rows.map((row, i) => (
             <li key={row.at + '-' + i}>
               <time dateTime={new Date(row.at).toISOString()}>
-                {new Date(row.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}
+                {new Date(row.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short', timeZone: saatDilimi() })}
               </time>
               <span>
                 <strong>{LOG_LABELS[row.action] || row.action}</strong>

@@ -1,4 +1,5 @@
 // Tüm formlar ve pencereler (yeni iş, revizyon, engel, üye…). App.jsx'ten ayrıldı; değerleri AppContext üzerinden alır.
+import { terminIso } from '../shared/termin.js';
 import { DateShortcuts } from '../components/DateShortcuts.jsx';
 import { RECURRENCE_LABELS } from '../shared/recurrence.js';
 import { GlobalSearch } from '../components/GlobalSearch.jsx';
@@ -6,7 +7,7 @@ import { PeoplePicker } from '../components/PeoplePicker.jsx';
 import { TaskRouting } from '../components/TaskRouting.jsx';
 import { TeamEditor } from '../components/TeamEditor.jsx';
 import { trapFocus } from '../lib/focusTrap.js';
-import { formatDateTime, fromDateTimeInput, toDateTimeInput } from '../lib/format.js';
+import { formatDateTime, fromDateTimeInput, toDateTimeInput, timeZoneName } from '../lib/format.js';
 import { dayText } from '../shared/dateText.js';
 import { PRIORITY_LABELS, TASK_STATUS_LABELS, TITLE_HINT } from '../lib/labels.js';
 import { autoStartFor, completionIssues, taskObstacles } from '../lib/taskViews.js';
@@ -596,7 +597,7 @@ export function ModalHost() {
                       {(() => {
                         // Kayıtlı termin: hazır seçim ya da yeni tarih yalnız "Yeni termin"i değiştirir (M20)
                         const saved = workspace.tasks.find((task) => task.id === modal.item.id) || modal.item;
-                        return formatDateTime(saved.dueAt || (saved.date ? saved.date + 'T20:59:59Z' : ''));
+                        return formatDateTime(terminIso(saved));
                       })()}
                     </strong>
                   </span>
@@ -609,12 +610,12 @@ export function ModalHost() {
                   </span>
                 </div>
                 <label className="form-label">
-                  Yeni termin (Türkiye saati)
+                  {`Yeni termin (${timeZoneName()})`}
                   <input
                     type="datetime-local"
                     name="dueAt"
                     value={toDateTimeInput(
-                      modal.item.dueAt || (modal.item.date ? modal.item.date + 'T20:59:59Z' : ''),
+                      terminIso(modal.item),
                     )}
                     required={workspace.workRules.dueRequired}
                     onChange={(event) =>
@@ -707,7 +708,7 @@ export function ModalHost() {
                 ) : (
                   <>
                     {inputField(
-                      'Yeni termin (Türkiye saati)',
+                      `Yeni termin (${timeZoneName()})`,
                       'dueAt',
                       'datetime-local',
                       '',
@@ -915,7 +916,7 @@ export function ModalHost() {
                       type="datetime-local"
                       name="dueAt"
                       value={toDateTimeInput(
-                        modal.item.dueAt || (modal.item.date ? modal.item.date + 'T20:59:59Z' : ''),
+                        terminIso(modal.item),
                       )}
                       required={workspace.workRules.dueRequired || !!modal.item.recurrence}
                       onChange={(event) =>

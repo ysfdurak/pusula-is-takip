@@ -1,3 +1,4 @@
+import { saatDilimi } from '../shared/saat-dilimi.js';
 import { ArrowUpRightIcon } from 'lucide-react';
 import { tMessage } from '../i18n.js';
 
@@ -25,7 +26,7 @@ export function NotificationGroups({ items, onRead, onOpen, name }) {
             </span>
             <span>
               {new Date(i[0].created).toLocaleDateString('tr-TR', {
-                timeZone: 'Europe/Istanbul',
+                timeZone: saatDilimi(),
                 day: 'numeric',
                 month: 'short',
               })}
@@ -50,7 +51,7 @@ export function NotificationGroups({ items, onRead, onOpen, name }) {
                   {name(e.recipient)}
                   {' · '}
                   {new Date(e.created).toLocaleString('tr-TR', {
-                    timeZone: 'Europe/Istanbul',
+                    timeZone: saatDilimi(),
                   })}
                   {' · E-posta: '}
                   {{

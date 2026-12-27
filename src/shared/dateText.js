@@ -1,11 +1,11 @@
 // Tarih ve sayı yazımı (arayüz): yıl, gecikme günü ve yüzde. Saf fonksiyonlar; birim testleri Node'da çalıştırır.
 // 'tr-TR' derlemede seçili dilin yerel ayarına çevrilir (ceviri/vite-ceviri.js), bu yüzden varsayılan değer olarak yazılır.
+import { terminAni } from './termin.js';
 import { dtf } from './dtf.js';
-import { trGunu } from './ortak-zaman.js';
+import { kurulumAni, kurulumGunu, saatDilimi } from './saat-dilimi.js';
 
-const TZ = 'Europe/Istanbul';
-/** Anın İstanbul takvim günü (YYYY-AA-GG) */
-export const dayKey = trGunu;
+/** Anın kurulumdaki takvim günü (YYYY-AA-GG) */
+export const dayKey = kurulumGunu;
 
 /** Tarih bu yıldan değilse biçime yıl eklenir ("18 Kas 2025"); bu yılın tarihleri kısa kalır. */
 export const yearOption = (ms, now = Date.now()) =>
@@ -21,13 +21,14 @@ export const dayText = (day, locale = 'tr-TR') =>
 export const formatPercent = (n, locale = 'tr-TR') =>
   new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format((Number(n) || 0) / 100);
 
-/** İşin termin günü (YYYY-AA-GG, İstanbul); termin yoksa '' */
+/** İşin termin günü (YYYY-AA-GG, kurulumun saatiyle); termin yoksa '' */
 export const dueDay = (task) => (task.dueAt ? dayKey(Date.parse(task.dueAt)) : task.date || '');
 
 /** Açık işin termini geçti mi (saatli terminde saat, günlükte gün sonu) */
 export const isTaskLate = (task, now) =>
   !['done', 'cancelled'].includes(task.status) &&
-  !!(task.dueAt ? Date.parse(task.dueAt) < now : task.date && Date.parse(task.date + 'T23:59:59+03:00') < now);
+  terminAni(task) !== null &&
+  terminAni(task) < now;
 
 /** Termin gününden bu yana geçen takvim günü (bugün geçtiyse 0) */
 export function lateDays(task, now) {
@@ -44,9 +45,9 @@ export function lateText(task, now) {
 
 /** Kısa termin yazımı: "18 Kas", saatliyse "18 Kas 23:59", başka yılın tarihiyse yıl da yazılır */
 export function shortDate(value, { time = false, now = Date.now(), locale = 'tr-TR' } = {}) {
-  const ms = typeof value === 'number' ? value : /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value + 'T12:00:00+03:00') : Date.parse(value);
+  const ms = typeof value === 'number' ? value : /^\d{4}-\d{2}-\d{2}$/.test(value) ? kurulumAni(value + 'T12:00') : Date.parse(value);
   return dtf(locale, {
-    timeZone: TZ,
+    timeZone: saatDilimi(),
     day: 'numeric',
     month: 'short',
     ...yearOption(ms, now),

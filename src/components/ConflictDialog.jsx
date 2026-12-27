@@ -1,27 +1,16 @@
-import { dtf } from '../shared/dtf.js';
+import { kurulumAni, kurulumYerel, saatDilimi } from '../shared/saat-dilimi.js';
+import { terminIso } from '../shared/termin.js';
 import { useState } from 'react';
 import { GitBranchIcon, XIcon } from 'lucide-react';
 import { FIELD_LABELS } from '../shared/workspaceModel.js';
 
-export const toLocalDateTimeInput = (e) =>
-  e
-    ? dtf('sv-SE', {
-        timeZone: 'Europe/Istanbul',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-        .format(new Date(e))
-        .replace(' ', 'T')
-    : '';
+export const toLocalDateTimeInput = (e) => (e ? kurulumYerel(Date.parse(e)) : '');
 
 export function fromLocalDateTimeInput(e, dueAt, date = '') {
-  return e === toLocalDateTimeInput(dueAt || (date ? date + 'T20:59:59Z' : ''))
+  return e === toLocalDateTimeInput(terminIso({ dueAt, date }))
     ? dueAt
     : e
-      ? new Date(e + ':00+03:00').toISOString()
+      ? new Date(kurulumAni(e)).toISOString()
       : '';
 }
 
@@ -38,7 +27,7 @@ export function ConflictDialog({ report, onConfirm, onCancel, working, error, na
             : 'Hayır'
           : ['dueAt', 'plannedStart'].includes(field)
             ? new Date(project).toLocaleString('tr-TR', {
-                timeZone: 'Europe/Istanbul',
+                timeZone: saatDilimi(),
               })
             : Array.isArray(project)
               ? project

@@ -23,6 +23,7 @@
 //     "yalnız okuma" seçebilir. Seçim izin kaydına (oauth_grants) yazılır; yenilenen anahtar aynı izne bağlı kaldığı
 //     için aynı kapsamı taşır. Kapsam kaydı olmayan (bu özellikten önce kurulmuş) bağlantılar eskisi gibi çalışır:
 //     bütün alanlar, okuma + yazma. Uygulama: server/mcp.js → scopedService.
+import { saatDilimi } from '../src/shared/saat-dilimi.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const ACCESS_TTL = 3600e3;
@@ -435,7 +436,7 @@ ${spaceList}
         "SELECT t.grant_id, c.name, MIN(t.created) AS since, g.workspaces, g.read_only FROM oauth_tokens t JOIN oauth_clients c ON c.id = t.client_id LEFT JOIN oauth_grants g ON g.grant_id = t.grant_id WHERE t.email = ? AND t.kind = 'refresh' AND t.expires > ? GROUP BY t.grant_id, c.name ORDER BY since DESC",
       )
       .all(user.email, now());
-    const when = (t) => new Date(t).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const when = (t) => new Date(t).toLocaleString('tr-TR', { timeZone: saatDilimi(), day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     const kinds = Object.entries(tools);
     // Her ad ayrı öğede: sunucu çevirisi metin parçalarını tek tek tanır (src/shared/i18n/en.json).
     const names = (k) => kinds.filter(([, v]) => v[1] === k).map(([, v]) => `<span>${escapeHtml(v[0])}</span>`).join(' · ');
@@ -478,7 +479,7 @@ ${readOnly ? '<p style="margin:2px 0;font-size:13px;color:#5d6f66">Yazma araçla
               ? `<ul style="margin:6px 0 0;padding-left:18px;font-size:13px">${ops.map((o) => `<li>${when(o.time)} · <span>${escapeHtml(tools[o.tool]?.[0] ?? o.tool)}</span> ${tag(tools[o.tool]?.[1] ?? 'read')}</li>`).join('')}</ul>`
               : '<p style="margin:6px 0 0;font-size:13px;color:#5d6f66">Henüz bir işlem yapmadı.</p>';
             return `<li style="padding:10px 0;border-top:1px solid #eef0ea"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-<span><b>${escapeHtml(r.name)}</b><br><small style="color:#5d6f66">Bağlantı: ${new Date(r.since).toLocaleDateString('tr-TR')} · Son kullanım: ${used ? when(used) : 'henüz kullanılmadı'}</small></span>
+<span><b>${escapeHtml(r.name)}</b><br><small style="color:#5d6f66">Bağlantı: ${new Date(r.since).toLocaleDateString('tr-TR', { timeZone: saatDilimi() })} · Son kullanım: ${used ? when(used) : 'henüz kullanılmadı'}</small></span>
 <form method="post" action="${basePath}/oauth/baglantilar" style="margin:0"><input type="hidden" name="grant" value="${escapeHtml(r.grant_id)}">
 <button type="submit" style="background:transparent;border:1px solid #c9d1c4;border-radius:6px;padding:6px 12px;cursor:pointer">Kaldır</button></form></div>
 ${scopeLine(g)}

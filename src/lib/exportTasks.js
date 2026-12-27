@@ -1,4 +1,5 @@
 // İş listesini (o anki filtreyle) Excel dosyası olarak indirir. Arşivdeki işler ayrı sayfadadır.
+import { terminIso } from '../shared/termin.js';
 import { buildWorkbook } from './xlsx.js';
 import { PRIORITY_LABELS, TASK_STATUS_LABELS } from './labels.js';
 import { RECURRENCE_LABELS } from '../shared/recurrence.js';
@@ -34,7 +35,7 @@ export function tasksWorkbook(tasks, { workspace, memberName, projectName, isLat
     task.teamId ? teamName(task.teamId, workspace) : '',
     projectName(task.project),
     asDate(task.plannedStart),
-    asDate(task.dueAt || (task.date ? task.date + 'T20:59:59Z' : '')),
+    asDate(terminIso(task)),
     lateLabel(task, isLate),
     asDate(task.completedAt),
     task.checklist.length ? task.checklist.filter((s) => s.done).length + '/' + task.checklist.length : '',
@@ -66,7 +67,7 @@ export function tasksWorkbook(tasks, { workspace, memberName, projectName, isLat
         (task.assignees || []).map(memberName).join(', '),
         task.teamId ? teamName(task.teamId, workspace) : '',
         projectName(task.project),
-        asDate(task.dueAt || (task.date ? task.date + 'T20:59:59Z' : '')),
+        asDate(terminIso(task)),
         lateLabel(task, isLate),
         asDate(task.completedAt),
         asDate(task.archivedAt),

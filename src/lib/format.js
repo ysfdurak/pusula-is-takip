@@ -1,3 +1,4 @@
+import { kurulumAni, kurulumGunu, saatDilimi, saatFarki } from '../shared/saat-dilimi.js';
 import { dtf } from '../shared/dtf.js';
 import { yearOption } from '../shared/dateText.js';
 import { toLocalDateTimeInput } from '../components/ConflictDialog.jsx';
@@ -6,19 +7,16 @@ export const newId = () =>
   crypto.randomUUID?.() ||
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (e) => e.toString(16).padStart(2, '0')).join('');
 
-export const todayKey = () =>
-  dtf('sv-SE', {
-    timeZone: 'Europe/Istanbul',
-  }).format(new Date());
+export const todayKey = () => kurulumGunu();
 
 export const toDateTimeInput = toLocalDateTimeInput;
 
-export const fromDateTimeInput = (e) => (e ? new Date(e + ':00+03:00').toISOString() : '');
+export const fromDateTimeInput = (e) => (e ? new Date(kurulumAni(e)).toISOString() : '');
 
 export const formatDateTime = (plannedStart) =>
   plannedStart
     ? dtf('tr-TR', {
-        timeZone: 'Europe/Istanbul',
+        timeZone: saatDilimi(),
         day: 'numeric',
         month: 'short',
         ...yearOption(new Date(plannedStart).getTime()),
@@ -32,9 +30,9 @@ export const formatDate = (date) =>
     ? dtf('tr-TR', {
         day: 'numeric',
         month: 'short',
-        ...yearOption(Date.parse(date + 'T12:00:00+03:00')),
-        timeZone: 'Europe/Istanbul',
-      }).format(new Date(date + 'T12:00:00+03:00'))
+        ...yearOption(kurulumAni(date + 'T12:00')),
+        timeZone: 'UTC',
+      }).format(new Date(date + 'T12:00:00Z'))
     : 'Tarih yok';
 
 export const formatDuration = (e) =>
@@ -51,3 +49,10 @@ export const initials = (name) =>
     .map((e) => e[0])
     .join('')
     .toUpperCase();
+
+/** Saat girilen alanın yanında hangi saatin yazılacağı: "Türkiye saati", kurulum başka dilimdeyse "London saati". */
+export const timeZoneName = () =>
+  saatDilimi() === 'Europe/Istanbul' ? 'Türkiye saati' : `${saatDilimi().split('/').pop().replaceAll('_', ' ')} saati`;
+
+/** Cihaz kurulumdan başka saatte mi? Öyleyse üst çubukta hangi şehrin saatinin gösterildiği yazılır. */
+export const isOtherTimeZone = (now = new Date()) => -now.getTimezoneOffset() * 60_000 !== saatFarki(now);

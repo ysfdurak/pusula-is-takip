@@ -1,15 +1,17 @@
 // Sabah özeti: her üyeye kendi işlerinden geciken, bugün termini olan ve bu hafta termini olanlar.
-// Saatler Türkiye saatine göre hesaplanır.
+// Saatler kurulumun saat dilimine göre hesaplanır.
+import { gunEkle, haftaGunu } from './ortak-zaman.js';
+import { terminIso } from './termin.js';
 import { canAccessTask, normalizeState } from './workspaceModel.js';
-import { trGunu } from './ortak-zaman.js';
+import { kurulumGunu, kurulumSaati } from './saat-dilimi.js';
 
-const dayKey = trGunu;
-const dueOf = (task) => task.dueAt || (task.date ? task.date + 'T20:59:59Z' : '');
+const dayKey = kurulumGunu;
+const dueOf = terminIso;
 
-/** Türkiye saatine göre tarih (YYYY-AA-GG), saat ve hafta günü (0 pazar) */
-export function istanbulClock(now) {
-  const local = new Date(now + 3 * 3600e3);
-  return { day: dayKey(now), hour: local.getUTCHours(), weekday: local.getUTCDay() };
+/** Kurulumun saatine göre tarih (YYYY-AA-GG), saat ve hafta günü (0 pazar) */
+export function localClock(now) {
+  const day = dayKey(now);
+  return { day, hour: kurulumSaati(now), weekday: haftaGunu(day) };
 }
 
 /**
@@ -21,7 +23,7 @@ export function istanbulClock(now) {
  */
 export function agendaFor(state, member, now) {
   const today = dayKey(now);
-  const weekEnd = dayKey(now + 7 * 864e5);
+  const weekEnd = gunEkle(today, 7);
   const open = state.tasks.filter(
     (task) => !['done', 'cancelled'].includes(task.status) && canAccessTask(task, state, member.email, member.role),
   );

@@ -1,4 +1,5 @@
 // Pilot sunucusu ayarları (ortam değişkenleri). Örnek: .env.example
+import { saatDilimiKur } from '../src/shared/saat-dilimi.js';
 import { join, resolve } from 'node:path';
 
 const list = (v) => String(v || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
@@ -14,6 +15,8 @@ export function loadConfig(env = process.env) {
     errors.push('APP_URL geçerli bir adres değil.');
   }
   if (parsed && parsed.pathname !== '/') errors.push('APP_URL alan adının kökü olmalı (örn. https://pusula.sirket.com.tr/); alt klasör desteklenmez.');
+
+  if (!saatDilimiKur(env.PUSULA_SAAT_DILIMI)) errors.push(`PUSULA_SAAT_DILIMI tanınmadı: ${env.PUSULA_SAAT_DILIMI}. Kıta/Şehir biçiminde yaz, ör. Europe/London.`);
 
   const production = env.NODE_ENV === 'production';
   const authMode = env.AUTH_MODE || 'entra';
@@ -116,7 +119,7 @@ export function loadConfig(env = process.env) {
     backupKeep: Number(env.BACKUP_KEEP || 14),
     sessionHours: Number(env.SESSION_HOURS || 10),
     sessionIdleMinutes: Number(env.SESSION_IDLE_MINUTES || 120),
-    // Sabah özeti saati (Türkiye saati, 5–11); DIGEST_HOUR=off kapatır
+    // Sabah özeti saati (kurulumun saati, 5–11); DIGEST_HOUR=off kapatır
     digestHour: env.DIGEST_HOUR === 'off' ? null : Math.min(Math.max(Number(env.DIGEST_HOUR) || 8, 5), 11),
     maxFileMb: Math.min(Math.max(Number(env.MAX_FILE_MB || 5), 1), 5),
     boardHtmlFile: resolve(env.PUSULA_BOARD_HTML || new URL('../dist-mcp-app/panom.html', import.meta.url).pathname),

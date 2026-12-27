@@ -1,5 +1,5 @@
 // Sabah özeti gönderimi: hafta içi, ayarlanan saatten sonra (öğlene kadar) her üyeye günde bir kez.
-import { digestFor, istanbulClock } from '../../src/shared/digest.js';
+import { digestFor, localClock } from '../../src/shared/digest.js';
 import { buildDigestEmail } from './templates.js';
 
 /**
@@ -8,13 +8,13 @@ import { buildDigestEmail } from './templates.js';
  * @param {() => void} o.persist
  * @param {{name: string, send: Function}} o.mailer
  * @param {string} o.appUrl
- * @param {number} o.hour               gönderim saati (Türkiye saati)
+ * @param {number} o.hour               gönderim saati (kurulumun saati)
  * @param {string[]} [o.allowedDomains]
  * @param {number} [o.now]
  * @param {(msg: string) => void} [o.log]
  */
 export async function runDigest({ load, persist, mailer, appUrl, hour, allowedDomains = [], now = Date.now(), log = () => {} }) {
-  const clock = istanbulClock(now);
+  const clock = localClock(now);
   const result = { sent: 0, skipped: 0, failed: 0 };
   if (clock.weekday === 0 || clock.weekday === 6 || clock.hour < hour || clock.hour >= 12) return result;
   const data = load();

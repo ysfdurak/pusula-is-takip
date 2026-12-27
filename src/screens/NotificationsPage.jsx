@@ -1,4 +1,5 @@
 // Bildirimler. App.jsx'ten ayrıldı; değerleri AppContext üzerinden alır.
+import { saatDilimi } from '../shared/saat-dilimi.js';
 import { NotificationGroups } from '../components/NotificationGroups.jsx';
 import { tMessage } from '../i18n.js';
 import {
@@ -132,7 +133,7 @@ export function NotificationsPage() {
                 <small>
                   {notificationScope === 'all' ? memberName(notification.recipient) + ' · ' : ''}
                   {new Date(notification.created).toLocaleString('tr-TR', {
-                    timeZone: 'Europe/Istanbul',
+                    timeZone: saatDilimi(),
                     day: 'numeric',
                     month: 'short',
                     hour: '2-digit',

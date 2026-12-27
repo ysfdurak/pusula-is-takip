@@ -1,3 +1,5 @@
+import { kurulumGunu, saatDilimi } from './shared/saat-dilimi.js';
+import { terminIso } from './shared/termin.js';
 import { BoardsPage } from './screens/BoardsPage.jsx';
 import { tMessage, LANG, SCREEN_HASH, screenAfterLangSwitch, screenFromHash, setLang } from './i18n.js';
 import { matchesSearch } from './shared/search.js';
@@ -45,7 +47,7 @@ import { FeedbackButton } from './components/FeedbackButton.jsx';
 import { applyConflictChoices, buildConflictReport } from './lib/conflicts.js';
 import { applyDelta, makePatch } from './shared/statePatch.js';
 import { buildDashboardStats, dueTime } from './lib/dashboardStats.js';
-import { formatDateTime, fromDateTimeInput, newId, toDateTimeInput, todayKey } from './lib/format.js';
+import { formatDateTime, fromDateTimeInput, isOtherTimeZone, newId, timeZoneName, toDateTimeInput, todayKey } from './lib/format.js';
 import { prepareUpload } from './lib/upload.js';
 import { matchMember, minutesDescription, takePendingMinutes } from './lib/minutesImport.js';
 import { formatBytes } from './components/TaskAttachments.jsx';
@@ -56,7 +58,6 @@ import {
   buildQuickTask,
   completionIssues,
   filterFocusTasks,
-  istanbulDay,
 } from './lib/taskViews.js';
 import {
   MAX_ACTIVE_TASKS,
@@ -982,7 +983,7 @@ export function App({ demo = false, preview = false }) {
     return {
       ...item,
       dueAt: t,
-      date: t ? istanbulDay(Date.parse(t)) : '',
+      date: t ? kurulumGunu(Date.parse(t)) : '',
     };
   }
   function isScheduleValid(item, n) {
@@ -1365,7 +1366,7 @@ export function App({ demo = false, preview = false }) {
                     date:
                       r('dueAt') ===
                       toDateTimeInput(
-                        foundTask.dueAt || (foundTask.date ? foundTask.date + 'T20:59:59Z' : ''),
+                        terminIso(foundTask),
                       )
                         ? foundTask.date
                         : r('dueAt').slice(0, 10),
@@ -1444,7 +1445,7 @@ export function App({ demo = false, preview = false }) {
           plannedStart: fromLocalDateTimeInput(r('plannedStart'), member.plannedStart),
           dueAt: fromLocalDateTimeInput(r('dueAt'), member.dueAt, member.date),
           date:
-            r('dueAt') === toDateTimeInput(member.dueAt || (member.date ? member.date + 'T20:59:59Z' : ''))
+            r('dueAt') === toDateTimeInput(terminIso(member))
               ? member.date
               : r('dueAt').slice(0, 10),
           project: r('project'),
@@ -2301,12 +2302,13 @@ export function App({ demo = false, preview = false }) {
                 </span>
                 <span className="today-label">
                   {new Date().toLocaleDateString('tr-TR', {
-                    timeZone: 'Europe/Istanbul',
+                    timeZone: saatDilimi(),
                     day: 'numeric',
                     month: 'long',
                     year: 'numeric',
                     weekday: 'long',
                   })}
+                  {isOtherTimeZone() && <> · {timeZoneName()}</>}
                 </span>
                 <button
                   className={'icon-button ' + (refreshing ? 'spinning' : '')}

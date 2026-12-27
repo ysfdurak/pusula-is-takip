@@ -92,8 +92,8 @@ export function ProjectPortfolio({ state, now, onOpen, onEdit, onTask, writable 
             <div className="project-plan-note">
               <CalendarDaysIcon size={14} />
               {project.date
-                ? new Date(project.date + 'T12:00:00+03:00').toLocaleDateString('tr-TR', {
-                    timeZone: 'Europe/Istanbul',
+                ? new Date(project.date + 'T12:00:00Z').toLocaleDateString('tr-TR', {
+                    timeZone: 'UTC',
                   })
                 : 'Hedef tarih belirlenmedi'}
               {project.undated > 0 && (

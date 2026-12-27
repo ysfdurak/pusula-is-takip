@@ -11,13 +11,14 @@
 // Böylece yetki, termin, bildirim ve geçmiş kuralları tek yerde (workspaceService) kalır.
 //
 // MCP araçları ve ileride başka kapılar (ör. REST API) bu komutları çağırır.
+import { terminAni } from './termin.js';
 import { completionIssues, taskObstacles } from './taskRules.js';
 import { agendaFor } from './digest.js';
 import { buildDashboardStats } from './dashboardStats.js';
 import { workloadPeople } from './workspaceModel.js';
 import { projectSummaries } from './projectStats.js';
 import { adAnahtari, adBul } from './ortak-metin.js';
-import { trGunu } from './ortak-zaman.js';
+import { gunSonu, kurulumGunu } from './saat-dilimi.js';
 
 const STATUSES = ['todo', 'doing', 'done', 'cancelled'];
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
@@ -25,16 +26,14 @@ export const STATUS_LABELS = { todo: 'Yapılacak', doing: 'Devam ediyor', done: 
 export const PRIORITY_LABELS = { low: 'Düşük', normal: 'Normal', high: 'Yüksek', urgent: 'Acil' };
 
 const isOpen = (task) => !['done', 'cancelled'].includes(task.status);
-const dueTime = (task) =>
-  task.dueAt ? Date.parse(task.dueAt) : task.date ? Date.parse(task.date + 'T23:59:59+03:00') : null;
-const istanbulDay = trGunu;
+const dueTime = terminAni;
 
 /** Terminin kabul edildiği aralık: bugünden en çok bu kadar yıl ileri / geri. */
 export const DUE_YEARS_AHEAD = 10;
 export const DUE_YEARS_BACK = 1;
 
 /**
- * "2026-11-20" → gün sonu (İstanbul) UTC zamanı; uygulamanın hızlı ekleme davranışıyla aynı.
+ * "2026-11-20" → gün sonu (kurulumun saatiyle) UTC zamanı; uygulamanın hızlı ekleme davranışıyla aynı.
  * Date.parse takvimde olmayan günü sessizce kaydırır ("2027-02-30" → 2 Mart): Claude kullanıcıya yanlış
  * günü söylemesin diye gün, ay, yıl geri okunup karşılaştırılır. Uzak yıllar (9999) yazım hatasıdır.
  * (Kullanıcı gibi deneyen ajanın ilk turunda bulundu: docs/AJAN.md, bulgu 2 ve 3.)
@@ -54,7 +53,7 @@ export function dueFromDay(day, now = Date.now()) {
   if (y > thisYear + DUE_YEARS_AHEAD || y < thisYear - DUE_YEARS_BACK) {
     throw Error(`Termin yılı ${thisYear - DUE_YEARS_BACK} ile ${thisYear + DUE_YEARS_AHEAD} arasında olmalı (yazılan: ${y}).`);
   }
-  const ms = Date.parse(text + 'T23:59:59.999+03:00');
+  const ms = gunSonu(text);
   if (Number.isNaN(ms)) throw Error('Geçerli bir termin tarihi girin.');
   return new Date(ms).toISOString();
 }
@@ -71,8 +70,8 @@ export function summarizeTask(task, state, now = Date.now()) {
     sorumlular: task.assignees,
     ekip: state.teams.find((team) => team.id === task.teamId)?.name || '',
     proje: state.projects.find((project) => project.id === task.project)?.name || '',
-    termin: due === null ? '' : istanbulDay(due),
-    ilkTermin: task.originalDueAt ? istanbulDay(Date.parse(task.originalDueAt)) : '',
+    termin: due === null ? '' : kurulumGunu(due),
+    ilkTermin: task.originalDueAt ? kurulumGunu(Date.parse(task.originalDueAt)) : '',
     terminRevizyonu: task.dueRevisionCount,
     geciken: isOpen(task) && due !== null && due < now,
   };

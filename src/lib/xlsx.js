@@ -1,6 +1,7 @@
 // Bağımlılıksız, küçük Excel (.xlsx) yazıcısı: bir ya da birden çok sayfa, kalın başlık, filtre, sabit ilk satır.
 // XLSX bir ZIP arşividir; dosyalar sıkıştırılmadan (STORE) yazılır.
 
+import { saatFarki } from '../shared/saat-dilimi.js';
 import { LANG } from '../i18n.js';
 
 const encoder = new TextEncoder();
@@ -90,12 +91,12 @@ function sheetNames(sheets) {
 /** Tarih hücresinin biçimi. İngilizcede ay adıyla: "02.03.2026" 2 Mart mı 3 Şubat mı diye okunmasın (22 Aralık 2026). */
 export const dateFormat = (lang = LANG) => (lang === 'en' ? 'd mmm yyyy hh:mm' : 'dd.mm.yyyy hh:mm');
 
-/** Bir sayfanın XML'i. Date değerleri Excel tarihi olarak yazılır (Türkiye saati). */
+/** Bir sayfanın XML'i. Date değerleri Excel tarihi olarak yazılır (kurulumun saati). */
 function sheetXml({ columns, rows }, active) {
   const cell = (value, ref, header) => {
     if (value == null || value === '') return '';
     if (value instanceof Date) {
-      const serial = (value.getTime() + 3 * 3600e3) / 864e5 + 25569;
+      const serial = (value.getTime() + saatFarki(value)) / 864e5 + 25569;
       return `<c r="${ref}" s="2"><v>${serial}</v></c>`;
     }
     if (typeof value === 'number') return `<c r="${ref}"><v>${value}</v></c>`;

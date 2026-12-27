@@ -40,6 +40,7 @@ curl -s http://127.0.0.1:8080/healthz
 | Ayar | Ne yazılır |
 |---|---|
 | `APP_URL` | HTTPS adres |
+| `PUSULA_SAAT_DILIMI` | Kurumun saat dilimi, ör. `Europe/London` (boşsa Türkiye). Termin, gecikme, sabah özeti ve Excel buna göredir; yaz saati kendiliğinden işler. Dil ya da kişinin cihaz saati değiştirmez / Time zone of the organisation (default Turkey) |
 | `PUSULA_ADMINS` | İlk yöneticilerin e-postaları (virgülle); ilk açılışta çalışma alanı onlar için açılır |
 | `AUTH_MODE` | `entra` (Microsoft kurum hesabı); `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` |
 | `DEMO_MODE` | `false` (girişsiz demo ve ziyaretçi alanları da kapanır) |

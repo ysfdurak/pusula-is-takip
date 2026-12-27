@@ -1,19 +1,17 @@
-import { dtf } from '../shared/dtf.js';
+import { gunEkle } from '../shared/ortak-zaman.js';
+import { kurulumAni, kurulumGunu, saatDilimi } from '../shared/saat-dilimi.js';
+import { terminAni } from '../shared/termin.js';
 import { teamName } from '../shared/workspaceModel.js';
 
 export function WeekPlan({ state, members, onOpen }) {
-  let r = new Date(
-    dtf('sv-SE', {
-      timeZone: 'Europe/Istanbul',
-    }).format(new Date()) + 'T00:00:00+03:00',
-  ).getTime();
-  let i = r + 7 * 864e5;
+  let r = kurulumAni(kurulumGunu());
+  let i = kurulumAni(gunEkle(kurulumGunu(), 7));
   let matchingTasks = state.tasks.filter(
     (task) =>
       !['done', 'cancelled'].includes(task.status) &&
       (task.dueAt || task.date) &&
-      Date.parse(task.dueAt || task.date + 'T23:59:59+03:00') >= r &&
-      Date.parse(task.dueAt || task.date + 'T23:59:59+03:00') < i,
+      terminAni(task) >= r &&
+      terminAni(task) < i,
   );
   return (
     <section className="week-plan">
@@ -34,8 +32,8 @@ export function WeekPlan({ state, members, onOpen }) {
                 .map((task) => (
                   <button onClick={() => onOpen(task.id)} key={task.id}>
                     <small>
-                      {new Date(task.dueAt || task.date + 'T12:00:00+03:00').toLocaleDateString('tr-TR', {
-                        timeZone: 'Europe/Istanbul',
+                      {new Date(terminAni(task)).toLocaleDateString('tr-TR', {
+                        timeZone: saatDilimi(),
                         day: 'numeric',
                         month: 'short',
                       })}
