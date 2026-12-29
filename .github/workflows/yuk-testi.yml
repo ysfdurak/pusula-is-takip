@@ -21,10 +21,11 @@ permissions:
   contents: read
   actions: read      # zaman işi: sunucunun bugün başlattığı koşu var mı
 # Yedek zamanlanmış koşu ayrı grupta: sunucunun başlattığı koşuyu iptal etmesin.
-concurrency: { group: "yuk-testi${{ github.event_name == 'schedule' && '-zaman' || '' }}", cancel-in-progress: true }
+concurrency: { group: "yuk-testi-${{ github.event_name == 'schedule' && 'zaman' || github.ref }}", cancel-in-progress: true }
 jobs:
   zaman:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
       atla: ${{ steps.z.outputs.atla }}
     steps:
@@ -44,6 +45,7 @@ jobs:
     needs: zaman
     if: needs.zaman.outputs.atla != '1'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     timeout-minutes: ${{ inputs.kademeler && 90 || 25 }}   # gece ve PR yalnız 1000 kişi (~10 dk); 90 dk elle istenen kademeler için
     steps:
       - uses: actions/checkout@v4
