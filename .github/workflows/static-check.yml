@@ -14,6 +14,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -36,7 +37,7 @@ jobs:
       - name: Browser smoke test
         run: |
           npm install --no-save --no-audit --no-fund playwright@1
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
           npm run test:e2e
           node tests/e2e/pilot.mjs
           node tests/e2e/misafir.mjs
@@ -56,13 +57,14 @@ jobs:
       # masaüstünde yavaş ağ ve işlemciyle açılır; düzen kayması (CLS) ve ilk büyük içerik (LCP) sınırda mı. Sınırlar tests/ekran/ekran.json.
       - name: Ortak ekran testi (açılış kayması ve LCP)
         run: |
-          pip install playwright==1.63.0 && python -m playwright install --with-deps chromium
+          pip install playwright==1.63.0 && python -m playwright install chromium
           (cd dist && python -m http.server 8093 --bind 127.0.0.1 > /dev/null 2>&1 &)
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8093/ > /dev/null && break; sleep 1; done
           python tests/ekran/ekran_testleri.py --adres http://127.0.0.1:8093/ --ayar tests/ekran/ekran.json
           python tests/ekran/zaman_matrisi.py --adres http://127.0.0.1:8093/ --ayar tests/ekran/ekran.json   # zaman matrisi: 38 an (ay/yıl sonu, gece yarısı, vardiya, boş dönem), aynı sunucu
   docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Build image
