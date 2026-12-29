@@ -55,7 +55,7 @@ jobs:
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.ajan }}
         run: |
           npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium >/dev/null
+          npx playwright install chromium >/dev/null
       - name: Yük testi
         env:
           KADEMELER: ${{ inputs.kademeler || '1000' }}
