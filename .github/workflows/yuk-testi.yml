@@ -45,8 +45,7 @@ jobs:
     needs: zaman
     if: needs.zaman.outputs.atla != '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    timeout-minutes: ${{ inputs.kademeler && 90 || 25 }}   # gece ve PR yalnız 1000 kişi (~10 dk); 90 dk elle istenen kademeler için
+    timeout-minutes: ${{ inputs.kademeler && 90 || 25 }}   # neden: gece ve PR yalnız 1000 kişi (~10 dk); 90 dk elle istenen kademeler için
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
