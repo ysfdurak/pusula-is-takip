@@ -353,7 +353,7 @@ Kısa kart: [MULAKAT.md](MULAKAT.md). Ek olarak:
 | `server/mcp.js`'te bir aracı `taskCommands` yerine doğrudan yazdır | Yetki matrisi / MCP testi düşer | Komut katmanına döndür |
 | OAuth'ta `S256` dışını kabul et | OAuth testi (yanlış PKCE) düşer | Geri al |
 | `en.json`'dan bir karşılığı boşalt | `tests/unit/i18n.test.js` boş karşılık bulur | Doldur |
-| `tests/bozma.json`'daki bir kuralı kodda boz (ör. `src/shared/dashboardStats.js` içinde `counts.length >= 3` → `>= 2`) | `tests/unit/kuralSinirlari.test.js` ya da ilgili birim testi kırmızı olur; haftalık bozma testi 36 kuralın hepsini böyle dener | Geri al |
+| `tests/bozma.json`'daki bir kuralı kodda boz (ör. `src/shared/dashboardStats.js` içinde `counts.length >= 3` → `>= 2`) | `tests/unit/kuralSinirlari.test.js` ya da ilgili birim testi kırmızı olur; haftalık bozma testi 37 kuralın hepsini böyle dener | Geri al |
 
 ### 11b. Kendi cümlenle anlat
 

@@ -8,7 +8,7 @@ import { recurringCopy } from '../../src/shared/recurrence.js';
 import { taskObstacles } from '../../src/shared/taskRules.js';
 import { createTaskCommands } from '../../src/shared/taskCommands.js';
 import { normalizeState, taskFromTemplate, taskSchema, validateSchedule, validateStructure } from '../../src/shared/workspaceModel.js';
-import { createWorkspaceService } from '../../src/shared/workspaceService.js';
+import { createWorkspaceService, memoryBlobs } from '../../src/shared/workspaceService.js';
 
 const ADMIN = 'deniz@x.test';
 const ALI = 'ali@x.test';
@@ -120,7 +120,8 @@ function kur() {
   const data = { workspaces: [], members: {}, states: {}, revisions: {}, policies: {}, notifications: [], comments: [], activities: [], times: [], files: [] };
   let n = 0;
   const newId = () => 'id' + ++n;
-  const service = createWorkspaceService({ load: () => data, persist: () => {}, newId });
+  const blobs = memoryBlobs();
+  const service = createWorkspaceService({ load: () => data, persist: () => {}, newId, blobs });
   const commands = createTaskCommands(service, { newId });
   const { id } = service.post(ADMIN, { action: 'create', name: 'Depo' });
   for (const [email, role] of [[ALI, 'editor'], [AYSE, 'editor'], [IZLEYICI, 'viewer']]) {
@@ -131,7 +132,7 @@ function kur() {
     return service.post(actor, { action: 'patch', id, patch: { tasks: [{ id: taskId, base, next: { ...structuredClone(base), ...change } }] }, reason: '' });
   };
   const iste = (actor, task, action, ek = {}) => service.post(actor, { action, id, task, ...ek });
-  return { data, commands, id, degistir, iste };
+  return { data, blobs, service, commands, id, degistir, iste };
 }
 
 test('yalnız görüntüleyen kişiye iş atanamaz', () => {
@@ -175,4 +176,17 @@ test('dosyayı ekleyen ya da alan yöneticisi siler; bir işe en çok 20 dosya e
   iste(ALI, t.id, 'detach', { file: ilk.id });
   iste(ADMIN, t.id, 'detach', { file: ikinci.id });
   assert.equal(data.files.length, 18);
+});
+
+test('silinen işin dosyaları silinir, öteki işlerin dosyaları yerinde kalır', () => {
+  const { data, blobs, commands, id, iste, service } = kur();
+  const [silinecek, kalan] = ['Eski tutanak', 'Yeni tutanak'].map((baslik) => {
+    const t = commands.createTask(ADMIN, { baslik });
+    iste(ADMIN, t.id, 'attach', { name: 'a.txt', data: 'YQ==' });
+    return t.id;
+  });
+  const base = service.get(ADMIN, id).state.tasks.find((t) => t.id === silinecek);
+  service.post(ADMIN, { action: 'patch', id, patch: { tasks: [{ id: silinecek, base, next: null }] }, reason: '' });
+  assert.deepEqual(data.files.map((f) => f.task), [kalan]);
+  assert.equal(blobs.get(data.files[0].id), 'YQ==', 'kaydı duran dosyanın içeriği de durur');
 });

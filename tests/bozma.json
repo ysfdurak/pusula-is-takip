@@ -190,6 +190,13 @@
    "kural": "Bir işe en çok 20 dosya"
   },
   {
+   "id": "dosya-ortak-silme",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "f.workspace === request.id && deleted.has(f.task)",
+   "yeni": "f.workspace === request.id || deleted.has(f.task)",
+   "kural": "Bir iş silinince yalnız onun dosyaları silinir"
+  },
+  {
    "id": "sayac-tek",
    "dosya": "src/shared/workspaceService.js",
    "eski": "entry.workspace === request.id && entry.email === actor && !entry.ended,\n            )",
