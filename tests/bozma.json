@@ -1,0 +1,277 @@
+{
+ "_aciklama": "Bozma testi (ysfdurak.com/araclar/bozma): her satır bir iş kuralı; kural bozulunca testler kırmızı olmalı.",
+ "komut": "npm test",
+ "hizli": "node --disable-warning=ExperimentalWarning --test tests/unit/kuralSinirlari.test.js tests/unit/workspaceModel.test.js tests/unit/dashboardBalance.test.js tests/unit/recurrence.test.js tests/unit/mail.test.js tests/unit/yetkiAsma.test.js",
+ "rastgele": {
+  "kaynak": [
+   "src/shared/workspaceService.js",
+   "src/shared/workspaceModel.js",
+   "src/shared/taskRules.js",
+   "src/shared/dashboardStats.js",
+   "src/shared/recurrence.js",
+   "src/shared/notificationRules.js",
+   "server/auth.js"
+  ]
+ },
+ "kurallar": [
+  {
+   "id": "medyan-kat",
+   "dosya": "src/shared/dashboardStats.js",
+   "eski": "Math.max(median * 1.5, median + 2)",
+   "yeni": "Math.max(median * 1.5, median + 3)",
+   "kural": "Yüklü: medyanın 1,5 katı ve medyan + 2'yi aşan"
+  },
+  {
+   "id": "yuklu-3-kisi",
+   "dosya": "src/shared/dashboardStats.js",
+   "eski": "counts.length >= 3 ?",
+   "yeni": "counts.length >= 2 ?",
+   "kural": "İki kişilik ekipte kimse yüklü sayılmaz"
+  },
+  {
+   "id": "geciken-kapali",
+   "dosya": "src/shared/dashboardStats.js",
+   "eski": "!['done', 'cancelled'].includes(task.status)",
+   "yeni": "!['done'].includes(task.status)",
+   "kural": "İptal edilen iş açık ya da geciken sayılmaz"
+  },
+  {
+   "id": "pasif-sorumlu",
+   "dosya": "src/shared/dashboardStats.js",
+   "eski": "member.email === email && member.active === 1 && member.role !== 'viewer'),",
+   "yeni": "member.email === email && member.role !== 'viewer'),",
+   "kural": "Sorumlusu ayrılmış iş sahipsiz görünür"
+  },
+  {
+   "id": "onay-dogrulandi",
+   "dosya": "src/shared/dashboardStats.js",
+   "eski": "task.requireApproval && !task.verified)",
+   "yeni": "task.requireApproval)",
+   "kural": "Doğrulanan iş onay bekleyende kalmaz"
+  },
+  {
+   "id": "zamaninda-ilk-termin",
+   "dosya": "src/shared/dashboardStats.js",
+   "eski": "Date.parse(e.completedAt) <= Date.parse(e.originalDueAt)",
+   "yeni": "Date.parse(e.completedAt) <= dueTime(e)",
+   "kural": "İlk termine uyum, ertelenmiş termine göre ölçülmez"
+  },
+  {
+   "id": "neden-sirasi",
+   "dosya": "src/shared/dashboardStats.js",
+   "eski": "if (f.includes(task)) lateContext.blocked++;\n    else if (u.includes(task)) lateContext.unassigned++;",
+   "yeni": "if (u.includes(task)) lateContext.unassigned++;\n    else if (f.includes(task)) lateContext.blocked++;",
+   "kural": "Engelli ve sahipsiz geciken iş önce engelli sayılır"
+  },
+  {
+   "id": "engel-cozulmus",
+   "dosya": "src/shared/taskRules.js",
+   "eski": "blocker.task === item.id && !blocker.resolved",
+   "yeni": "blocker.task === item.id",
+   "kural": "Çözülen engel işin tamamlanmasını tutmaz"
+  },
+  {
+   "id": "onkosul-iptal",
+   "dosya": "src/shared/taskRules.js",
+   "eski": "?.status !== 'done')",
+   "yeni": "?.status === 'todo')",
+   "kural": "Ön koşul tamamlanmadan iş bitmez (sürüyor olsa da)"
+  },
+  {
+   "id": "kontrol-listesi",
+   "dosya": "src/shared/taskRules.js",
+   "eski": "item.checklistRequired && item.checklist.some((step) => !step.done)",
+   "yeni": "false",
+   "kural": "Zorunlu adımlar bitmeden tamamlanmaz"
+  },
+  {
+   "id": "engel-kapali-is",
+   "dosya": "src/shared/taskRules.js",
+   "eski": "!CLOSED.includes(task.status) ? 'open'",
+   "yeni": "task.status !== 'done' ? 'open'",
+   "kural": "İptal edilen işin engeli çözüm bekliyor görünmez"
+  },
+  {
+   "id": "lider-uye",
+   "dosya": "src/shared/workspaceModel.js",
+   "eski": "team.leads.some((email) => !team.members.includes(email))",
+   "yeni": "false",
+   "kural": "Ekip lideri ekibin üyesi olmalı"
+  },
+  {
+   "id": "bireysel-tek",
+   "dosya": "src/shared/workspaceModel.js",
+   "eski": "task.kind === 'individual' && task.assignees.length > 1",
+   "yeni": "task.kind === 'individual' && task.assignees.length > 2",
+   "kural": "Bireysel işte tek sorumlu"
+  },
+  {
+   "id": "bagimlilik-proje",
+   "dosya": "src/shared/workspaceModel.js",
+   "eski": "!taskById.has(dependencyId) || taskById.get(dependencyId).project !== task.project",
+   "yeni": "!taskById.has(dependencyId)",
+   "kural": "Bağımlılık başka projeye kurulamaz"
+  },
+  {
+   "id": "bagimli-baslamaz",
+   "dosya": "src/shared/workspaceModel.js",
+   "eski": "['doing', 'review', 'done'].includes(task.status) &&",
+   "yeni": "['done'].includes(task.status) &&",
+   "kural": "Bağımlı iş, önceki bitmeden başlatılamaz"
+  },
+  {
+   "id": "bekleme-notu",
+   "dosya": "src/shared/workspaceModel.js",
+   "eski": "task.waitingReason && !task.waitingNote.trim()",
+   "yeni": "false",
+   "kural": "Beklemenin nedeni yazılır"
+  },
+  {
+   "id": "sure-siniri",
+   "dosya": "src/shared/workspaceModel.js",
+   "eski": "durationDays > next.workRules.maxDurationDays",
+   "yeni": "durationDays > next.workRules.maxDurationDays + 1",
+   "kural": "En uzun iş süresi kuralı tam günde tutar"
+  },
+  {
+   "id": "ayni-gun-termin",
+   "dosya": "src/shared/workspaceModel.js",
+   "eski": "if (durationDays < 0) {",
+   "yeni": "if (durationDays <= 0) {",
+   "kural": "Aynı gün başlayıp biten iş kabul edilir"
+  },
+  {
+   "id": "sablon-dogrulama",
+   "dosya": "src/shared/workspaceModel.js",
+   "eski": "    closedAt: '',\n    verified: false,",
+   "yeni": "    closedAt: '',\n    verified: template.task.verified,",
+   "kural": "Şablondan açılan iş doğrulanmış gelmez"
+  },
+  {
+   "id": "sablon-ayrilan",
+   "dosya": "src/shared/workspaceModel.js",
+   "eski": "assignees: template.task.assignees.filter((email) => allowed.has(email)),",
+   "yeni": "assignees: template.task.assignees,",
+   "kural": "Şablondaki ayrılmış kişiye iş atanmaz"
+  },
+  {
+   "id": "termin-gerekce",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "(previous.dueAt !== task.dueAt || previous.date !== task.date) && !reason",
+   "yeni": "false",
+   "kural": "Termin değişikliği gerekçe ister"
+  },
+  {
+   "id": "izleyici-atanmaz",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": ".filter((e) => e.active && e.role !== 'viewer')\n        .map((e) => e.email);",
+   "yeni": ".filter((e) => e.active)\n        .map((e) => e.email);",
+   "kural": "Yalnız görüntüleyen kişiye iş atanamaz"
+  },
+  {
+   "id": "izleyici-yazamaz",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "if (membership.role === 'viewer') {",
+   "yeni": "if (false) {",
+   "kural": "Görüntüleme rolü değişiklik yapamaz"
+  },
+  {
+   "id": "dosya-silme",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "file.author !== actor && membership.role !== 'owner'",
+   "yeni": "false",
+   "kural": "Dosyayı ekleyen ya da yönetici siler"
+  },
+  {
+   "id": "dosya-20",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": ".length >= 20) {",
+   "yeni": ".length >= 25) {",
+   "kural": "Bir işe en çok 20 dosya"
+  },
+  {
+   "id": "dosya-ortak-silme",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "f.workspace === request.id && deleted.has(f.task)",
+   "yeni": "f.workspace === request.id || deleted.has(f.task)",
+   "kural": "Bir iş silinince yalnız onun dosyaları silinir"
+  },
+  {
+   "id": "sayac-tek",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "entry.workspace === request.id && entry.email === actor && !entry.ended,\n            )",
+   "yeni": "false,\n            )",
+   "kural": "Aynı anda tek sayaç çalışır"
+  },
+  {
+   "id": "sayac-atanmamis",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "!targetTask.assignees.includes(actor) && membership.role !== 'owner'",
+   "yeni": "false",
+   "kural": "Atanmamış işe süre yazılamaz"
+  },
+  {
+   "id": "sure-1440",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "request.minutes > 1440 ||",
+   "yeni": "request.minutes > 14400 ||",
+   "kural": "Elle süre en çok bir gün"
+  },
+  {
+   "id": "sayac-durur",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "task.status !== 'doing' || !task.trackTime)",
+   "yeni": "!task.trackTime)",
+   "kural": "İş bitince çalışan sayaç durur"
+  },
+  {
+   "id": "tekrar-bir-kez",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "          !recurrenceOf.has(task.id) &&\n",
+   "yeni": "",
+   "kural": "Tekrarlanan iş için tek kopya açılır"
+  },
+  {
+   "id": "tekrar-dogrulama",
+   "dosya": "src/shared/recurrence.js",
+   "eski": "    verified: false,",
+   "yeni": "    verified: task.verified,",
+   "kural": "Tekrar kopyası doğrulanmış gelmez"
+  },
+  {
+   "id": "tekrar-hafta-sonu",
+   "dosya": "src/shared/recurrence.js",
+   "eski": "[0, 6].includes(haftaGunu(next))",
+   "yeni": "[0].includes(haftaGunu(next))",
+   "kural": "Hafta içi tekrarı cumartesiye düşmez"
+  },
+  {
+   "id": "tekrar-ay-sonu",
+   "dosya": "src/shared/recurrence.js",
+   "eski": "ayEkle(day, 1, anchorDay || localDay(ms))",
+   "yeni": "ayEkle(day, 1, localDay(ms))",
+   "kural": "31'indeki aylık iş şubattan sonra yine 31'ine döner"
+  },
+  {
+   "id": "posta-kendi",
+   "dosya": "src/shared/notificationRules.js",
+   "eski": "recipient === actor && !member?.notify_self",
+   "yeni": "false",
+   "kural": "Kendi işleminin e-postası gelmez"
+  },
+  {
+   "id": "posta-ekip-kurali",
+   "dosya": "src/shared/notificationRules.js",
+   "eski": "key && policy && policy[key] === false",
+   "yeni": "false",
+   "kural": "Kapatılan ekip kuralı e-posta göndermez"
+  },
+  {
+   "id": "pasif-ekip-lideri",
+   "dosya": "src/shared/notificationRules.js",
+   "eski": "team.active && ids.includes(team.id)",
+   "yeni": "ids.includes(team.id)",
+   "kural": "Kapalı ekibin liderine bildirim gitmez"
+  }
+ ]
+}
