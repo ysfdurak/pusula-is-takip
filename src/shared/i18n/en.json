@@ -903,6 +903,7 @@
  "Oturumu kapatmak istiyor musun?": "Do you want to sign out?",
  "Ölçüm": "Measure",
  "Ön koşul bulunamadı": "Prerequisite not found",
+ "Bu işi ön koşul sayan bir iş başlamış ya da tamamlanmış. Önce onu Yapılacak durumuna al, sonra bu işi geri al.": "A task that depends on this one has been started or completed. Move it back to To do first, then restore this task.",
  "Ön koşul: ": "Prerequisite: ",
  "Ön koşullar": "Prerequisites",
  "Önce": "Before",
