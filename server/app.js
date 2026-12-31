@@ -56,6 +56,18 @@ export function withSeoHead(html, appUrl) {
   return Buffer.from(String(html).replace(/<title>[^<]*<\/title>/, head), 'utf8');
 }
 
+/**
+ * Ortak ölçüm (yalnız resmî demo): arayüz servisin adresini bu etiketten okur (src/lib/olcum.js). Sayfadaki CSP etiketi ile
+ * sunucunun CSP başlığı birlikte uygulanır; ikisi de yalnız bu tek adrese betik ve bağlantı izni verir.
+ */
+export function olcumEkle(html, adres, proje) {
+  if (!adres) return html;
+  const s = String(html)
+    .replace(/(<meta http-equiv="Content-Security-Policy" content="[^"]*?)script-src /, `$1script-src ${adres} `)
+    .replace(/(<meta http-equiv="Content-Security-Policy" content="[^"]*?)connect-src 'self'/, `$1connect-src 'self' ${adres}`);
+  return Buffer.from(s.replace('</title>', `</title>\n    <meta name="olcum" content="${adres}" data-proje="${proje}" />`), 'utf8');
+}
+
 /** Arayüz sayfasını bir kez br ve gzip ile sıkıştırır; ETag içerikten türetilir. */
 export function hazirSayfa(govde) {
   const ham = Buffer.isBuffer(govde) ? govde : Buffer.from(String(govde), 'utf8');
@@ -141,7 +153,8 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
   // Herkese açık demoda arayüz sayfasına arama ve paylaşım etiketleri eklenir; şirket kurulumunda sayfa değişmez.
   // Kurulumun saat dilimi sayfaya yazılır; tarayıcı gün ve saatleri ona göre gösterir (src/shared/saat-dilimi.js).
   const dilimliHtml = saatDilimi() === VARSAYILAN ? html : String(html).replace(/<html\b/, `<html data-saat-dilimi="${escapeHtml(saatDilimi())}"`);
-  const pageHtml = demo ? withSeoHead(dilimliHtml, config.appUrl) : dilimliHtml;
+  const olcumAdresi = demo ? config.olcumAdresi : '';
+  const pageHtml = olcumEkle(demo ? withSeoHead(dilimliHtml, config.appUrl) : dilimliHtml, olcumAdresi, config.olcumProje);
   // Tek dosyalık arayüz ~800 KB: her istekte yeniden sıkıştırmak ters vekilde (Caddy) işlemciyi dolduruyordu
   // (Kasım 2026 yük testi). Sayfa herkes için aynı olduğundan açılışta bir kez sıkıştırılır; ETag ile tarayıcı
   // aynı sürümü tekrar indirmez (304). Caddy, Content-Encoding'i olan yanıtı yeniden sıkıştırmaz.
@@ -164,7 +177,7 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
       .catch((err) => log(`Geri bildirim haberi gönderilemedi: ${err.message}`));
   }
 
-  // Kullanım ölçümü (yalnızca demo ziyaretçileri, takma kimlikle) ve geri bildirim (herkes)
+  // Claude'dan kullanım kaydı (yalnızca demo ziyaretçileri, takma kimlikle) ve geri bildirim (herkes)
   const analytics = createAnalytics({
     db: store.db,
     shouldTrack: (email) => !!demo && !admins.has(email) && !!demo.sandboxOf(email),
@@ -172,7 +185,6 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
     isGuest: isGuestEmail,
     onFeedback: (haber) => feedbackNotifier(haber),
   });
-  const eventBudget = new Map(); // kişi başı günlük olay sınırı (arayüzden gelen olaylar)
 
   bootstrap();
   syncAdmins();
@@ -187,7 +199,7 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
         log,
         boardHtml,
         isAdmin: (email) => admins.has(email),
-        onTool: (email, tool) => analytics.track(email, 'claude:' + tool, 'claude'),
+        onTool: (email, tool) => analytics.track(email, 'claude:' + tool),
         feedback: (email, input) => analytics.addFeedback(email, { ...input, channel: 'claude' }),
         stats: () => analytics.summary(),
       })
@@ -209,7 +221,7 @@ export function createApp({ config, store, auth, html, mailer = null, log = () =
         http: { headers: (...a) => headers(...a), json: (...a) => json(...a), page: (...a) => page(...a), redirect: (...a) => redirect(...a), readBody: (...a) => readBody(...a) },
         audit: (email, action, detail) => {
           store.audit(email, action, detail);
-          if (action === 'oauth_grant') analytics.track(email, 'oturum:claude_baglandi', 'claude');
+          if (action === 'oauth_grant') analytics.track(email, 'oturum:claude_baglandi');
         },
       })
     : null;
@@ -462,7 +474,6 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     const id = store.sessions.create(user.email, user.name, hours);
     store.audit(user.email, 'login');
     if (isAutomated(res.req)) analytics.exclude(user.email);
-    analytics.track(user.email, 'oturum:giris');
     const cookies = [sessionCookie(id, hours * 3600), loginCookie('', 0)];
     if (!welcome) return redirect(res, `${basePath}${safeReturn(returnTo)}`, cookies);
     // İlk demo girişi: ne olduğunu ve verinin ne zaman silineceğini açıkça söyle
@@ -487,8 +498,6 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     if (!demo) return denyNonMember(res, user.email);
     try {
       demo.create(user, Date.now(), res.lang);
-      if (isAutomated(res.req)) analytics.exclude(user.email);
-      analytics.track(user.email, 'oturum:demo_acildi');
     } catch (err) {
       if (err.code === 'full') return page(res, 503, 'Demo şu an dolu', 'Aynı anda açık demo alanı sınırına ulaşıldı. Birkaç gün sonra yeniden dene.');
       throw err;
@@ -565,8 +574,6 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         }
         throw err;
       }
-      if (isAutomated(req)) analytics.exclude(user.email);
-      analytics.track(user.email, 'oturum:misafir_demo');
       return startSession(res, user, '/');
     }
     if (path === '/auth/dev' && config.authMode === 'dev') {
@@ -619,7 +626,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     // Açılış: arayüzün ilk isteği. Oturumsuz ziyaretçi beklenen bir durumdur, hata değildir: 200 + { session: false }
     // döner, giriş ekranı açılır (401 tarayıcı konsoluna "Failed to load resource" hatası düşürüyordu; görsel fark
     // testi bunu her gün hata olarak yakaladı). Oturum varsa /api/workspace'in alan listesiyle aynı veriyi taşır,
-    // ek istek yok. Korumalı uçlar (/api/workspace, /api/event, /api/feedback, /mcp) yetkisiz isteğe 401 vermeye devam eder.
+    // ek istek yok. Korumalı uçlar (/api/workspace, /api/feedback, /mcp) yetkisiz isteğe 401 vermeye devam eder.
     if (path === '/api/session') {
       if (req.method !== 'GET') return json(res, 405, { error: 'Yöntem desteklenmiyor.' });
       const session = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
@@ -709,15 +716,15 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         const hadAccess = target && hasAccess(target);
         const result = service.post(email, body);
         if (target && hadAccess !== hasAccess(target)) closeAccess(target);
-        // Ölçüm: kaydın ürettiği yeni geçmiş kayıtlarının türü (oluşturma, durum, düzenleme, engel); içerik yazılmaz
-        if (body.action === 'save' || body.action === 'patch') {
-          for (const kind of store.history.takeActivityKinds()) analytics.track(email, 'is:' + kind);
-        } else if (['comment', 'attach'].includes(body.action)) analytics.track(email, 'is:' + body.action);
+        // Ölçüm: kaydın ürettiği yeni geçmiş kayıtlarının türü (oluşturma, durum, düzenleme, engel). Yalnız tür adı arayüze
+        // döner, ortak ölçüme arayüz bildirir (src/lib/olcum.js); içerik yazılmaz, ölçüm kapalıyken alan hiç eklenmez.
+        const turler = body.action === 'save' || body.action === 'patch' ? store.history.takeActivityKinds() : ['comment', 'attach'].includes(body.action) ? [body.action] : [];
+        const olaylar = olcumAdresi && demo.sandboxOf(email) ? [...new Set(turler)].map((t) => 'is:' + t) : [];
         if (['save', 'patch', 'restore', 'archive_days', 'member', 'policy', 'create', 'attach', 'detach'].includes(body.action)) {
           store.audit(email, body.action, auditDetail(body, before));
         }
         flushMail();
-        return json(res, 200, result);
+        return json(res, 200, olaylar.length ? { ...result, olaylar } : result);
       } catch (err) {
         if (err.status) return json(res, err.status, { error: err.message });
         // Servisin kendi iş kuralı hataları (Error) kullanıcıya gösterilir; beklenmeyenler (TypeError, şema hatası…) gösterilmez.
@@ -732,28 +739,15 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       }
     }
 
-    // Arayüzden ölçüm olayı ve geri bildirim
-    if ((path === '/api/event' || path === '/api/feedback') && req.method === 'POST') {
+    // Geri bildirim
+    if (path === '/api/feedback' && req.method === 'POST') {
       const session = store.sessions.get(cookieValue(req), config.sessionIdleMinutes);
       if (!session) return json(res, 401, { error: 'Oturum açman gerekiyor.' });
       const origin = req.headers.origin;
       if (!origin || origin !== appOrigin) return json(res, 403, { error: 'İstek kaynağı reddedildi.' });
       try {
         const body = await readJson(req);
-        if (path === '/api/feedback') {
-          return json(res, 200, analytics.addFeedback(session.email, { rating: body.rating, message: body.message, screen: body.screen, contact: body.contact === true, contactEmail: body.contactEmail }));
-        }
-        const name = String(body.name || '');
-        if (!/^(ekran|gorunum):[a-z]{1,24}$|^is:excel$/.test(name)) return json(res, 400, { error: 'Bilinmeyen olay.' });
-        const today = kurulumGunu();   // UTC günü değil: günlük sınır 03.00'te değil gece yarısı yenilenir
-        const budget = eventBudget.get(session.email);
-        if (budget?.day === today && budget.count >= 500) return json(res, 429, { error: 'Çok fazla olay.' });
-        eventBudget.set(session.email, { day: today, count: budget?.day === today ? budget.count + 1 : 1 });
-        if (isAutomated(req)) {
-          analytics.exclude(session.email);
-          return json(res, 200, { tracked: false });
-        }
-        return json(res, 200, { tracked: analytics.track(session.email, name) });
+        return json(res, 200, analytics.addFeedback(session.email, { rating: body.rating, message: body.message, screen: body.screen, contact: body.contact === true, contactEmail: body.contactEmail }));
       } catch (err) {
         if (err.status) return json(res, err.status, { error: err.message });
         if (err instanceof Error && err.constructor === Error) return json(res, 400, { error: err.message });
@@ -784,7 +778,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       if (path.endsWith('.json')) return json(res, 200, summary);
       headers(res, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" });
       res.statusCode = 200;
-      return res.end(analytics.renderPage(summary, basePath));
+      return res.end(analytics.renderPage(summary, basePath, olcumAdresi && `${olcumAdresi}/yonetim/p/${config.olcumProje}`));
     }
 
     // MCP kapısı
@@ -827,7 +821,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     // Arayüz (tek dosya)
     if ((req.method === 'GET' || req.method === 'HEAD') && (path === '/' || path === '/index.html')) {
       // Tek dosyalık derleme betiği satır içinde taşır (özetiyle izinli); dış adrese bağlantı ve çerçevelenme kapalı.
-      headers(res, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': `default-src 'self'; script-src 'self' ${betikOzetleri}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' });
+      headers(res, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': `default-src 'self'; script-src 'self' ${betikOzetleri}${olcumAdresi && ' ' + olcumAdresi}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'${olcumAdresi && ' ' + olcumAdresi}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' });
       return sayfaGonder(req, res, sayfa);
     }
     return page(res, 404, 'Sayfa bulunamadı', 'Aradığın sayfa yok.', { href: `${basePath}/`, text: "Pusula'ya dön" });

@@ -1,4 +1,4 @@
-// Kullanım ölçümü ve geri bildirim: yalnızca demo ziyaretçileri, takma kimlik, içerik yok; yönetici özeti; Claude kanalı.
+// Claude'dan kullanım, geri bildirim ve ortak ölçüme bağlanma: yalnızca demo ziyaretçileri, takma kimlik, içerik yok.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -17,7 +17,7 @@ const KEYS = { [ADMIN]: 'a'.repeat(40), [AYSE]: 'k'.repeat(40) };
 const running = new Set();
 test.after(async () => { for (const close of running) await close(); });
 
-async function start(env = {}) {
+async function start(env = {}, html = Buffer.from('<!doctype html><title>x</title>')) {
   const config = loadConfig({ APP_URL: 'http://localhost:0/', AUTH_MODE: 'dev', PUSULA_ADMINS: ADMIN, DATA_DIR: mkdtempSync(join(tmpdir(), 'pusula-an-')), DEMO_MODE: 'true',
     MCP_ENABLED: 'true', MCP_TOKENS: Object.entries(KEYS).map(([e, k]) => `${e}:${k}`).join(','), ...env });
   assert.deepEqual(config.errors, []);
@@ -26,7 +26,7 @@ async function start(env = {}) {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://localhost:${server.address().port}`;
   config.appUrl = base + '/';
-  const app = createApp({ config, store, auth: null, html: Buffer.from('<!doctype html>'), log: () => {} });
+  const app = createApp({ config, store, auth: null, html, log: () => {} });
   server.on('request', app.handle);
   let closed = false;
   const close = () => {
@@ -46,59 +46,82 @@ async function start(env = {}) {
   return { base, app, store, login, post, events, mcp };
 }
 
-test('yalnızca demo ziyaretçisi ölçülür; e-posta ve içerik yazılmaz; şirket kurulumunda hiç olay yok', async () => {
-  const s = await start();
-  const ayse = await s.login(AYSE);
-  await s.login(ADMIN);
-  const ws = s.app.service.get(AYSE, '').workspaces[0].id;
-  // Arayüz: bir iş aç
-  const snap = s.app.service.get(AYSE, ws);
-  const next = structuredClone(snap.state);
-  next.tasks.push({ id: 'gizli-is', title: 'Çok gizli müşteri adı', status: 'todo', assignees: [AYSE] });
-  assert.equal((await s.post(ayse, '/api/workspace', { action: 'save', id: ws, revision: snap.revision, state: next, reason: '' })).status, 200);
-  assert.equal((await s.post(ayse, '/api/event', { name: 'ekran:team' })).status, 200);
+const OLCUM = 'http://olcum.test';
+const misafirAc = (s, ua = 'Mozilla/5.0 Chrome/161') => fetch(s.base + '/demo/misafir', { method: 'POST', headers: { Origin: s.base, 'User-Agent': ua }, redirect: 'manual' });
 
-  const rows = s.events();
-  assert.deepEqual(rows.map((r) => r.event), ['oturum:demo_acildi', 'oturum:giris', 'is:created', 'ekran:team']);
-  assert.equal(new Set(rows.map((r) => r.visitor)).size, 1, 'yönetici ölçülmedi');
-  const dump = JSON.stringify(s.store.db.prepare('SELECT * FROM analytics_events').all());
-  assert.ok(!dump.includes(AYSE) && !dump.includes('gizli'), 'e-posta ve iş adı yok');
-
-  // Şirket kurulumu (demo kapalı): kimse ölçülmez
-  const company = await start({ DEMO_MODE: 'false' });
-  await company.login(ADMIN);
-  assert.equal((await company.post(await company.login(ADMIN), '/api/event', { name: 'ekran:team' })).status, 200);
-  assert.equal(company.events().length, 0);
-});
-
-test('otomatik tarayıcıyla (Claude testleri, başsız Chrome) açılan demo ölçülmez; normal ziyaretçi ölçülür', async () => {
-  const s = await start();
-  const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0.0.0 Safari/537.36';
-  const r = await fetch(`${s.base}/auth/dev?email=${encodeURIComponent('bot@ornek.test')}`, { redirect: 'manual', headers: { 'User-Agent': UA } });
-  const bot = r.headers.get('set-cookie').split(';')[0];
-  const ev = await fetch(s.base + '/api/event', { method: 'POST', headers: { Cookie: bot, Origin: s.base, 'Content-Type': 'application/json', 'User-Agent': UA }, body: JSON.stringify({ name: 'ekran:team' }) });
-  assert.deepEqual(await ev.json(), { tracked: false });
-  // Aynı hesap sonra normal tarayıcı kimliğiyle gelse de (ya da Claude bağlantısından) ölçülmez.
-  assert.equal((await s.post(bot, '/api/event', { name: 'ekran:tasks' })).status, 200);
-  assert.equal(s.events().length, 0, 'otomatik demo hiç yazılmadı');
+test('demo açmak ya da giriş yapmak kişi saymaz: ziyaretçi ortak serviste, etkileşimle sayılır (31 Aralık 2026, 3 kişi 0 ekran)', async () => {
+  const s = await start({ OLCUM_ADRESI: OLCUM });
+  assert.equal((await misafirAc(s)).status, 302);
   await s.login(AYSE);
-  assert.deepEqual(s.events().map((x) => x.event), ['oturum:demo_acildi', 'oturum:giris']);
-});
-
-test('ortak "olcum_kapali" çerezi olan tarayıcı (site sahibinin ?olcum=kapat ayarı) ölçülmez', async () => {
-  const s = await start();
-  const r = await fetch(`${s.base}/auth/dev?email=${encodeURIComponent('sahip@ornek.test')}`, { redirect: 'manual', headers: { Cookie: 'olcum_kapali=1' } });
-  assert.ok(r.headers.get('set-cookie'));
   assert.equal(s.events().length, 0);
+  const o = s.app.analytics.summary({ days: 1 });
+  assert.equal(o.claudeKullanan, 0);
+  assert.ok(!('ziyaretci' in o) && !('huni' in o), 'ziyaretçi sayısı iki yerde tutulmaz');
 });
 
-test('olay uç noktası: bilinmeyen ad ve başka siteden istek reddedilir', async () => {
+test('işlem türü yalnız ölçülen demo alanında arayüze döner; içerik dönmez; yönetici ve şirket kurulumunda alan yok', async () => {
+  const kaydet = async (s, email) => {
+    const cerez = await s.login(email);
+    const ws = s.app.service.get(email, '').workspaces[0].id;
+    const snap = s.app.service.get(email, ws);
+    const next = structuredClone(snap.state);
+    next.tasks.push({ id: 'gizli-is', title: 'Çok gizli müşteri adı', status: 'todo', assignees: [email] });
+    const r = await s.post(cerez, '/api/workspace', { action: 'save', id: ws, revision: snap.revision, state: next, reason: '' });
+    assert.equal(r.status, 200);
+    return (await r.json()).olaylar;
+  };
+  const demo = await start({ OLCUM_ADRESI: OLCUM });
+  assert.deepEqual(await kaydet(demo, AYSE), ['is:created']);
+  assert.equal(await kaydet(demo, ADMIN), undefined, 'yönetici ölçülmez');
+  assert.equal(await kaydet(await start({ DEMO_MODE: 'false', OLCUM_ADRESI: OLCUM }), ADMIN), undefined, 'şirket kurulumunda ölçülmez');
+});
+
+test('ortak ölçüm yalnız resmî demoda: sayfa etiketi ve güvenlik politikası tek adrese izin verir', async () => {
+  const kabuk = Buffer.from('<!doctype html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; connect-src \'self\'" /><title>x</title></head>');
+  const oku = async (env) => {
+    const s = await start(env, kabuk);
+    const r = await fetch(s.base + '/');
+    return { html: await r.text(), csp: r.headers.get('content-security-policy') };
+  };
+  const acik = await oku({ OLCUM_ADRESI: OLCUM });
+  assert.match(acik.html, /<meta name="olcum" content="http:\/\/olcum\.test" data-proje="pusula" \/>/);
+  assert.match(acik.html, /script-src http:\/\/olcum\.test 'unsafe-inline'; connect-src 'self' http:\/\/olcum\.test"/);
+  assert.match(acik.csp, /script-src 'self' [^;]*http:\/\/olcum\.test;/);
+  assert.match(acik.csp, /connect-src 'self' http:\/\/olcum\.test;/);
+  for (const env of [{}, { DEMO_MODE: 'false', OLCUM_ADRESI: OLCUM }]) {
+    const kapali = await oku(env);
+    assert.ok(!/olcum/.test(kapali.html) && !/olcum/.test(kapali.csp), JSON.stringify(env));
+  }
+  const ayar = (APP_URL, ek = {}) => loadConfig({ APP_URL, AUTH_MODE: 'google', GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', DEMO_MODE: 'true', ...ek }).olcumAdresi;
+  assert.equal(ayar('https://pusula.ysfdurak.com/'), 'https://olcum.ysfdurak.com');
+  assert.equal(ayar('https://pusula.ysfdurak.com/', { DEMO_MODE: 'false' }), '');
+  assert.equal(ayar('https://pusula.sirket.com.tr/', { OLCUM_ADRESI: OLCUM }), '', 'kopya dışarıya bağlanmaz');
+});
+
+test('otomatik tarayıcıyla ya da "olcum_kapali" çereziyle açılan hesabın Claude kullanımı da yazılmaz', async () => {
   const s = await start();
-  const ayse = await s.login(AYSE);
-  assert.equal((await s.post(ayse, '/api/event', { name: '<script>' })).status, 400);
-  assert.equal((await s.post(ayse, '/api/event', { name: 'is:created' })).status, 400, 'iş olayları sunucuda üretilir, arayüz uyduramaz');
-  assert.equal((await s.post(ayse, '/api/event', { name: 'ekran:team' }, 'https://kotu.example')).status, 403);
-  assert.equal((await fetch(s.base + '/api/event', { method: 'POST', body: '{}' })).status, 401);
+  for (const headers of [{ 'User-Agent': 'Mozilla/5.0 HeadlessChrome/140.0.0.0 Safari/537.36' }, { Cookie: 'olcum_kapali=1' }]) {
+    const email = `x${Object.keys(headers)[0].length}@ornek.test`;
+    assert.ok((await fetch(`${s.base}/auth/dev?email=${encodeURIComponent(email)}`, { redirect: 'manual', headers })).headers.get('set-cookie'));
+    assert.equal(s.app.analytics.track(email, 'claude:panom'), false);
+  }
+  await s.login(AYSE);
+  assert.equal(s.app.analytics.track(AYSE, 'claude:panom'), true);
+  assert.equal(s.events().length, 1);
+  assert.ok(!JSON.stringify(s.store.db.prepare('SELECT * FROM analytics_events').all()).includes(AYSE), 'e-posta yazılmaz');
+});
+
+test('"bugün" gece yarısından sayılır, eski web kayıtları sayıma girmez', async () => {
+  const s = await start();
+  const ekle = s.store.db.prepare("INSERT INTO analytics_events (at, visitor, event, channel) VALUES (?, ?, 'claude:panom', ?)");
+  const an = Date.parse('2026-12-31T09:00:00Z');   // 12.00 TR
+  ekle.run(Date.parse('2026-12-30T20:00:00Z'), 'dun-aksam', 'claude');   // 30 Aralık 23.00 TR: son 24 saatte ama dün
+  ekle.run(Date.parse('2026-12-30T21:30:00Z'), 'gece', 'claude');   // 31 Aralık 00.30 TR
+  ekle.run(an, 'eski-web', 'web');
+  const { createAnalytics } = await import('../../server/analytics.js');
+  const a = createAnalytics({ db: s.store.db, shouldTrack: () => true, now: () => an });
+  assert.equal(a.summary({ days: 1 }).claudeKullanan, 1);
+  assert.deepEqual(a.summary({ days: 2 }).gunluk, [{ gun: '2026-12-30', kisi: 1 }, { gun: '2026-12-31', kisi: 1 }]);
 });
 
 test('geri bildirim: puan ve metin kuralları; e-posta yalnızca izinle; herkes gönderebilir', async () => {
@@ -180,7 +203,6 @@ test('Claude kanalı: araç kullanımı ölçülür, geri bildirim Claude\'dan d
 
   const admin = await s.mcp(ADMIN);
   const stats = JSON.parse((await admin.callTool({ name: 'kullanim_istatistikleri', arguments: {} })).content[0].text);
-  assert.equal(stats.ziyaretci, 1);
   assert.equal(stats.claudeKullanan, 1);
   assert.equal(stats.geriBildirim.son[0].kanal, 'claude');
 });
@@ -195,13 +217,12 @@ test('yönetici sayfası: yalnızca PUSULA_ADMINS; geri bildirim metni HTML olar
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
   const html = await res.text();
-  assert.match(html, /Demo kullanımı/);
+  assert.match(html, /Claude'dan kullanım ve geri bildirim/);
   assert.ok(!html.includes('<img src=x') && html.includes('&lt;img src=x'));
-  // Demo alanı silinir; takma kimlikli olaylar kalır
+  // Demo alanı silinir; geri bildirim kalır
   s.app.cleanupDemo(Date.now() + 8 * 864e5);
   const json = await (await fetch(s.base + '/yonetim/istatistik.json', { headers: { Cookie: admin } })).json();
-  assert.equal(json.ziyaretci, 1);
-  assert.equal(json.yeniDemoAlani, 1);
+  assert.equal(json.geriBildirim.adet, 1);
 });
 
 test('ortak ölçüm paneli için iç özet: anahtarsız kapalı, yanlış anahtar 404, iletişim e-postası gitmez', async () => {
@@ -217,7 +238,7 @@ test('ortak ölçüm paneli için iç özet: anahtarsız kapalı, yanlış anaht
   assert.equal(r.status, 200);
   const j = await r.json();
   assert.equal(j.donem.gun, 7);
-  assert.equal(j.ziyaretci, 1);
+  assert.equal(j.claudeKullanan, 0);
   assert.equal(j.geriBildirim.son[0].metin, 'iyi');
   assert.ok(!JSON.stringify(j).includes(AYSE), 'e-posta özete girmez');
 });

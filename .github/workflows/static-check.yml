@@ -41,6 +41,7 @@ jobs:
           npm run test:e2e
           node tests/e2e/pilot.mjs
           node tests/e2e/misafir.mjs
+          node tests/e2e/olcum.mjs
           npm run test:mcp-app
       # Kullanıcı gibi deneyen ajan (docs/AJAN.md) eskiden yalnız gece yük testinde koşuyordu: arayüz değişince (PUS-05,
       # telefonda hızlı ekleme düğme arkasına girdi) ajan çöktü ve bunu ertesi gece, sessizce gördük. PR'da kendi geçici

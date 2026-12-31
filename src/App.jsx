@@ -4,6 +4,7 @@ import { BoardsPage } from './screens/BoardsPage.jsx';
 import { tMessage, LANG, SCREEN_HASH, screenAfterLangSwitch, screenFromHash, setLang } from './i18n.js';
 import { matchesSearch } from './shared/search.js';
 import { apiFetch } from './lib/net.js';
+import { olc, olcumBaslat } from './lib/olcum.js';
 import { onYukleHepsi, sonraYukle } from './lib/sonraYukle.js';
 import { AppContext } from './AppContext.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -474,6 +475,8 @@ export function App({ demo = false, preview = false }) {
       let otherTask = Error(tMessage(r.error) || 'İşlem tamamlanamadı.');
       throw ((otherTask.status = task.status), otherTask);
     }
+    // İşlemin türünü (is:created, is:status…) sunucu söyler: arayüz ne olduğunu tahmin etmez, iş adı ölçüme girmez
+    for (let ad of r.olaylar || []) olc('olay', ad);
     return r;
   }
   async function saveState(e, r = '') {
@@ -737,15 +740,20 @@ export function App({ demo = false, preview = false }) {
     setSearchQuery('');
     setFiltersOpen(t !== 'all');
   }
-  // Kullanım ölçümü: yalnızca sunucudaki ziyaretçi demo alanlarında; ekran adı gönderilir, içerik gönderilmez.
+  // Kullanım ölçümü: yalnızca giriş ekranında ve ziyaretçinin demo alanında; ekran adı gönderilir, içerik gönderilmez.
   let isDemoSpace = !demo && !!workspaces.find((space) => space.id === workspaceId)?.demo;
   function trackEvent(name) {
-    if (!isDemoSpace) return;
-    fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }).catch(() => {});
+    if (isDemoSpace) olc('olay', name);
   }
   useEffect(() => {
-    if (isDemoSpace && page) trackEvent('ekran:' + page);
-  }, [page, isDemoSpace]);
+    if (authRequired === 'demo') {
+      olcumBaslat();
+      olc('ekran', 'giris');
+    } else if (isDemoSpace && page) {
+      olcumBaslat();
+      olc('ekran', page);
+    }
+  }, [page, isDemoSpace, authRequired]);
   useEffect(() => {
     if (isDemoSpace && page === 'tasks') trackEvent('gorunum:' + taskView);
   }, [taskView, page, isDemoSpace]);

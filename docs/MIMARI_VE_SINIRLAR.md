@@ -13,7 +13,8 @@
 | `server/oauth.js` | MCP için OAuth yetkilendirme sunucusu | Claude kullanıcının normal girişiyle izin alır; [MCP.md](MCP.md) |
 | `server/demo.js`, `src/shared/sampleData.js` | Ziyaretçi demo alanları ve örnek veri | `DEMO_MODE=true`; tarayıcı demosu da aynı örnek veriyi kullanır |
 | `src/shared/portfolio.json`, `portfolioData.js`, `server/portfoy-yukle.js` | Gerçek proje geçmişi: isteğe bağlı demo verisi ve kendi hesaba yükleme | `DEMO_DATASET=portfoy`; [SUNUCU_KURULUMU.md](SUNUCU_KURULUMU.md) |
-| `server/analytics.js`, `src/components/FeedbackButton.jsx` | Demo kullanım ölçümü, geri bildirim, yönetici özeti (`/yonetim/istatistik`) | Yalnızca demo ziyaretçileri, takma kimlik, içerik yok |
+| `server/analytics.js`, `src/components/FeedbackButton.jsx` | Claude'dan kullanım, geri bildirim, yönetici özeti (`/yonetim/istatistik`) | Yalnızca demo ziyaretçileri, takma kimlik, içerik yok |
+| `src/lib/olcum.js` | Web kullanımını ortak servise bildirir (olcum.ysfdurak.com) | Yalnız resmî demo adresinde; şirket kurulumunda istek de güvenlik izni de yok |
 | `deploy/` | VPS kurulumu: Docker Compose + Caddy (otomatik HTTPS) | [SUNUCU_KURULUMU.md](SUNUCU_KURULUMU.md) |
 | `src/shared/taskCommands.js` | İnce servis katmanı: tek iş, tek değişiklik komutları | Kural yazmaz; `save` üzerinden kaydeder. MCP kapısı bunu kullanır |
 | `src/shared/taskRules.js`, `dashboardStats.js`, `projectStats.js` | Tamamlama kuralları, ekip panosu ve proje sağlığı hesapları | Saf fonksiyonlar; arayüz ve MCP aynı hesabı kullanır |

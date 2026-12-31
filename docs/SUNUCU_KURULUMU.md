@@ -169,19 +169,27 @@ Açık işlerin çoğunda termin yok; Pusula terminsiz açık işi olan projeyi 
 
 ### Kullanım ölçümü ve geri bildirim
 
-`https://pusula.ysfdurak.com/yonetim/istatistik` (yalnızca `PUSULA_ADMINS`): kaç ziyaretçi, kaçı farklı günde geri döndü, kaçı Claude'dan kullandı, günlük grafik, huni (giriş → iş oluşturma → durum değiştirme → Claude → geri bildirim), hangi ekranları ve özellikleri web ve Claude üzerinden kullandılar, geri bildirimler ve ortalama puan. `?gun=90` ile dönem değişir; `istatistik.json` aynı veriyi JSON verir. Claude'a "demoyu kaç kişi denedi?" diye de sorabilirsin (`kullanim_istatistikleri` aracı, yalnızca yöneticide).
+Ölçüm iki yerde durur, çünkü iki kullanım yolu vardır:
+
+| Ne | Nerede | Nasıl sayılır |
+|---|---|---|
+| Web: ziyaretçi, ekran, süre, işlem, cihaz, geldiği site | Ortak servis: `olcum.ysfdurak.com/yonetim/p/pusula` | Tarayıcı bildirir (`src/lib/olcum.js`); sayfayla gerçekten etkileşen kişi sayılır |
+| Claude'dan (MCP) kullanım ve geri bildirim | Pusula'nın kendisi: `/yonetim/istatistik` (yalnızca `PUSULA_ADMINS`), `kullanim_istatistikleri` aracı | Sunucu yazar (`server/analytics.js`); ortak panel iç ağdan okuyup aynı sayfada gösterir |
+
+**Neden web ortak servise taşındı (31 Aralık 2026)?** Pusula, demo isteği sunucuya ulaşınca kişi yazıyordu. Panelde 3 ziyaretçi göründü ama hiçbirinin ekranı yoktu: sayfayı hiç çalıştırmayan bir robot da aynı kaydı bırakıyor. Ortak servis ilk gerçek etkileşimi bekler; süre, cihaz ve demoyu açmadan ayrılanlar da görünür. Claude kullanımı burada kaldı, çünkü tarayıcıdan geçmez.
 
 | Karar | Neden |
 |---|---|
-| Google Analytics yok, ölçüm sunucuda | Arayüzün güvenlik politikası dış scripti kapatır; üçüncü taraf çerezi ve çerez onayı gerekmez; veri başka şirkete gitmez; Claude içindeki kullanım da aynı yerde ölçülür |
-| Yalnızca demo ziyaretçileri ölçülür | Şirket kurulumunda (`DEMO_MODE=false`) hiçbir olay yazılmaz: çalışan takibi yapılmaz |
-| Kişi takma kimlikle (sunucuya özel gizli anahtarla HMAC) | Olaylarda e-posta yok; demo alanı silindikten sonra sayılar kalır ama kimin olduğu çıkarılamaz |
-| İçerik yazılmaz | "İş oluşturdu" kaydedilir, işin adı kaydedilmez |
-| İş olayları sunucuda üretilir | Arayüz yalnızca ekran adlarını bildirebilir; "iş oluşturdu" gibi olayları uyduramaz |
-| Olaylar ve geri bildirim `ANALYTICS_RETENTION_DAYS` (varsayılan 180) gün sonra silinir | Veri süresiz tutulmaz |
+| Google Analytics yok | Üçüncü taraf çerezi ve çerez onayı gerekmez; veri başka şirkete gitmez |
+| Dış betik izni tek adrese, yalnız resmî demoda | Sunucu `<meta name="olcum">` etiketini ve güvenlik politikası iznini yalnız `https://pusula.ysfdurak.com` ve `DEMO_MODE=true` iken yazar. Kendi sunucusuna kurulan kopyada izin de istek de yoktur |
+| Yalnızca giriş ekranı ve ziyaretçinin demo alanı ölçülür | Yönetici alanı ve şirket kurulumu (`DEMO_MODE=false`) ölçülmez: çalışan takibi yapılmaz |
+| İşlem türünü sunucu söyler | Kayıt yanıtı yalnız türü taşır (`is:created`); arayüz tahmin etmez. "İş oluşturdu" kaydedilir, işin adı kaydedilmez |
+| Claude kaydında kişi takma kimlikle (sunucuya özel gizli anahtarla HMAC) | Kayıtta e-posta yok; demo alanı silindikten sonra sayılar kalır ama kimin olduğu çıkarılamaz |
+| Claude kaydı ve geri bildirim `ANALYTICS_RETENTION_DAYS` (varsayılan 180) gün sonra silinir | Veri süresiz tutulmaz |
 | Geri bildirimde e-posta yalnızca "bana dönebilirsiniz" işaretlenirse | Kişi açıkça izin vermedikçe geri bildirim anonimdir. Girişsiz misafirin hesabı olmadığı için kutuyu işaretleyince adresi sorulur |
+| Dönem takvim günüdür | `?gun=1` bugün 00:00'dan beri; ortak paneldeki "Bugün" ile aynı |
 
-**Ortak panelde görmek (25 Kasım 2026):** ysfdurak.com'un ortak ölçüm paneli (`olcum.ysfdurak.com/yonetim`) bu özeti sunucu içindeki ağdan `GET http://pusula:8080/ic/istatistik.json` ile okur ve öteki projelerle aynı tabloda gösterir. Ölçüm burada, Pusula'da yapılmaya devam eder; panel yalnız okur. Kapı: `ISTATISTIK_OKUMA_ANAHTARI` (en az 32 karakter, `kurulum-olcum.sh` üretir ve iki tarafa da yazar); boşsa uç kapalıdır. Caddy `/ic/*` yolunu dışarıya 404 döndürür. Geri bildirimdeki iletişim e-postası bu özete girmez.
+**Ortak panelin okuması:** panel Claude ve geri bildirim özetini sunucu içindeki ağdan `GET http://pusula:8080/ic/istatistik.json` ile okur. Kapı: `ISTATISTIK_OKUMA_ANAHTARI` (en az 32 karakter, `kurulum-olcum.sh` üretir ve iki tarafa da yazar); boşsa uç kapalıdır. Caddy `/ic/*` yolunu dışarıya 404 döndürür. Geri bildirimdeki iletişim e-postası bu özete girmez.
 
 **Yeni görüş haberi (15 Aralık 2026):** Görüş gelince Pusula, ortak ölçüm servisine iç ağdan haber verir (`GERI_BILDIRIM_HABER_URL`; `kurulum-olcum.sh` yazar) ve telefona/e-postaya "Yeni geri bildirim · Pusula · 4/5 · ekran: archive" düşer. Görüşün metni ve e-posta adresi haberde yoktur, yukarıdaki sayfada okunur. Ayar boşsa (şirket kurulumu) hiçbir istek gitmez. Servis kapalıysa görüş yine kaydedilir.
 
