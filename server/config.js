@@ -97,8 +97,12 @@ export function loadConfig(env = process.env) {
     // Demo verisi: ornek (kurgusal depo ekibi, varsayılan) · portfoy (gerçek proje geçmişi)
     demoDataset: env.DEMO_DATASET === 'portfoy' ? 'portfoy' : 'ornek',
     demoTtlDays: Math.min(Math.max(Number(env.DEMO_TTL_DAYS) || 7, 1), 30),
-    // Kullanım ölçümü yalnızca demo ziyaretçileri için; olaylar bu kadar gün tutulur
+    // Claude'dan kullanım kaydı yalnızca demo ziyaretçileri için; kayıtlar bu kadar gün tutulur
     analyticsRetentionDays: Math.min(Math.max(Number(env.ANALYTICS_RETENTION_DAYS) || 180, 7), 730),
+    // Web kullanımını ölçen ortak servis: yalnız resmî demo adresinde açıktır, kendi sunucusuna kurulan kopya ölçülmez.
+    // OLCUM_ADRESI yalnız test içindir. Boşsa sayfaya etiket yazılmaz ve güvenlik politikası dışarıya hiç izin vermez.
+    olcumAdresi: !demoMode || !parsed ? '' : parsed.origin === 'https://pusula.ysfdurak.com' ? 'https://olcum.ysfdurak.com' : local ? String(env.OLCUM_ADRESI || '').trim() : '',
+    olcumProje: 'pusula',
     // Ortak ölçüm panelinin (olcum.ysfdurak.com) iç ağdan özet okuma anahtarı; boşsa /ic/istatistik.json kapalı
     statsReadKey: String(env.ISTATISTIK_OKUMA_ANAHTARI || '').trim(),
     // Yeni geri bildirim haberi: ortak ölçüm servisinin iç ağ adresi (statsReadKey ile). Boşsa (şirket kurulumu) haber gitmez.

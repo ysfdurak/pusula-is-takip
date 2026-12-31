@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessageSquareHeartIcon, XIcon } from 'lucide-react';
 import { apiFetch } from '../lib/net.js';
+import { olc } from '../lib/olcum.js';
 
 export function FeedbackButton({ className = 'settings-link', label = ' Geri bildirim', screen = '', guest = false }) {
   const [open, setOpen] = useState(false);
@@ -54,6 +55,7 @@ export function FeedbackButton({ className = 'settings-link', label = ' Geri bil
       });
       if (!res.ok) throw new Error(body.error || 'Gönderilemedi.');
       setState('done');
+      olc('olay', 'is:geri_bildirim');
     } catch (err) {
       setError(err.message);
       setState('idle');

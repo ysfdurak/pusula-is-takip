@@ -318,7 +318,7 @@ export function createMcpHandler({ service, newId, audit, afterWrite = () => {},
         {
           title: 'Usage statistics (admin)',
           description:
-            'Pusula administrators only: usage summary of the visitor demo workspaces: how many people tried it, how many came back, which features they used on the web and through Claude, the funnel and feedback (rating and text).',
+            'Pusula administrators only: how visitors use their demo workspaces through Claude (people, tools used) and all feedback (rating and text). Web visits (visitors, screens, time) are not here; they are in the shared analytics panel at olcum.ysfdurak.com/yonetim.',
           inputSchema: kati({ dil: lang }),
           annotations: READ,
         },

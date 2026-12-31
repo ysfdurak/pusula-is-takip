@@ -111,7 +111,7 @@ test('açılış ucu /api/session: oturumsuzda 200 + session:false (401 değil),
   assert.deepEqual((await session('pusula_sid=uydurma')).body.session, false, 'geçersiz çerez oturum sayılmaz');
   // Güvenlik gevşemedi: korumalı uçlar oturumsuz isteğe 401
   assert.equal((await s.api('')).status, 401);
-  assert.equal((await fetch(`${s.base}/api/event`, { method: 'POST', headers: { Origin: s.base, 'Content-Type': 'application/json' }, body: '{"name":"ekran:mine"}' })).status, 401);
+  assert.equal((await fetch(`${s.base}/api/feedback`, { method: 'POST', headers: { Origin: s.base, 'Content-Type': 'application/json' }, body: '{"message":"x"}' })).status, 401);
   assert.equal((await session('', { method: 'POST' })).status, 405);
   // Oturumla: /api/workspace'in alan listesiyle aynı veri
   const admin = (await s.login('deniz@sirket.test')).cookie;
