@@ -21,7 +21,12 @@ stashMinutesFromLocation();
 
 function Root() {
   const [ready, setReady] = useState(!previewNeedsSetup());
-  return ready ? <App demo={demo} preview={preview} /> : <PreviewSetup onReady={() => setReady(true)} />;
+  const [ileti, setIleti] = useState('');
+  const basla = (metin) => {
+    setIleti(metin);
+    setReady(true);
+  };
+  return ready ? <App demo={demo} preview={preview} ileti={ileti} /> : <PreviewSetup onReady={basla} />;
 }
 
 // Odaktaki sayı alanı fare tekerleğiyle sessizce değişmesin (sayfayı kaydırırken "tahmini dakika" 60 → 57 oluyordu).

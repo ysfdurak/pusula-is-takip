@@ -73,3 +73,17 @@ test('pilot önizlemesi: kurulum öbür sekmeye geçer, iki sekmenin işi de dur
   assert.deepEqual(a.demoGet('pilot').state.projects.map((x) => x.name), ['A projesi', 'B projesi']);
   a.resetDemoData(); assert.ok(b.previewNeedsSetup(), 'sıfırlanan önizleme öbür sekmede de kurulum ister');
 });
+
+test('pilot önizlemesi: iki sekme de kurulum ekranındayken ikinci kurulum birincinin alanını silmez', async () => {
+  depo.clear(); dolu = false;
+  const a = await sekme(), b = await sekme();
+  a.configurePreview(); b.configurePreview();
+  assert.ok(a.previewNeedsSetup() && b.previewNeedsSetup());
+  assert.equal(a.setupPreview({ name: 'Ali', email: 'ali@x.test', workspaceName: 'Pilot A' }), true);
+  const w = a.demoGet('pilot'), s = structuredClone(w.state); s.projects.push({ id: 'p', name: 'A projesi', goal: '', scope: '', excluded: '', date: '' });
+  a.demoPost({ action: 'patch', id: 'pilot', revision: w.revision, since: w.revision, v: w.version, patch: makePatch(w.state, s), reason: '' });
+  assert.equal(b.setupPreview({ name: 'Veli', email: 'veli@x.test', workspaceName: 'Pilot B' }), false);
+  for (const m of [a, b]) { const x = m.demoGet('pilot'); assert.equal(m.demoGet('').workspaces[0].name, 'Pilot A'); assert.deepEqual(x.state.projects.map((p) => p.name), ['A projesi']); }
+  assert.equal(b.demoGet('').user, 'ali@x.test');
+  a.resetDemoData(); assert.equal(b.setupPreview({ name: 'Veli', email: 'veli@x.test', workspaceName: 'Pilot B' }), true, 'sıfırlanınca yeniden kurulur');
+});

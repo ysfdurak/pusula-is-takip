@@ -22,8 +22,8 @@ export function PreviewSetup({ onReady }) {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
           try {
-            setupPreview({ name: form.get('name'), email: form.get('email'), workspaceName: form.get('workspace') });
-            onReady();
+            const kuruldu = setupPreview({ name: form.get('name'), email: form.get('email'), workspaceName: form.get('workspace') });
+            onReady(kuruldu ? '' : 'Önizleme öbür sekmede kurulmuş; o alan açıldı, buraya yazdıkların kullanılmadı.');
           } catch (err) {
             setError(err.message);
           }

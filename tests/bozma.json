@@ -274,6 +274,7 @@
    "kural": "Kapalı ekibin liderine bildirim gitmez"
   },
   {"id": "demo-iki-sekme", "dosya": "src/demo/demoServer.js", "eski": "if (!demoCache || (stored && stored !== demoRaw)) {", "yeni": "if (!demoCache) {", "kural": "Tarayıcı içi demoda bir sekmenin kaydı öbür sekmenin yaptığı işi silmez"},
+  {"id": "onizleme-ikinci-kurulum", "dosya": "src/demo/demoServer.js", "eski": "if (!previewNeedsSetup()) return false;", "yeni": "", "kural": "Pilot önizlemesinde ikinci kurulum var olan alanı silmez"},
   {"id": "demo-kullanici-sekmenin", "dosya": "src/demo/demoServer.js", "eski": "m.email === actor && m.active))) fresh.actor = actor;", "yeni": "m.email === actor && m.active))) fresh.actor = fresh.actor;", "kural": "Demoda seçilen örnek kullanıcı sekmeye aittir"}
  ]
 }

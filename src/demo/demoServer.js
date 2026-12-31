@@ -45,6 +45,7 @@ function createPreviewData() {
 /** Önizlemede henüz yönetici tanımlanmadıysa kurulum ekranı gösterilir */
 export const previewNeedsSetup = () => preview && !loadDemoData().actor;
 
+/** Alanı kurar. Öbür sekme bu arada kurduysa onun alanı silinmez, olduğu gibi açılır: false döner. */
 export function setupPreview({ name, email, workspaceName }) {
   email = String(email || '').trim().toLowerCase();
   name = String(name || '').trim();
@@ -52,6 +53,7 @@ export function setupPreview({ name, email, workspaceName }) {
   if (!name || name.length > 120 || !/^\S+@\S+\.\S+$/.test(email) || !workspaceName || workspaceName.length > 120) {
     throw Error('Adını, geçerli bir e-posta adresini ve çalışma alanı adını yaz.');
   }
+  if (!previewNeedsSetup()) return false;
   let data = createPreviewData();
   data.actor = email;
   data.workspaces.push({ id: 'pilot', name: workspaceName });
@@ -61,6 +63,7 @@ export function setupPreview({ name, email, workspaceName }) {
   data.policies.pilot = { ...DEFAULT_NOTIFY_POLICY };
   demoCache = data;
   persistDemoData();
+  return true;
 }
 
 const newDemoId = () =>

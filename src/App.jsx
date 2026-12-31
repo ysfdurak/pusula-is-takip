@@ -94,7 +94,7 @@ const EKRAN_PARCASI = {
 /** Açılış ekranı ayrı parçadaysa onu ilk çizimden önce yükler (adres #/isler ile açılınca ekran boş görünmesin) */
 export const ekranHazirla = (screen) => EKRAN_PARCASI[screen]?.onYukle().catch(() => null);
 
-export function App({ demo = false, preview = false }) {
+export function App({ demo = false, preview = false, ileti = '' }) {
   let [workspace, setWorkspace] = useState(EMPTY_STATE);
   let [workspaces, setWorkspaces] = useState([]);
   let [workspaceId, setWorkspaceId] = useState('');
@@ -134,7 +134,7 @@ export function App({ demo = false, preview = false }) {
   // Demo giriş ekranı: alan ömürleri sunucudan (gün, misafir için saat)
   let [lifetimes, setLifetimes] = useState({ demoDays: 7, guestHours: 24 });
   let [error, setError] = useState('');
-  let [toast, setToast] = useState('');
+  let [toast, setToast] = useState(ileti);
   // Geri alınabilir son işlem (yalnız aynı iletiyle birlikte gösterilir): sorumluların toplu değişimi (M71)
   let [undo, setUndo] = useState(null);
   let [modal, setModal] = useState(null);
