@@ -13,7 +13,7 @@
     "duzen": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; telefonda yatay taşma ve alt menü şimdilik tests/e2e/smoke.mjs'de. Her ekranın 360 px TR/EN düzen denetimine geçiş ayrı iş.",
     "bos": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; boş form uyarısı tests/e2e/smoke.mjs'de (zorunlu alan, odak). Bölüme geçiş ayrı iş.",
     "dosya": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; Excel ve JSON dışa aktarımı tests/e2e/smoke.mjs ile tests/unit'te denetleniyor. Bölüme geçiş ayrı iş.",
-    "iki_sekme": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; sunucu modunda eşzamanlı yazma çakışma penceresiyle (ConflictDialog, tests/server) korunuyor. Tarayıcı içi demoda iki sekme denetimi ayrı iş."
+    "iki_sekme": "Ortak ekran testi bu depoya ilk kez açılış ölçümü için bağlandı; sunucu modunda eşzamanlı yazma çakışma penceresiyle (ConflictDialog, tests/server) korunuyor. Tarayıcı içi demo ve pilot önizlemesinde iki sekme: tests/unit/demoIkiSekme.test.js."
   },
   "kayma": {
     "ad": "Tasarım demosu açılışı (dist)",

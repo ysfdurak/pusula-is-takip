@@ -2,6 +2,7 @@
 
 ## Yayınlanmadı
 
+- **Tarayıcı içi demo iki sekmede:** ikinci sekmenin ilk kaydı, birinci sekmede yapılan işi siliyordu (pilot önizlemesinde de). Artık her sekme öbürünün işini görür; aynı işi ikisi de değiştirirse çakışma penceresi açılır. Örnek kullanıcı seçimi her sekmede ayrı kalır. Sunucuya kurulan Pusula etkilenmiyordu
 - **Web kullanımı ortak ölçümde:** resmî demoda ziyaretçi, ekran, süre ve işlemler olcum.ysfdurak.com'a gider ve sayfayla gerçekten etkileşen kişi sayılır. Eskiden demo isteği sunucuya ulaşınca kişi yazılıyordu; sayfayı hiç kullanmayan robot da ziyaretçi görünüyordu, girişsiz demo ise "yeni demo alanı"na girmiyordu. Claude'dan kullanım ve geri bildirim Pusula'da kalır, "bugün" artık gece yarısından sayılır. Şirket kurulumunda ölçüm yine yok: ne istek ne güvenlik izni.
 - **Kurumun saat dilimi ayarlanabilir (`PUSULA_SAAT_DILIMI`):** Türkiye dışındaki kurum kendi dilimini yazar (ör. `Europe/London`). Termin girişi, gecikme, "bugün" ve 7 günlük takvim, tekrar eden işler, Excel çıktısı, sabah özeti ve Claude yanıtları ona göre hesaplanır; yaz saati kendiliğinden işler (her gün 09.00'daki iş 09.00'da kalır). Boşsa Türkiye'dir, var olan kurulumda hiçbir şey değişmez. Tanınmayan ad yazılırsa sunucu açık bir iletiyle durur. Termin tek yerden okunur (`src/shared/termin.js`). Test: `tests/unit/saatDilimi.test.js`.
 

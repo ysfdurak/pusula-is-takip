@@ -1,7 +1,7 @@
 {
  "_aciklama": "Bozma testi (ysfdurak.com/araclar/bozma): her satır bir iş kuralı; kural bozulunca testler kırmızı olmalı.",
  "komut": "npm test",
- "hizli": "node --disable-warning=ExperimentalWarning --test tests/unit/kuralSinirlari.test.js tests/unit/workspaceModel.test.js tests/unit/dashboardBalance.test.js tests/unit/recurrence.test.js tests/unit/mail.test.js tests/unit/yetkiAsma.test.js",
+ "hizli": "node --disable-warning=ExperimentalWarning --test tests/unit/demoIkiSekme.test.js tests/unit/kuralSinirlari.test.js tests/unit/workspaceModel.test.js tests/unit/dashboardBalance.test.js tests/unit/recurrence.test.js tests/unit/mail.test.js tests/unit/yetkiAsma.test.js",
  "rastgele": {
   "kaynak": [
    "src/shared/workspaceService.js",
@@ -272,6 +272,8 @@
    "eski": "team.active && ids.includes(team.id)",
    "yeni": "ids.includes(team.id)",
    "kural": "Kapalı ekibin liderine bildirim gitmez"
-  }
+  },
+  {"id": "demo-iki-sekme", "dosya": "src/demo/demoServer.js", "eski": "if (!demoCache || (stored && stored !== demoRaw)) {", "yeni": "if (!demoCache) {", "kural": "Tarayıcı içi demoda bir sekmenin kaydı öbür sekmenin yaptığı işi silmez"},
+  {"id": "demo-kullanici-sekmenin", "dosya": "src/demo/demoServer.js", "eski": "m.email === actor && m.active))) fresh.actor = actor;", "yeni": "m.email === actor && m.active))) fresh.actor = fresh.actor;", "kural": "Demoda seçilen örnek kullanıcı sekmeye aittir"}
  ]
 }
