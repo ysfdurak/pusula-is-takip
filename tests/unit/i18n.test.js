@@ -78,3 +78,17 @@ test('arayüzdeki Türkçe harfli her metnin İngilizce karşılığı var', asy
   }
   assert.deepEqual(missing, []);
 });
+
+test('uzun kullanıcı metni kalıplarla eşleştirilmez, sunucuyu bekletmez; kendi iletilerimiz çevrilir', () => {
+  const uzun = ('Termin yılı ' + ' ile arasında olmalı (yazılan: '.repeat(400)).slice(0, 5000);
+  const satirli = 'a\n'.repeat(500000);
+  const bas = performance.now();
+  for (let i = 0; i < 20; i++) assert.equal(translateText(EN, uzun + i), uzun + i);
+  assert.equal(translateText(EN, satirli), satirli);
+  const ms = performance.now() - bas;
+  assert.ok(ms < 400, `${Math.round(ms)} ms`); // düzeltmeden önce 2 saniyenin üstündeydi
+  // Sözlükteki her ileti, değeri 200 harf olsa da sınırın altında kalır ve çevrilir
+  const ad = 'Ş'.repeat(200);
+  for (const k of Object.keys(EN)) if (/^[^{]{6,}\{0\}[^{]*$/.test(k)) assert.notEqual(translateText(EN, k.replace('{0}', ad)), k.replace('{0}', ad), k);
+  assert.equal(translateText(EN, 'İş atandı: ' + 'x'.repeat(989)), 'Task assigned: ' + 'x'.repeat(989));
+});

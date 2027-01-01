@@ -1,5 +1,8 @@
 // Hazır (değerleri yerleştirilmiş) bir Türkçe metni sözlükle çevirir: önce birebir, sonra {0} kalıplarıyla.
 // Hem sunucu (sayfalar, hata iletileri, demo verisi) hem arayüz (sunucudan gelen iletiler) kullanır.
+// Uygulamanın kendi iletileri kısadır (sözlükteki en uzun anahtar 316 harf). Daha uzunu kullanıcının yazdığıdır: kalıplarla eşleştirmek
+// uzunluğun karesiyle yavaşlar ve sunucuyu o süre durdurur (1 Ocak 2027).
+const EN_UZUN = 10000, EN_UZUN_SATIR = 1000;
 const cache = new WeakMap();
 function patterns(dict) {
   let p = cache.get(dict);
@@ -19,6 +22,7 @@ function patterns(dict) {
 export function translateText(dict, s, depth = 0) {
   if (typeof s !== 'string' || !s) return s;
   if (Object.prototype.hasOwnProperty.call(dict, s)) return dict[s];
+  if (s.length > EN_UZUN) return s;
   // Çok satırlı ileti (ör. toplu girişte satır hataları): satır satır
   if (s.includes('\n') && depth < 2) {
     const lines = s.split('\n');
@@ -26,6 +30,7 @@ export function translateText(dict, s, depth = 0) {
       return lines.map((l) => translateText(dict, l, depth + 1)).join('\n');
     }
   }
+  if (s.length > EN_UZUN_SATIR) return s;
   for (const { re, order, v } of patterns(dict)) {
     const m = s.match(re);
     if (m) { const vals = []; order.forEach((idx, i) => (vals[idx] = depth < 2 ? translateText(dict, m[i + 1], depth + 1) : m[i + 1])); return fill(v, vals); }
