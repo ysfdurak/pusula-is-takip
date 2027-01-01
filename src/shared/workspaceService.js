@@ -16,6 +16,7 @@ import {
   validateSchedule,
   validateStructure,
   visibleStateFor,
+  gorunen,
   titleError,
 } from './workspaceModel.js';
 import { recurringCopy } from './recurrence.js';
@@ -544,7 +545,7 @@ export function createWorkspaceService({
       if (!canCreateWorkspace(actor)) {
         throw Error('Yeni çalışma alanını yalnızca Pusula yöneticisi oluşturabilir.');
       }
-      if (!request.name?.trim()) {
+      if (!gorunen(request.name)) {
         throw Error('Çalışma alanı adını yaz.');
       }
       let spaceId = newId();
@@ -623,7 +624,7 @@ export function createWorkspaceService({
       if (request.role === 'owner' && currentRole !== 'owner') {
         throw Error('Yönetici rolü yalnızca Pusula ayarlarıyla (PUSULA_ADMINS) verilir.');
       }
-      if (!request.name?.trim() || !/^\S+@\S+\.\S+$/.test(request.email)) {
+      if (!gorunen(request.name) || !/^\S+@\S+\.\S+$/.test(request.email)) {
         throw Error('Ad ve geçerli e-posta gerekli.');
       }
       let existingMember = demoData.members[request.id].find((t) => String(t.email).toLowerCase() === request.email);
@@ -785,7 +786,8 @@ export function createWorkspaceService({
       }
       const titleTooLong = titleError(merged.tasks, prevById);
       if (titleTooLong) throw Error(titleTooLong);
-      let reason = typeof request.reason == 'string' ? request.reason.trim() : '';
+      // Yalnız görünmeyen karakterden oluşan gerekçe yazılmamış sayılır.
+      let reason = gorunen(request.reason) ? request.reason.trim() : '';
       if (reason.length > 1e3) {
         throw Error('Gerekçe en fazla 1000 karakter olabilir.');
       }
@@ -971,7 +973,7 @@ export function createWorkspaceService({
       throw Error('Bu işe erişimin yok.');
     }
     if (request.action === 'comment') {
-      if (!request.body?.trim()) {
+      if (!gorunen(request.body)) {
         throw Error('Yorumunu yaz.');
       }
       if (request.body.length > 5000 || String(request.requestId || '').length > 100) {
@@ -1107,7 +1109,7 @@ export function createWorkspaceService({
             !Number.isInteger(request.minutes) ||
             request.minutes < 1 ||
             request.minutes > 1440 ||
-            !request.note?.trim()
+            !gorunen(request.note)
           ) {
             throw Error('1–1440 dakika ve açıklama gir.');
           }

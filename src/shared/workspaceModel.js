@@ -16,8 +16,14 @@ export const WARN_OPEN_TASKS = 1600;
 export const MAX_TITLE = 200;
 /** Alanın `maxLength` değeri: yeni adda sınır, sınırı zaten aşan eski adda kendi uzunluğu */
 export const titleLimit = (title = '') => Math.max(MAX_TITLE, title.length);
-/** Yeni ya da adı değişmiş işlerde sınırı aşan varsa ileti, yoksa '' */
+/**
+ * Ekranda gerçekten görünen metin: sıfır genişlikli boşluk gibi görünmeyen karakterler (U+200B, U+FEFF …) sayılmaz.
+ * Yalnız "boş mu" denetiminde kullanılır, saklanan metin değişmez (emoji birleştirenler bozulmasın). trim() bunları atmaz.
+ */
+export const gorunen = (value) => (typeof value === 'string' ? value.replace(/[\p{Default_Ignorable_Code_Point}\u2800]/gu, '').trim() : '');
+/** Yeni ya da adı değişmiş işlerde adı görünmeyen ya da sınırı aşan varsa ileti, yoksa '' */
 export function titleError(tasks, previousById) {
+  if (tasks.some((t) => !gorunen(t.title) && previousById.get(t.id)?.title !== t.title)) return 'İşin adını yaz.';
   const long = tasks.find((t) => t.title.length > MAX_TITLE && previousById.get(t.id)?.title !== t.title);
   return long ? `İş adı en fazla ${MAX_TITLE} karakter olabilir; ayrıntıyı iş tarifine yaz.` : '';
 }

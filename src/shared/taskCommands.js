@@ -15,8 +15,8 @@ import { terminAni } from './termin.js';
 import { completionIssues, taskObstacles } from './taskRules.js';
 import { agendaFor } from './digest.js';
 import { buildDashboardStats } from './dashboardStats.js';
-import { workloadPeople } from './workspaceModel.js';
-import { projectSummaries } from './projectStats.js';
+import { gorunen, workloadPeople } from './workspaceModel.js';
+import { projectSummaries, wholePercent } from './projectStats.js';
 import { adAnahtari, adBul } from './ortak-metin.js';
 import { gunSonu, kurulumGunu } from './saat-dilimi.js';
 
@@ -203,7 +203,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
       const people = workloadPeople(snap.state, actor, snap.role);
       const stats = buildDashboardStats(state, snap.members, snap.times, t, 7, snap.state.tasks, people);
       const top = (tasks) => tasks.slice(0, 10).map((task) => summarizeTask(task, snap.state, t));
-      const rate = (part, all) => (all.length ? Math.round((part.length / all.length) * 100) : null);
+      const rate = (part, all) => (all.length ? wholePercent(part.length, all.length) : null);
       return {
         acik: stats.open.length,
         geciken: top(stats.late),
@@ -309,7 +309,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
     /** `ekip` ve `proje` adı ya da kimliği olabilir. */
     createTask(actor, { calismaAlani, baslik, aciklama = '', ekip = '', sorumlular = [], termin = '', oncelik = 'normal', proje = '', tekrarAnahtari = '', yineDeAc = false }) {
       const snap = snapshot(actor, calismaAlani);
-      if (!String(baslik || '').trim()) throw Error('İşin adını yaz.');
+      if (!gorunen(String(baslik || ''))) throw Error('İşin adını yaz.');
       // Çift kayıt koruması (MCP turu, 19 Aralık 2026): bağlantı kopunca model isteği yeniden gönderebilir.
       // 1) Tekrar anahtarı aynıysa mevcut iş döner. 2) Anahtar yoksa da aynı kişinin aynı başlıkla son 10 dakikada
       // açtığı iş döner (modelin işbirliğine dayanmaz); kullanıcı gerçekten ikinci işi isterse yineDeAc.
@@ -372,7 +372,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
 
     /** Termin değişikliği: gerekçe zorunlu, ilk termin ve revizyon sayısı korunur (stampTaskMetadata). */
     changeDue(actor, { calismaAlani, isId, termin, gerekce }) {
-      if (!String(gerekce || '').trim()) throw Error('Termin değişikliği için kısa bir gerekçe yazın.');
+      if (!gorunen(String(gerekce || ''))) throw Error('Termin değişikliği için kısa bir gerekçe yazın.');
       const dueAt = dueFromDay(termin, now());
       return mutateTask(
         actor,

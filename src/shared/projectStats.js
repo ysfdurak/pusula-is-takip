@@ -4,6 +4,9 @@ import { gunSonu } from './saat-dilimi.js';
 import { terminAni } from './termin.js';
 import { blockerState, taskObstacles } from './taskRules.js';
 
+/** Tamsayı yüzde; %100 yalnız hepsi tamamsa yazılır (300 işten 299'u bitince %99, %100 değil). */
+export const wholePercent = (part, all) => (all ? (part < all ? Math.min(99, Math.round((part / all) * 100)) : 100) : 0);
+
 const isOpenTask = (task) => !['done', 'cancelled'].includes(task.status);
 
 const dueTimestamp = terminAni;
@@ -52,7 +55,7 @@ export function projectSummaries(state, now) {
       undated: u,
       unassigned: d,
       health: p,
-      progress: s ? Math.round((a / s) * 100) : 0,
+      progress: wholePercent(a, s),
     };
   });
 }
