@@ -269,6 +269,7 @@
  "Adım kimliği tekrarlanamaz.": "Step ID can’t repeat.",
  "Adım yok": "No steps",
  "Adın": "Your name",
+ "Önizleme öbür sekmede kurulmuş; o alan açıldı, buraya yazdıkların kullanılmadı.": "The preview was already set up in another tab; that workspace is open and what you typed here was not used.",
  "Adını, geçerli bir e-posta adresini ve çalışma alanı adını yaz.": "Enter your name, a valid email address and a workspace name.",
  "adresine döneceksin. Bu adresi tanımıyorsan izin verme.": ". If you don’t recognise this address, don’t allow it.",
  "Ağu": "Aug",

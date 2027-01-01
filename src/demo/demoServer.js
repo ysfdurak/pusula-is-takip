@@ -22,6 +22,7 @@ export function configurePreview() {
   preview = true;
   storageKey = PREVIEW_STORAGE_KEY;
   demoCache = null;
+  demoRaw = null;
 }
 export const isPreview = () => preview;
 
@@ -44,6 +45,7 @@ function createPreviewData() {
 /** Önizlemede henüz yönetici tanımlanmadıysa kurulum ekranı gösterilir */
 export const previewNeedsSetup = () => preview && !loadDemoData().actor;
 
+/** Alanı kurar. Öbür sekme bu arada kurduysa onun alanı silinmez, olduğu gibi açılır: false döner. */
 export function setupPreview({ name, email, workspaceName }) {
   email = String(email || '').trim().toLowerCase();
   name = String(name || '').trim();
@@ -51,6 +53,7 @@ export function setupPreview({ name, email, workspaceName }) {
   if (!name || name.length > 120 || !/^\S+@\S+\.\S+$/.test(email) || !workspaceName || workspaceName.length > 120) {
     throw Error('Adını, geçerli bir e-posta adresini ve çalışma alanı adını yaz.');
   }
+  if (!previewNeedsSetup()) return false;
   let data = createPreviewData();
   data.actor = email;
   data.workspaces.push({ id: 'pilot', name: workspaceName });
@@ -60,6 +63,7 @@ export function setupPreview({ name, email, workspaceName }) {
   data.policies.pilot = { ...DEFAULT_NOTIFY_POLICY };
   demoCache = data;
   persistDemoData();
+  return true;
 }
 
 const newDemoId = () =>
@@ -67,26 +71,41 @@ const newDemoId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (e) => e.toString(16).padStart(2, '0')).join('');
 
 let demoCache = null;
+// Bu sekmenin en son okuduğu ya da yazdığı kayıt. Depodaki farklıysa öbür sekme yazmıştır: önce o okunur, yoksa bu sekmenin kaydı
+// öbürünün yaptığı işi siliyordu (1 Ocak 2027). Çakışma sunucudaki gibi sürümle (revision) çözülür.
+let demoRaw = null;
+
+const readRaw = () => {
+  try {
+    return typeof localStorage > 'u' ? null : localStorage.getItem(storageKey);
+  } catch {
+    return null;
+  }
+};
 
 function loadDemoData() {
-  if (!demoCache) {
+  let stored = readRaw();
+  if (!demoCache || (stored && stored !== demoRaw)) {
     let seed = preview ? createPreviewData : createDemoData;
+    let fresh = null;
     try {
-      let stored = typeof localStorage > 'u' ? null : localStorage.getItem(storageKey);
-      demoCache = stored ? JSON.parse(stored) : seed();
-      if (!preview && !demoCache?.states?.design) {
-        demoCache = createDemoData();
-      }
-    } catch {
-      demoCache = seed();
-    }
+      fresh = stored ? JSON.parse(stored) : null;
+    } catch {}
+    if (fresh && !(preview ? fresh.members : fresh.states?.design)) fresh = null;
+    // Kullanıcı seçimi sekmeye aittir: bir sekmede çalışan, öbüründe yönetici açık olabilir
+    let actor = demoCache?.actor;
+    if (fresh && actor && Object.values(fresh.members).some((list) => list.some((m) => m.email === actor && m.active))) fresh.actor = actor;
+    demoCache = fresh || demoCache || seed();
+    demoRaw = stored;
   }
   return demoCache;
 }
 
 function persistDemoData() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(demoCache));
+    let raw = JSON.stringify(demoCache);
+    localStorage.setItem(storageKey, raw);
+    demoRaw = raw;
   } catch {}
 }
 
