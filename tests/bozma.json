@@ -108,9 +108,23 @@
   {
    "id": "bagimlilik-proje",
    "dosya": "src/shared/workspaceModel.js",
-   "eski": "!taskById.has(dependencyId) || taskById.get(dependencyId).project !== task.project",
-   "yeni": "!taskById.has(dependencyId)",
+   "eski": "? taskById.get(dependencyId).project !== task.project",
+   "yeni": "? false",
    "kural": "Bağımlılık başka projeye kurulamaz"
+  },
+  {
+   "id": "onkosul-birlikte-arsiv",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "test(t) && (dependents.get(t.id) || []).every(ok)",
+   "yeni": "test(t)",
+   "kural": "Ön koşul, bekleyen iş listede durdukça arşive gitmez"
+  },
+  {
+   "id": "arsivdeki-onkosul-kilitlemez",
+   "dosya": "src/shared/workspaceModel.js",
+   "eski": ": !archivedEarlier(task, dependencyId)",
+   "yeni": ": true",
+   "kural": "Arşive gitmiş eski ön koşul başka kaydı kilitlemez"
   },
   {
    "id": "bagimli-baslamaz",

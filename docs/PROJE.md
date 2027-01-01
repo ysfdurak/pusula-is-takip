@@ -329,7 +329,7 @@ Kısa kart: [MULAKAT.md](MULAKAT.md). Ek olarak:
 ## 10. Kendini test et
 
 1. `revision` ile `version` farkı? <details><summary>Cevap</summary>`revision` durum (işler, bölümler) değişince; `version` alandaki her değişiklikte (yorum, bildirim, üye, ayar dahil) artar.</details>
-2. Açık bir işin bağlı olduğu kapanmış iş arşive taşınır mı? <details><summary>Cevap</summary>Hayır.</details>
+2. Bir işin bağlı olduğu kapanmış iş arşive taşınır mı? <details><summary>Cevap</summary>Bağlı iş listede durdukça hayır; ikisi birlikte taşınır. Eskiden yalnız açık işin ön koşulu korunuyordu: bağlı iş de bitince ön koşul tek başına gidiyor, kayıt denetimi onu bulamayıp alandaki herkesi kilitliyordu.</details>
 3. MCP App sayfası sunucuya doğrudan istek atar mı? <details><summary>Cevap</summary>Hayır; her işlem Claude üzerinden bir MCP aracı çağrısıdır.</details>
 4. Demo ölçümü kişisel veri tutar mı? <details><summary>Cevap</summary>İçerik ve e-posta yok; yalnız demo ziyaretçileri; şirket kurulumunda ölçüm yok. Web kullanımını ortak servis sayar (sayfayla etkileşen kişi), Claude kullanımını Pusula takma kimlikle (HMAC) tutar, çünkü o tarayıcıdan geçmez.</details>
 5. 30 Şubat termini MCP'den gelirse? <details><summary>Cevap</summary>Reddedilir (önceden 2 Mart'a kayıyordu; ajan buldu).</details>

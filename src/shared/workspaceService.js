@@ -155,18 +155,37 @@ export function createWorkspaceService({
   function archiveFrom(d, ws, state, now, rev) {
     const days = d.archiveDays[ws] || 30;
     const cutoff = now - days * 864e5;
-    const needed = new Set();
-    for (const t of state.tasks) if (!CLOSED.includes(t.status)) for (const dep of t.depends || []) needed.add(dep);
-    const movable = (t) => CLOSED.includes(t.status) && !needed.has(t.id);
-    let moved = state.tasks.filter((t) => movable(t) && closedTime(t) < cutoff);
-    const remaining = state.tasks.length - moved.length;
-    if (remaining > ACTIVE_LIMIT) {
-      const ids = new Set(moved.map((t) => t.id));
-      const extra = state.tasks.filter((t) => movable(t) && !ids.has(t.id)).sort((a, b) => closedTime(a) - closedTime(b));
-      moved = moved.concat(extra.slice(0, remaining - ACTIVE_LIMIT));
+    // Ön koşul, onu bekleyen iş listede durdukça arşive gitmez (bekleyen iş kapanmış olsa da): listede kalan işin ön
+    // koşulu hep bulunur, kayıt denetimi kilitlenmez.
+    const dependents = new Map();
+    for (const t of state.tasks) for (const dep of t.depends || []) dependents.set(dep, [...(dependents.get(dep) || []), t]);
+    const withDependents = (test) => {
+      const seen = new Map();
+      const ok = (t) => {
+        if (!seen.has(t.id)) {
+          seen.set(t.id, false);
+          seen.set(t.id, test(t) && (dependents.get(t.id) || []).every(ok));
+        }
+        return seen.get(t.id);
+      };
+      return ok;
+    };
+    const ids = new Set(state.tasks.filter(withDependents((t) => CLOSED.includes(t.status) && closedTime(t) < cutoff)).map((t) => t.id));
+    const target = state.tasks.length - ACTIVE_LIMIT;
+    if (ids.size < target) {
+      const extra = state.tasks.filter(withDependents((t) => CLOSED.includes(t.status))).sort((a, b) => closedTime(a) - closedTime(b));
+      const take = (t) => {
+        if (ids.has(t.id)) return;
+        ids.add(t.id);
+        (dependents.get(t.id) || []).forEach(take);
+      };
+      for (const t of extra) {
+        if (ids.size >= target) break;
+        take(t);
+      }
     }
-    if (!moved.length) return [];
-    const ids = new Set(moved.map((t) => t.id));
+    if (!ids.size) return [];
+    const moved = state.tasks.filter((t) => ids.has(t.id));
     state.tasks = state.tasks.filter((t) => !ids.has(t.id));
     archiveChanged(d, ws);
     const list = (d.archives[ws] ||= []);
@@ -664,7 +683,18 @@ export function createWorkspaceService({
         throw Error('Aktif iş sayısı sınırda; önce bazı işleri kapat.');
       }
       const { archivedAt, archivedRev, ...task } = archived;
-      const restored = taskSchema.parse({ ...task, status: 'todo', closedAt: '', completedAt: '', verified: false });
+      // Listede olmayan (arşivdeki) ya da başka projeye taşınmış ön koşul geri gelmez
+      const sameProject = new Set(current.tasks.filter((t) => t.project === task.project).map((t) => t.id));
+      const restored = taskSchema.parse({
+        ...task, status: 'todo', closedAt: '', completedAt: '', verified: false,
+        depends: (task.depends || []).filter((dep) => sameProject.has(dep)),
+      });
+      // Kaydetmeden denetlenir: geçersiz duruma getiren geri alma, sonraki her kaydı kilitlerdi
+      const invalid = validateStructure({ ...current, tasks: [...current.tasks, restored] }, { current, archivedTasks: linkedArchived(demoData, request.id, current) });
+      if (invalid) {
+        const waiting = current.tasks.some((t) => t.depends.includes(restored.id) && ['doing', 'review', 'done'].includes(t.status));
+        throw Error(waiting ? 'Bu işi ön koşul sayan bir iş başlamış ya da tamamlanmış. Önce onu Yapılacak durumuna al, sonra bu işi geri al.' : invalid);
+      }
       demoData.archives[request.id] = list.filter((t) => t.id !== archived.id);
       archiveChanged(demoData, request.id);
       const next = { ...current, tasks: [...current.tasks, restored] };

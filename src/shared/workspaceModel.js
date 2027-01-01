@@ -206,8 +206,8 @@ export function normalizeTask(task) {
 /**
  * @param {object} state  denetlenecek durum
  * @param {object} [o]
- * @param {object} [o.current]  kayıtlı durum: ondaki değişmemiş engel yeniden denetlenmez (bağlı işi sonradan arşive
- *   gitmiş eski bir engel, başka bir kaydı kilitlememeli)
+ * @param {object} [o.current]  kayıtlı durum: ondaki değişmemiş engel ve ön koşul yeniden denetlenmez (bağlı işi sonradan
+ *   arşive gitmiş eski bir engel ya da ön koşul, başka bir kaydı kilitlememeli)
  * @param {object[]} [o.archivedTasks]  arşivdeki işler (en az id ve project): engel arşivdeki işe bağlı olabilir
  */
 export function validateStructure(state, { current = null, archivedTasks = [] } = {}) {
@@ -253,6 +253,12 @@ export function validateStructure(state, { current = null, archivedTasks = [] } 
   }
   let projectIds = new Set(state.projects.map((project) => project.id));
   let taskById = new Map(state.tasks.map((task) => [task.id, task]));
+  let savedTaskById = new Map((current?.tasks || []).map((task) => [task.id, task]));
+  // Kayıtta zaten bulunan, işi listede olmayan ön koşul (eskiden arşive gitmiş). Bu kayıtta silinen iş buna girmez.
+  let archivedEarlier = (task, dependencyId) => {
+    let saved = savedTaskById.get(task.id);
+    return !savedTaskById.has(dependencyId) && saved?.project === task.project && saved.depends.includes(dependencyId);
+  };
   if (projectIds.size !== state.projects.length || taskById.size !== state.tasks.length) {
     return 'Kayıt kimliği tekrarlanamaz.';
   }
@@ -280,8 +286,10 @@ export function validateStructure(state, { current = null, archivedTasks = [] } 
       return 'Termin başlangıçtan önce olamaz.';
     }
     if (
-      task.depends.some(
-        (dependencyId) => !taskById.has(dependencyId) || taskById.get(dependencyId).project !== task.project,
+      task.depends.some((dependencyId) =>
+        taskById.has(dependencyId)
+          ? taskById.get(dependencyId).project !== task.project
+          : !archivedEarlier(task, dependencyId),
       )
     ) {
       return 'Bağımlılık aynı projede / iş grubunda olmalı.';
@@ -296,13 +304,13 @@ export function validateStructure(state, { current = null, archivedTasks = [] } 
     }
     let visited = new Set();
     let reaches = (e) =>
-      e === task.id ? true : visited.has(e) ? false : (visited.add(e), taskById.get(e).depends.some(reaches));
+      e === task.id ? true : visited.has(e) ? false : (visited.add(e), (taskById.get(e)?.depends || []).some(reaches));
     if (task.depends.some(reaches)) {
       return 'Döngüsel görev bağımlılığı kurulamaz.';
     }
     if (
       ['doing', 'review', 'done'].includes(task.status) &&
-      task.depends.some((dependencyId) => taskById.get(dependencyId)?.status !== 'done')
+      task.depends.some((dependencyId) => taskById.has(dependencyId) && taskById.get(dependencyId).status !== 'done')
     ) {
       return 'Önce bağımlı olunan görevleri tamamlayın.';
     }
