@@ -33,7 +33,9 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('Date as YYYY-MM-DD
 // Yanıt dili: araç girdisindeki `dil`, yoksa bağlantının varsayılanı (?lang=en ya da İngilizce açılmış demo alanı), yoksa Türkçe.
 const lang = z.enum(['tr', 'en']).optional().describe('Language of messages and labels in the result: "en" for English, "tr" for Turkish. Use "en" when the user writes in English. Task titles and comments stay as they were entered.');
 // Çevrilmeyen alanlar: kimlikler, e-postalar ve makine değerleri (durum, öncelik kodları).
-const KEEP = new Set(['id', 'isId', 'maddeId', 'email', 'sorumlu', 'sorumlular', 'durum', 'oncelik', 'workspace', 'calismaAlani', 'kullanici', 'kind', 'status', 'rol', 'role']);
+const KEEP = new Set(['id', 'isId', 'maddeId', 'email', 'sorumlu', 'sorumlular', 'durum', 'oncelik', 'workspace', 'calismaAlani', 'kullanici', 'kind', 'status', 'rol', 'role',
+  // Kullanıcının yazdığı alanlar: "Yapılacak" adlı iş ya da ekip çevrilmez
+  'baslik', 'ad', 'metin', 'aciklama', 'ekip', 'proje']);
 const toLang = (dil, value) => (dil === 'en' ? translateDeep(EN, value, KEEP) : value);
 const msgLang = (dil, text) => (dil === 'en' ? translateText(EN, text) : text);
 const people = z.array(z.string()).describe('Assignee e-mail addresses. Use "ben" for the user themself. An empty list removes all assignees.');

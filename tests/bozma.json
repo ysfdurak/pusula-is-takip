@@ -338,6 +338,13 @@
    "eski": "parca ? bas.find((x) => s.startsWith(x)) : undefined",
    "yeni": "undefined",
    "kural": "Adla kurulan ileti İngilizcede çevrilir"
+  },
+  {
+   "id": "kalip-degeri-cevrilmez",
+   "dosya": "src/shared/i18n/translate.js",
+   "eski": "ornek && depth < 2 ? [",
+   "yeni": "depth < 2 ? [",
+   "kural": "Bildirim başlığındaki iş adı İngilizceye çevrilmez"
   }
  ]
 }

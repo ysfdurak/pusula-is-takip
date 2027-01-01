@@ -21,9 +21,9 @@ export const tx = (lang, s) => (lang === 'en' ? translateText(EN, s) : s);
 export function translateSample(lang, data) {
   if (lang !== 'en') return data;
   const skip = new Set(['id', 'email', 'status', 'kind', 'workspace']);
-  const out = translateDeep(EN, data, skip);
+  const out = translateDeep(EN, data, skip, true);
   // Revizyon kaydı gerekçeyi ve alan adlarını JSON metni olarak taşır; içi ayrıca çevrilir
-  for (const a of out.activities || []) if (a.kind === 'revision') a.after = JSON.stringify(translateDeep(EN, JSON.parse(a.after), skip));
+  for (const a of out.activities || []) if (a.kind === 'revision') a.after = JSON.stringify(translateDeep(EN, JSON.parse(a.after), skip, true));
   return out;
 }
 
@@ -32,7 +32,9 @@ const encode = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;',
 /** Kodlanmış HTML metnini çevirir; karşılığı yoksa olduğu gibi bırakır. */
 const tHtml = (s) => {
   const plain = decode(s);
-  const out = translateText(EN, plain);
+  // Sekme başlığı "{sayfa} · Pusula": sayfa adı bizimdir, ayrıca çevrilir (kalıba gelen değer çevrilmez)
+  const son = plain.endsWith(' · Pusula') ? ' · Pusula' : '';
+  const out = translateText(EN, son ? plain.slice(0, -son.length) : plain) + son;
   return out === plain ? s : encode(out);
 };
 

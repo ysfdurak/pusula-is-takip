@@ -25,6 +25,27 @@ test('sözlükteki iki noktalı iletiler tam çevrilir, eklenen değer olduğu g
   assert.ok(denenen > 100, String(denenen));
 });
 
+test('kalıba ve parçaya gelen ad, sözlükte olsa da iki nokta taşısa da çevrilmez', () => {
+  // Altı bildirim başlığı, iki dilde aynı ad
+  for (const [tr, en] of [['Yeni yorum', 'New comment'], ['İş atandı', 'Task assigned'], ['İş tamamlandı', 'Task completed'], ['Durum değişti', 'Status changed'], ['Ekip havuzunda yeni iş', 'New task in the team pool'], ['Engel bildirildi', null]])
+    for (const ad of ['Engel: vana', 'Yapılacak', 'Tekrar: sayım', 'İş atandı: Yapılacak']) {
+      assert.equal(cevir(`${tr}: ${ad}`), `${en ?? EN['Engel bildirildi: '].replace(/: $/, '')}: ${ad}`);
+    }
+  let denenen = 0;
+  for (const k of Object.keys(EN)) {
+    if (!/^[^{]{4,}.*\{\d+\}/s.test(k)) continue;
+    for (const ad of ['Yapılacak', 'Engel: vana']) {
+      const d = [ad, 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8'];
+      assert.equal(cevir(fill(k, d)), fill(EN[k], d), k);
+      denenen++;
+    }
+  }
+  assert.ok(denenen > 50, String(denenen));
+  // Örnek veride iş adları bizimdir: bildirim başlığı, çevrilen iş adıyla aynı kalır
+  const is = Object.keys(EN).find((k) => /^Sabah sevkiyat/.test(k));
+  assert.deepEqual(translateDeep(EN, { title: 'İş atandı: ' + is }, new Set(), true), { title: 'Task assigned: ' + EN[is] });
+});
+
 test('tamamlanamayan işin bütün nedenleri çevrilir', () => {
   const is = { id: '1', depends: ['2', 'yok'], waitingReason: 'x', checklistRequired: true, checklist: [{ done: false }], requireApproval: true, criteria: '', verified: false };
   const alan = { blockers: [{ task: '1', title: 'Kapı 3 kapalı' }], tasks: [{ id: '2', title: 'Tamamlandı', status: 'todo' }] };

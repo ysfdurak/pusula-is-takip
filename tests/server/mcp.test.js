@@ -183,6 +183,7 @@ test('dil: "en" ile iletiler, özet ve hata İngilizce; kimlik ve durum kodları
   assert.equal(await hata('isleri_listele', { sorumlu: 'yok@x.test' }), 'Person is not a member of this workspace: yok@x.test\nUse "ben" for yourself.');
   const baslik = parse(await admin.callTool({ name: 'is_olustur', arguments: { baslik: 'Engel: kapı bozuk', dil: 'en' } }));
   assert.equal(baslik.baslik, 'Engel: kapı bozuk', 'kullanıcının yazdığı başlık çevrilmez');
+  assert.equal(parse(await admin.callTool({ name: 'is_olustur', arguments: { baslik: 'Yapılacak', dil: 'en' } })).baslik, 'Yapılacak', 'sözlükte olan başlık da');
   // Bağlantı adresindeki ?lang=en, dil verilmeyen çağrıların varsayılanıdır
   const client = new Client({ name: 'test', version: '1.0.0' });
   await client.connect(new StreamableHTTPClientTransport(new URL(base + '/mcp?lang=en'), { requestInit: { headers: { Authorization: `Bearer ${ADMIN_KEY}` } } }));

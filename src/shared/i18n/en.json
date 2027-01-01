@@ -1291,6 +1291,7 @@
  "Son işlemler": "Recent actions",
  "Henüz bir işlem yapmadı.": "No actions yet.",
  "Yapamaz: üye ve rol yönetimi, çalışma kuralları, silme, ekler. Yalnız senin görebildiğin işlerde, senin yetkinle çalışır.": "Cannot: manage members and roles, working rules, deletion, attachments. Works only on the tasks you can see, with your permissions.",
+ "Bağlantı: {0} · Son kullanım: henüz kullanılmadı": "Connected: {0} · Last used: not used yet",
  "Bağlantı: {0} · Son kullanım: {1}": "Connected: {0} · Last used: {1}",
  "henüz kullanılmadı": "not used yet",
  "Çalışma alanlarını listeleme": "Listing workspaces",

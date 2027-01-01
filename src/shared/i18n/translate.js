@@ -46,8 +46,12 @@ function parcalar(dict) {
   }
   return p;
 }
-/** parca: false ise koddaki parçayla başlayan metne ("Engel: …") dokunulmaz; kullanıcının yazdığı alanları da gezen translateDeep böyle çağırır. */
-export function translateText(dict, s, depth = 0, parca = true) {
+/**
+ * parca: false ise koddaki parçayla başlayan metne ("Engel: …") dokunulmaz; kullanıcının yazdığı alanları da gezen translateDeep böyle çağırır.
+ * ornek: kalıba gelen değer de çevrilir. Yalnız örnek veride açılır (iş adları da bizimdir). Başka yerde değer kullanıcının yazdığıdır:
+ * "Engel: vana" ya da "Yapılacak" adlı işin bildirimi "New comment: Blocker: vana" olmasın.
+ */
+export function translateText(dict, s, depth = 0, parca = true, ornek = false) {
   if (typeof s !== 'string' || !s) return s;
   if (Object.prototype.hasOwnProperty.call(dict, s)) return dict[s];
   const { bas, son } = parcalar(dict), b = parca ? bas.find((x) => s.startsWith(x)) : undefined;
@@ -55,7 +59,7 @@ export function translateText(dict, s, depth = 0, parca = true) {
   if (s.includes('\n') && depth < 2 && !b?.includes('\n')) {
     const lines = s.split('\n');
     if (lines.length > 1) {
-      return lines.map((l) => translateText(dict, l, depth + 1, parca)).join('\n');
+      return lines.map((l) => translateText(dict, l, depth + 1, parca, ornek)).join('\n');
     }
   }
   for (const { re, lits, order, v } of patterns(dict)) {
@@ -64,8 +68,8 @@ export function translateText(dict, s, depth = 0, parca = true) {
     if (!m) continue;
     // Metin birden çok yerden bölünebiliyorsa içindeki iletinin en uzununu çevirebilen bölünüş alınır; eşitse ilk eşleşme kalır.
     let vals = m.slice(1), puan = -1;
-    for (const aday of depth < 2 ? [vals, ...(order.length > 1 ? bolunusler(lits, s) : [])] : []) {
-      const cev = aday.map((x) => translateText(dict, x, depth + 1, parca)), n = cev.reduce((a, x, i) => a + (x !== aday[i] ? aday[i].length : 0), 0);
+    for (const aday of ornek && depth < 2 ? [vals, ...(order.length > 1 ? bolunusler(lits, s) : [])] : []) {
+      const cev = aday.map((x) => translateText(dict, x, depth + 1, parca, ornek)), n = cev.reduce((a, x, i) => a + (x !== aday[i] ? aday[i].length : 0), 0);
       if (n > puan) { puan = n; vals = cev; }
     }
     return fill(v, order.reduce((a, idx, i) => { a[idx] = vals[i]; return a; }, []));
@@ -75,11 +79,11 @@ export function translateText(dict, s, depth = 0, parca = true) {
   const veri = deger.slice(0, deger.length - e.length);
   return dict[b] + (veri === 'boş' ? dict[veri] ?? veri : veri) + (dict[e] ?? e);   // 'boş' değer yokluğunu söyleyen kendi sözümüz
 }
-/** Nesnenin içindeki tüm dizgileri çevirir (örnek veri için). Anahtarlara dokunmaz. */
-export function translateDeep(dict, o, skip = new Set()) {
-  if (typeof o === 'string') return translateText(dict, o, 0, false);
-  if (Array.isArray(o)) return o.map((x) => translateDeep(dict, x, skip));
-  if (o && typeof o === 'object') return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, skip.has(k) ? v : translateDeep(dict, v, skip)]));
+/** Nesnenin içindeki tüm dizgileri çevirir; skip'teki alanlara ve anahtarlara dokunmaz. ornek: örnek veri (translateText). */
+export function translateDeep(dict, o, skip = new Set(), ornek = false) {
+  if (typeof o === 'string') return translateText(dict, o, 0, false, ornek);
+  if (Array.isArray(o)) return o.map((x) => translateDeep(dict, x, skip, ornek));
+  if (o && typeof o === 'object') return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, skip.has(k) ? v : translateDeep(dict, v, skip, ornek)]));
   return o;
 }
 

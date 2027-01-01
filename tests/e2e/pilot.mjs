@@ -149,6 +149,23 @@ try {
     check(govde.includes('Engel: kapı bozuk') && govde.includes('Tamamlandı'), `Bildirimdeki yorum çevrilmez: ${govde.join(' | ')}`);
     const adlar = await page.locator('.notice-group article strong').allInnerTexts();
     check(adlar.includes('New comment: Rampa 3 kontrolü'), `Bildirim başlığı çevrilir: ${adlar.join(' | ')}`);
+    // İşin adı da kişinin yazdığıdır: "Engel: vana" ve sözlükte olan "Yapılacak" başlıkta olduğu gibi kalır
+    await page.evaluate(async () => {
+      const id = (await (await fetch('/api/workspace')).json()).workspaces[0].id;
+      const oku = async () => (await (await fetch('/api/workspace?id=' + id)).json());
+      const yaz = (g) => fetch('/api/workspace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...g }) });
+      for (const title of ['Engel: vana', 'Yapılacak']) {
+        const d = await oku(), eski = d.state.tasks.find((t) => t.title === 'Rampa 3 kontrolü'), no = crypto.randomUUID();
+        await yaz({ action: 'save', revision: d.revision, state: { ...d.state, tasks: [...d.state.tasks, { ...eski, id: no, title }] }, reason: '' });
+        await yaz({ action: 'comment', task: no, body: 'Bakıldı', requestId: crypto.randomUUID() });
+      }
+    });
+    await page.reload();
+    await page.locator('.work-tabs button').last().click();
+    const gruplar = page.locator('.notice-group');
+    for (let i = 0; i < (await gruplar.count()); i++) await gruplar.nth(i).locator('summary').click();
+    const isAdlari = await page.locator('.notice-group article strong').allInnerTexts();
+    check(isAdlari.includes('New comment: Engel: vana') && isAdlari.includes('New comment: Yapılacak'), `Bildirim başlığındaki iş adı çevrilmez: ${isAdlari.join(' | ')}`);
     await page.goto(base + '/?lang=tr');
     await page.waitForSelector('.sidebar', { timeout: 10000 });
   }

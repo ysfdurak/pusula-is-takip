@@ -12,9 +12,9 @@ test('sözlükte boş karşılık yok', () => {
   for (const [k, v] of Object.entries(EN)) assert.ok(typeof v === 'string' && v.length > 0, k);
 });
 
-test('kalıplı çeviri: değer yerleşir, bilinen değer de çevrilir', () => {
+test('kalıplı çeviri: değer yerleşir', () => {
   assert.equal(translateText(EN, 'İş atandı: Raf sayımı'), 'Task assigned: Raf sayımı');
-  assert.equal(translateText(EN, 'Demo alanın hazır · Pusula'), 'Your demo workspace is ready · Pusula');
+  assert.equal(translateHtml('en', '<title>Demo alanın hazır · Pusula</title>'), '<title>Your demo workspace is ready · Pusula</title>');
   assert.equal(translateText(EN, 'Sözlükte olmayan metin'), 'Sözlükte olmayan metin');
 });
 
