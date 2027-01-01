@@ -331,6 +331,13 @@
    "eski": "liste.filter((x) => adAnahtari(x.name) === adAnahtari(aranan))",
    "yeni": "liste.filter((x) => x.name === aranan)",
    "kural": "Ekip ve proje adı yazım farkıyla da bulunur"
+  },
+  {
+   "id": "parcali-ileti",
+   "dosya": "src/shared/i18n/translate.js",
+   "eski": "parca ? bas.find((x) => s.startsWith(x)) : undefined",
+   "yeni": "undefined",
+   "kural": "Adla kurulan ileti İngilizcede çevrilir"
   }
  ]
 }

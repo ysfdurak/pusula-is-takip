@@ -167,11 +167,12 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
         const yakin = adBul(value, list.map((x) => x.name)), adlar = list.map((x) => x.name);
         // Yalnız harfi farklı yazılan ad ("siparis" → "Sipariş") da öneri olur: süzgeç adı birebir arar
         const oneriler = yakin.indeks >= 0 ? [adlar[yakin.indeks]] : yakin.oneriler;
-        throw Error(bulunamadi + value + ' · ' + (oneriler.length ? 'Bunu mu demek istediniz: ' + oneriler.join(', ') : 'Seçenekler: ' + adlar.join(', ')));
+        // Her parça kendi satırında: İngilizcede satır satır çevrilir, yazılan ad olduğu gibi kalır.
+        throw Error(bulunamadi + value + '\n' + (oneriler.length ? 'Bunu mu demek istediniz: ' + oneriler.join(', ') : 'Seçenekler: ' + adlar.join(', ')));
       };
       if (ekip) tanidik(snap.state.teams, ekip, 'Ekip bulunamadı: ');
       if (proje) tanidik(snap.state.projects, proje, 'Proje bulunamadı: ');
-      if (who && !snap.members.some((m) => m.email === who)) throw Error('Kişi bu çalışma alanında üye değil: ' + sorumlu + ' · ' + 'Kendin için "ben" yaz.');
+      if (who && !snap.members.some((m) => m.email === who)) throw Error('Kişi bu çalışma alanında üye değil: ' + sorumlu + '\n' + 'Kendin için "ben" yaz.');
       const ad = katla;
       let tasks = snap.state.tasks.filter((task) => {
         if (durum === 'acik' ? !isOpen(task) : durum && task.status !== durum) return false;
@@ -364,7 +365,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
       return mutateTask(actor, calismaAlani, isId, (task, state) => {
         if (durum === 'done') {
           const issues = completionIssues(task, state);
-          if (issues.length) throw Error('Bu iş henüz tamamlanamaz: ' + issues.join(' '));
+          if (issues.length) throw Error(['Bu iş henüz tamamlanamaz:', ...issues].join('\n'));
         }
         task.status = durum;
         return task;

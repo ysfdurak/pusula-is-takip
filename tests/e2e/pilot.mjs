@@ -127,6 +127,13 @@ try {
       check(t.includes(ileti), `Kapatılan üyenin aynı adlı öteki üyeliği söylenir (${dil}) ${t}`);
       if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + `/pilot-ayni-adli-${dil}.png` });
     }
+    // Sunucunun parçayla kurduğu ileti web'de de çevrilir, yazılan ad olduğu gibi kalır
+    await page.route('**/api/workspace', (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 400, json: { error: 'Ekip bulunamadı: Tamamlandı' } }) : r.continue()));
+    await page.locator('.member-card', { hasText: 'zeynep.ak@sirket.test' }).locator('button').first().click();
+    await page.locator('[role=dialog] button[type=submit]').click();
+    const ceviri = await page.waitForSelector('[role=dialog] >> text=Team not found: Tamamlandı', { timeout: 10000 }).then(() => true, () => false);
+    check(ceviri, 'Parçayla kurulan sunucu iletisi İngilizce ekranda çevrilir');
+    await page.unroute('**/api/workspace');
     await page.goto(base + '/?lang=tr');
     await page.waitForSelector('.sidebar', { timeout: 10000 });
   }
