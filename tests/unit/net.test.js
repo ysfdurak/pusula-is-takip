@@ -1,7 +1,7 @@
 // Ortak sunucu çağrısı: ham tarayıcı iletisi yerine Türkçe ve yol gösterici ileti (ajan bulgusu 1).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apiFetch, NETWORK_ERROR_READ, NETWORK_ERROR_WRITE, BAD_RESPONSE } from '../../src/lib/net.js';
+import { apiFetch, hesabiTasi, HESAP_DEGISTI, NETWORK_ERROR_READ, NETWORK_ERROR_WRITE, BAD_RESPONSE } from '../../src/lib/net.js';
 
 const failing = (msg) => async () => { throw new TypeError(msg); };
 
@@ -24,4 +24,22 @@ test('JSON yanıt: durum ve gövde çağırana olduğu gibi döner (401/409 ayr�
   assert.equal(ok.res.status, 200); assert.deepEqual(ok.body, { a: 1 });
   const unauth = await apiFetch('/x', undefined, { fetchImpl: j(401, { error: 'Oturum açman gerekiyor.' }) });
   assert.equal(unauth.res.status, 401); assert.equal(unauth.body.error, 'Oturum açman gerekiyor.');
+});
+
+test('istek sayfanın açıldığı hesabı taşır; hesap değiştiyse bildirir ve çakışma (409) gibi birleştirilmez', async () => {
+  let gelen, bildirildi = 0, yanit = [200, { ok: true }];
+  const fetchImpl = async (_url, init) => { gelen = init?.headers || {}; return new Response(JSON.stringify(yanit[1]), { status: yanit[0] }); };
+  await apiFetch('/x', undefined, { fetchImpl });
+  assert.deepEqual(gelen, {}, 'hesap bilinmeden başlık eklenmez');
+  hesabiTasi('şef@sirket.test', () => bildirildi++);
+  try {
+    await apiFetch('/x', { method: 'POST', headers: { 'Content-Type': 'application/json' } }, { fetchImpl });
+    assert.deepEqual(gelen, { 'Content-Type': 'application/json', 'X-Pusula-Hesap': encodeURIComponent('şef@sirket.test') });
+    yanit = [409, { error: 'Kayıt değişti' }];
+    assert.equal((await apiFetch('/x', undefined, { fetchImpl })).res.status, 409, 'kayıt çakışması eskisi gibi çağırana döner');
+    assert.equal(bildirildi, 0);
+    yanit = [409, { error: 'x', hesapDegisti: true }];
+    await assert.rejects(apiFetch('/x', undefined, { fetchImpl }), (e) => e.hesapDegisti && e.status === undefined && e.message === HESAP_DEGISTI);
+    assert.equal(bildirildi, 1);
+  } finally { hesabiTasi('', () => {}); }
 });

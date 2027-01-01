@@ -25,7 +25,7 @@ const check = (ok, label) => { console.log(`${ok ? 'PASS' : 'FAIL'}: ${label}`);
 let server = await startServer();
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   // Oturumsuz açılış hata gibi görünmemeli: konsolda kırmızı satır ve 4xx/5xx yanıt yok (görsel fark testi
@@ -63,6 +63,31 @@ try {
   if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/pilot-siradaki.png' });
   await page.click('.sidebar nav button:has-text("İş listesi")');
   check(await page.isVisible('text=Rampa 3 kontrolü'), 'Yeni iş sunucuya kaydedildi');
+
+  // İki sekme, iki hesap (1 Ocak 2027): başka sekmede başka hesapla girilince eski sekmenin kaydı yeni kişi adına gitmez
+  {
+    await page.evaluate(async () => {
+      const id = (await (await fetch('/api/workspace')).json()).workspaces[0].id;
+      await fetch('/api/workspace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'member', id, email: 'ali@sirket.test', name: 'Ali', department: '', role: 'editor', active: true, originalEmail: '' }) });
+    });
+    const baslik = () => page.evaluate(async () => { const a = await (await fetch('/api/workspace')).json(); return (await (await fetch('/api/workspace?id=' + a.workspaces[0].id)).json()).state.tasks.map((t) => t.title); });
+    await page.keyboard.press('Alt+n');
+    await page.fill('[role=dialog] input[name=title]', 'Kimin işi bu');
+    const ikinci = await page.context().newPage();
+    await ikinci.goto(base + '/auth/dev?email=ali@sirket.test');
+    await ikinci.waitForSelector('.sidebar', { timeout: 10000 });
+    await page.locator('[role=dialog] button[type=submit]').click();
+    await page.waitForSelector('[role=dialog] >> text=başka bir hesapla giriş yapıldı', { timeout: 10000 });
+    check((await page.inputValue('[role=dialog] input[name=title]')) === 'Kimin işi bu', 'Hesap değişince kayıt durur, yazılan formda kalır');
+    check(await page.isVisible('.sync-notice >> text=Sayfayı yenile'), 'Eski sekme yenilemeyi istiyor');
+    check(!(await baslik()).includes('Kimin işi bu'), 'İş yeni kişi adına açılmadı');
+    if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/pilot-hesap-degisti.png' });
+    await ikinci.goto(base + '/auth/dev?email=deneme@sirket.test');
+    await ikinci.close();
+    await page.reload();
+    await page.waitForSelector('.sidebar', { timeout: 10000 });
+    check((await page.locator('.sync-notice').count()) === 0, 'Yenilenince sekme güncel hesapla açılır');
+  }
 
   await stop(server);
   server = await startServer();

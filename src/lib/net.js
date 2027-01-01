@@ -9,6 +9,19 @@ export const NETWORK_ERROR_READ = 'Sunucuya ulaşılamıyor. İnternet bağlant�
 export const NETWORK_ERROR_WRITE = 'Bağlantı yok, değişiklik kaydedilmedi. Bağlantı gelince tekrar dene; yazdığın metin silinmedi.';
 export const BAD_RESPONSE = 'Sunucudan beklenmeyen bir yanıt geldi. Değişiklik kaydedilmemiş olabilir; biraz sonra sayfayı yenileyip kontrol et.';
 
+export const HESAP_DEGISTI = 'Bu tarayıcıda başka bir hesapla giriş yapıldı. Hiçbir şey kaydedilmedi. Yazdığın bir şey varsa kopyala, sonra sayfayı yenile.';
+
+// Sayfanın açıldığı hesap. Oturum çerezi bütün sekmelerde ortaktır: bir sekmede başka hesapla girilince öteki sekme eski adı
+// gösterirken istekleri yeni kişi adına gidiyordu. Her istek bu hesabı taşır; sunucu oturumla uyuşmuyorsa 409 + hesapDegisti
+// döner, kayıt yazılmaz, sekme yenilemeyi ister.
+let hesap = '';
+let hesapDegisince = null;
+/** @param {string} eposta  sunucunun bildirdiği hesap @param {() => void} [bildir]  hesap değiştiğinde çağrılır */
+export function hesabiTasi(eposta, bildir) {
+  hesap = eposta || '';
+  if (bildir) hesapDegisince = bildir;
+}
+
 /**
  * fetch + JSON okuma. Ağ hatasında ve JSON olmayan yanıtta Türkçe ileti taşıyan Error fırlatır
  * (err.network = true / err.badResponse = true). Başarılı ya da JSON hata yanıtında { res, body } döner;
@@ -18,6 +31,7 @@ export const BAD_RESPONSE = 'Sunucudan beklenmeyen bir yanıt geldi. Değişikli
  * @param {{ write?: boolean, fetchImpl?: typeof fetch }} [o]  write: kayıt isteği mi (ileti buna göre)
  */
 export async function apiFetch(url, init, { write = !!(init && init.method && init.method !== 'GET'), fetchImpl } = {}) {
+  if (hesap) init = { ...init, headers: { ...init?.headers, 'X-Pusula-Hesap': encodeURIComponent(hesap) } };
   let res;
   try {
     res = await (fetchImpl || fetch)(url, init);
@@ -36,6 +50,12 @@ export async function apiFetch(url, init, { write = !!(init && init.method && in
     err.badResponse = true;
     err.status = res.status;
     err.cause = cause;
+    throw err;
+  }
+  if (res.status === 409 && body?.hesapDegisti) {
+    hesapDegisince?.();
+    const err = Error(HESAP_DEGISTI);
+    err.hesapDegisti = true; // durum (status) taşımaz: 409 kayıt çakışması gibi birleştirilmeye çalışılmasın
     throw err;
   }
   return { res, body };

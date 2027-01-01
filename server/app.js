@@ -623,6 +623,15 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
     }
 
     // API
+    // Sekme, sayfayı açan hesabı taşır (src/lib/net.js): bu arada başka sekmede başka hesapla girildiyse istek yeni kişi adına
+    // işlenmez. Başlığı göndermeyen istemci (önbellekteki eski arayüz, betik) eskisi gibi çalışır.
+    const hesapDegisti = (email) => {
+      let sekme = '';
+      try { sekme = decodeURIComponent(String(req.headers['x-pusula-hesap'] || '')); } catch { /* bozuk başlık yok sayılır */ }
+      if (!sekme || sekme === email) return false;
+      json(res, 409, { error: 'Bu tarayıcıda başka bir hesapla giriş yapıldı. Sayfayı yenile.', hesapDegisti: true });
+      return true;
+    };
     // Açılış: arayüzün ilk isteği. Oturumsuz ziyaretçi beklenen bir durumdur, hata değildir: 200 + { session: false }
     // döner, giriş ekranı açılır (401 tarayıcı konsoluna "Failed to load resource" hatası düşürüyordu; görsel fark
     // testi bunu her gün hata olarak yakaladı). Oturum varsa /api/workspace'in alan listesiyle aynı veriyi taşır,
@@ -661,6 +670,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
         store.sessions.deleteForEmail(email);
         return json(res, 401, { error: 'Pusula erişimin kaldırılmış.' });
       }
+      if (hesapDegisti(email)) return;
       try {
         if (req.method === 'GET') {
           // mcpEnabled: arayüz "Bağlı uygulamalar" bağlantısını yalnız MCP kapısı açıkken gösterir.
@@ -745,6 +755,7 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       if (!session) return json(res, 401, { error: 'Oturum açman gerekiyor.' });
       const origin = req.headers.origin;
       if (!origin || origin !== appOrigin) return json(res, 403, { error: 'İstek kaynağı reddedildi.' });
+      if (hesapDegisti(session.email)) return;
       try {
         const body = await readJson(req);
         return json(res, 200, analytics.addFeedback(session.email, { rating: body.rating, message: body.message, screen: body.screen, contact: body.contact === true, contactEmail: body.contactEmail }));
