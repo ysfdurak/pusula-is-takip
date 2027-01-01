@@ -14,6 +14,7 @@
 - **Aynı kişinin ikinci üyeliği söylenir:** bir üyelik kapatılınca aynı adla açık başka üyelik varsa adresi yazılır; kendiliğinden kapatılmaz.
 - **MCP'de ekip ve proje adı:** iş açarken ve ekip durumunda ad büyük/küçük harf, boşluk ya da Unicode yazımı farkıyla da bulunur. Aynı ada uyan birden çok proje varsa tahmin edilmez.
 - **İngilizcede yarı Türkçe kalan iletiler:** "Ekip bulunamadı: …", "Proje bulunamadı: …", "Bu iş henüz tamamlanamaz: …" gibi adla kurulan iletiler web'de ve MCP'de tümüyle çevrilir; yazılan ad, bildirim başlığındaki iş adı ve yorum metni olduğu gibi kalır.
+- **İngilizce kullanımda uzun metin sunucuyu bekletmiyor:** çok uzun yorum ve metinler çeviriye sokulmuyor. MCP'de ad, kimlik ve e-posta alanları en çok 320 harf.
 
 ## 0.9.0 — 2026-12-26 — İşin içeriği ve doğrulama yetkiye bağlı
 

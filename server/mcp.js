@@ -27,8 +27,10 @@ export const BOARD_URI = 'ui://pusula/panom.html';
 
 // Araç adları ve alan adları Türkçe kalır (mevcut bağlantılar bozulmasın); başlık ve açıklamalar İngilizce:
 // MCP dizinleri ve Claude bağlayıcı dizini İngilizce okunur, Claude Türkçe soruda da İngilizce açıklamayla doğru aracı seçer.
-const ws = z.string().optional().describe('Workspace ID. Leave empty if the user has only one workspace.');
-const taskId = z.string().describe('Task ID ("id" in the result of isleri_listele or gundemim).');
+// Ad, kimlik ve e-posta alanları: uzun metin her kayıtla karşılaştırılıp yanıtta geri yazılmasın
+const kisa = z.string().max(320);
+const ws = kisa.optional().describe('Workspace ID. Leave empty if the user has only one workspace.');
+const taskId = kisa.describe('Task ID ("id" in the result of isleri_listele or gundemim).');
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('Date as YYYY-MM-DD (e.g. 2026-11-20); end of day in the workspace time zone.');
 // Yanıt dili: araç girdisindeki `dil`, yoksa bağlantının varsayılanı (?lang=en ya da İngilizce açılmış demo alanı), yoksa Türkçe.
 const lang = z.enum(['tr', 'en']).optional().describe('Language of messages and labels in the result: "en" for English, "tr" for Turkish. Use "en" when the user writes in English. Task titles and comments stay as they were entered.');
@@ -38,7 +40,7 @@ const KEEP = new Set(['id', 'isId', 'maddeId', 'email', 'sorumlu', 'sorumlular',
   'baslik', 'ad', 'metin', 'aciklama', 'ekip', 'proje']);
 const toLang = (dil, value) => (dil === 'en' ? translateDeep(EN, value, KEEP) : value);
 const msgLang = (dil, text) => (dil === 'en' ? translateText(EN, text) : text);
-const people = z.array(z.string()).describe('Assignee e-mail addresses. Use "ben" for the user themself. An empty list removes all assignees.');
+const people = z.array(kisa).max(200).describe('Assignee e-mail addresses. Use "ben" for the user themself. An empty list removes all assignees.');
 
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
@@ -57,16 +59,16 @@ const TOOLS = [
   ['isleri_listele', 'List tasks', 'Lists tasks with filters, sorted by due date. Returns at most 200 tasks; "toplam" is the total number of matches.', {
     calismaAlani: ws,
     durum: z.enum(['acik', 'todo', 'doing', 'done', 'cancelled']).optional().describe('acik = every task that is neither done nor cancelled'),
-    sorumlu: z.string().optional().describe('Assignee e-mail, or "ben" for the user themself'),
-    ekip: z.string().optional().describe('Team name or ID'),
-    proje: z.string().optional().describe('Project name or ID'),
+    sorumlu: kisa.optional().describe('Assignee e-mail, or "ben" for the user themself'),
+    ekip: kisa.optional().describe('Team name or ID'),
+    proje: kisa.optional().describe('Project name or ID'),
     geciken: z.boolean().optional().describe('If true, only open tasks past their due date'),
     limit: z.number().int().min(1).max(200).optional().describe('Maximum number of tasks to return (1–200, default 200)'),
   }, READ, (c, actor, a) => c.listTasks(actor, a)],
   ['is_detayi', 'Get task details', 'Details of one task: description, acceptance criteria, checklist (with item IDs), recent comments and what is still missing before it can be completed.', { calismaAlani: ws, isId: taskId }, READ,
     (c, actor, a) => c.taskDetail(actor, a)],
   ['ekip_durumu', 'Team status', 'The team dashboard: open, overdue, unassigned, blocked and awaiting-approval tasks; on-time completion rates; workload per person; due dates in the next 7 days. For manager summaries.', {
-    calismaAlani: ws, ekip: z.string().optional().describe('Team name or ID; empty means every task the user can see'),
+    calismaAlani: ws, ekip: kisa.optional().describe('Team name or ID; empty means every task the user can see'),
   }, READ, (c, actor, a) => c.teamStatus(actor, a)],
   ['engelleri_listele', 'List blocked tasks', 'Lists tasks stopped by an open blocker or an unfinished prerequisite, with the blockers and who is responsible for clearing them.', { calismaAlani: ws }, READ,
     (c, actor, a) => c.listBlockers(actor, a)],
@@ -76,11 +78,11 @@ const TOOLS = [
     calismaAlani: ws,
     baslik: z.string().min(1).max(MAX_TITLE).describe('Task title (max 200 characters; put details in aciklama)'),
     aciklama: z.string().max(4000).optional().describe('Description'),
-    ekip: z.string().optional().describe('Team name or ID (from calisma_alanlarim)'),
+    ekip: kisa.optional().describe('Team name or ID (from calisma_alanlarim)'),
     sorumlular: people.optional(),
     termin: day.optional(),
     oncelik: z.enum(['low', 'normal', 'high', 'urgent']).optional().describe('Priority (default normal)'),
-    proje: z.string().optional().describe('Project name or ID (from calisma_alanlarim)'),
+    proje: kisa.optional().describe('Project name or ID (from calisma_alanlarim)'),
     tekrarAnahtari: z.string().min(1).max(100).optional().describe('Optional idempotency key: any short unique text for this request; reuse the same value if you retry the same request'),
     yineDeAc: z.boolean().optional().describe('true = create even if a task with the same title was created in the last 10 minutes (only when the user asks for a second one)'),
   }, WRITE, (c, actor, a) => c.createTask(actor, a)],
@@ -94,7 +96,7 @@ const TOOLS = [
     calismaAlani: ws, isId: taskId, termin: day, gerekce: z.string().min(1).max(1000).describe('Reason for the change, in the user\'s words'),
   }, WRITE, (c, actor, a) => c.changeDue(actor, a)],
   ['kontrol_maddesi_isaretle', 'Tick a checklist item', 'Marks an item on the task checklist as done or not done. The item ID is in the result of is_detayi.', {
-    calismaAlani: ws, isId: taskId, maddeId: z.string().describe('Checklist item ID'), tamam: z.boolean().describe('true = done'),
+    calismaAlani: ws, isId: taskId, maddeId: kisa.describe('Checklist item ID'), tamam: z.boolean().describe('true = done'),
   }, WRITE, (c, actor, a) => c.toggleChecklistItem(actor, a)],
   ['yorum_ekle', 'Add a comment', 'Adds a comment to a task. People involved in the task are notified.', {
     calismaAlani: ws, isId: taskId, metin: z.string().min(1).max(5000).describe('Comment text'),

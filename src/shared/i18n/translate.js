@@ -1,6 +1,9 @@
 // Hazır (değerleri yerleştirilmiş) bir Türkçe metni sözlükle çevirir: önce birebir, sonra {0} kalıplarıyla, sonra kodda
 // değere eklenen parçalarla ('Bilinmeyen sicil: ' + sicil). Parçaya eklenen değer kullanıcının verisidir, çevrilmez.
 // Hem sunucu (sayfalar, hata iletileri, demo verisi) hem arayüz (sunucudan gelen iletiler) kullanır.
+// Uygulamanın kendi iletileri kısadır (sözlükteki en uzun anahtar 316 harf). Daha uzunu kullanıcının yazdığıdır: kalıplarla eşleştirmek
+// uzunluğun karesiyle yavaşlar ve sunucuyu o süre durdurur (1 Ocak 2027).
+const EN_UZUN = 10000, EN_UZUN_SATIR = 1000;
 const cache = new WeakMap();
 function patterns(dict) {
   let p = cache.get(dict);
@@ -54,6 +57,7 @@ function parcalar(dict) {
 export function translateText(dict, s, depth = 0, parca = true, ornek = false) {
   if (typeof s !== 'string' || !s) return s;
   if (Object.prototype.hasOwnProperty.call(dict, s)) return dict[s];
+  if (s.length > EN_UZUN) return s;
   const { bas, son } = parcalar(dict), b = parca ? bas.find((x) => s.startsWith(x)) : undefined;
   // Çok satırlı ileti (ör. toplu girişte satır hataları): satır satır
   if (s.includes('\n') && depth < 2 && !b?.includes('\n')) {
@@ -62,7 +66,7 @@ export function translateText(dict, s, depth = 0, parca = true, ornek = false) {
       return lines.map((l) => translateText(dict, l, depth + 1, parca, ornek)).join('\n');
     }
   }
-  for (const { re, lits, order, v } of patterns(dict)) {
+  for (const { re, lits, order, v } of s.length > EN_UZUN_SATIR ? [] : patterns(dict)) {
     if (b && lits[0].length < b.length) continue;   // 'Sütun bulunamadı: ' parçası 'Sütun {0}' kalıbından belirgindir
     const m = s.match(re);
     if (!m) continue;

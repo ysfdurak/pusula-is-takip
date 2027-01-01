@@ -345,6 +345,20 @@
    "eski": "ornek && depth < 2 ? [",
    "yeni": "depth < 2 ? [",
    "kural": "Bildirim başlığındaki iş adı İngilizceye çevrilmez"
+  },
+  {
+   "id": "uzun-metin-ceviri",
+   "dosya": "src/shared/i18n/translate.js",
+   "eski": "s.length > EN_UZUN_SATIR ? [] : patterns(dict)",
+   "yeni": "patterns(dict)",
+   "kural": "Uzun kullanıcı metni çeviri kalıplarıyla eşleştirilmez"
+  },
+  {
+   "id": "mcp-kisa-alan",
+   "dosya": "server/mcp.js",
+   "eski": "const kisa = z.string().max(320);",
+   "yeni": "const kisa = z.string();",
+   "kural": "MCP ad ve kimlik alanları uzun metin almaz"
   }
  ]
 }
