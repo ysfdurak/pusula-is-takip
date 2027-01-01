@@ -164,6 +164,43 @@ test('süre takibi: atanmamış kişi yazamaz, aynı anda tek sayaç, elle en ç
   assert.ok(sayac.ended);
 });
 
+test('görüntülemeye düşen ya da kapatılan kişinin sayacı kapanır; bölüm düzeltmesi sayaca dokunmaz', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const { data, commands, degistir, iste, service, id } = kur();
+  const [is, ayseninki] = [ALI, AYSE].map((kisi) => {
+    const t = commands.createTask(ADMIN, { baslik: 'Sayım ' + kisi });
+    degistir(ADMIN, t.id, { assignees: [kisi], trackTime: true, status: 'doing' });
+    return t.id;
+  });
+  const uye = (email, o) => {
+    const m = data.members[id].find((x) => x.email === email);
+    service.post(ADMIN, { action: 'member', id, email, name: m.name, department: m.department, role: m.role, active: !!m.active, originalEmail: email, ...o });
+  };
+  const sayac = (email) => data.times.filter((x) => x.email === email).at(-1);
+  iste(ALI, is, 'timer_start');
+  iste(AYSE, ayseninki, 'timer_start');
+  t.mock.timers.tick(60_000);
+  uye(ALI, { department: 'Sevkiyat' });
+  assert.equal(sayac(ALI).ended, null, 'rol değişmedi, sayaç sürer');
+  uye(ALI, { role: 'viewer' });
+  assert.equal(sayac(ALI).seconds, 60);
+  assert.ok(sayac(ALI).ended);
+  assert.equal(sayac(AYSE).ended, null, 'başkasının sayacı sürer');
+  t.mock.timers.tick(30_000);
+  uye(AYSE, { active: false });
+  assert.equal(sayac(AYSE).seconds, 90);
+  // Kapanmış sayacın süresi sonraki rol değişikliğinde büyümez
+  t.mock.timers.tick(30_000);
+  uye(ALI, { role: 'editor' });
+  uye(ALI, { role: 'viewer' });
+  assert.equal(sayac(ALI).seconds, 60);
+  // Eski sürümde açık kalmış sayaç: görüntüleyici durdurabilir, başlatamaz
+  sayac(ALI).ended = null;
+  iste(ALI, is, 'timer_stop');
+  assert.equal(sayac(ALI).seconds, 120);
+  assert.throws(() => iste(ALI, is, 'timer_start'), /Görüntüleme rolünde/);
+});
+
 test('dosyayı ekleyen ya da alan yöneticisi siler; bir işe en çok 20 dosya eklenir', () => {
   const { data, commands, degistir, iste } = kur();
   const t = commands.createTask(ADMIN, { baslik: 'Tutanak' });

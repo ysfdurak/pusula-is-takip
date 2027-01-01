@@ -534,6 +534,12 @@ export function createWorkspaceService({
       persist(request.id, opts);
       return result;
     };
+    const closeTimers = (secim) => {
+      for (const entry of demoData.times.filter((t) => t.workspace === request.id && !t.ended && secim(t))) {
+        entry.ended = now;
+        entry.seconds = Math.max(0, Math.floor((now - entry.started) / 1e3));
+      }
+    };
     if (request.action === 'create') {
       if (!canCreateWorkspace(actor)) {
         throw Error('Yeni çalışma alanını yalnızca Pusula yöneticisi oluşturabilir.');
@@ -640,6 +646,8 @@ export function createWorkspaceService({
         oid: existingMember?.active || !request.active ? existingMember?.oid : undefined,
       };
       if (existingMember) {
+        // Görüntülemeye düşen ya da kapatılan kişi sayacını kendisi durduramaz; açık sayaç saymayı sürdürmesin
+        if (memberRecord.role === 'viewer' || !memberRecord.active) closeTimers((t) => t.email === existingMember.email);
         Object.assign(existingMember, memberRecord);
       } else {
         demoData.members[request.id].push(memberRecord);
@@ -669,7 +677,8 @@ export function createWorkspaceService({
       const writes = commitArchive(demoData, request.id, now);
       return done({ ok: true }, writes || {});
     }
-    if (membership.role === 'viewer') {
+    // Önceki sürümde açık kalmış kendi sayacını görüntüleyici de durdurabilir
+    if (membership.role === 'viewer' && request.action !== 'timer_stop') {
       throw Error('Görüntüleme rolünde değişiklik yapamazsın.');
     }
     if (request.action === 'restore') {
@@ -894,12 +903,7 @@ export function createWorkspaceService({
             )),
           task.status !== 'doing' || !task.trackTime)
         ) {
-          for (let entry of demoData.times.filter(
-            (t) => t.workspace === request.id && t.task === task.id && !t.ended,
-          )) {
-            entry.ended = now;
-            entry.seconds = Math.max(0, Math.floor((now - entry.started) / 1e3));
-          }
+          closeTimers((t) => t.task === task.id);
         }
       }
       for (let blocker of merged.blockers) {
@@ -1072,12 +1076,7 @@ export function createWorkspaceService({
         throw Error('Bu işte süre takibi kapalı.');
       }
       if (request.action === 'timer_stop') {
-        for (let entry of demoData.times.filter(
-          (t) => t.workspace === request.id && t.task === targetTask.id && t.email === actor && !t.ended,
-        )) {
-          entry.ended = now;
-          entry.seconds = Math.floor((now - entry.started) / 1e3);
-        }
+        closeTimers((t) => t.task === targetTask.id && t.email === actor);
       } else {
         if (targetTask.status !== 'doing') {
           throw Error('İşin durumu devam ediyor olmalı.');

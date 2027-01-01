@@ -185,7 +185,7 @@
   {
    "id": "izleyici-yazamaz",
    "dosya": "src/shared/workspaceService.js",
-   "eski": "if (membership.role === 'viewer') {",
+   "eski": "if (membership.role === 'viewer' && request.action !== 'timer_stop') {",
    "yeni": "if (false) {",
    "kural": "Görüntüleme rolü değişiklik yapamaz"
   },
@@ -296,6 +296,13 @@
    "eski": "if (!sekme || sekme === email) return false;",
    "yeni": "if (sekme !== undefined) return false;",
    "kural": "Başka hesapla açılmış sekmenin isteği yeni kişi adına işlenmez"
+  },
+  {
+   "id": "rol-dususu-sayac",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "if (memberRecord.role === 'viewer' || !memberRecord.active) closeTimers",
+   "yeni": "if (!memberRecord.active) closeTimers",
+   "kural": "Görüntülemeye düşen kişinin açık sayacı kapanır"
   }
  ]
 }
