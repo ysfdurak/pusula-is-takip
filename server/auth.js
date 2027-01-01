@@ -1,5 +1,6 @@
 // Microsoft Entra ID ile giriş: OpenID Connect yetkilendirme kodu akışı + PKCE (gizli istemci).
 import { createHash, randomBytes, createPublicKey, verify as cryptoVerify } from 'node:crypto';
+import { epostaMi } from '../src/shared/eposta.js';
 
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
 export const randomToken = () => b64url(randomBytes(32));
@@ -132,7 +133,7 @@ export function createEntraAuth({ tenantId, clientId, clientSecret, redirectUri,
     checkTimes(claims);
     if (!nonce || claims.nonce !== nonce) throw new Error('Giriş isteği eşleşmedi; yeniden dene.');
     const email = String(claims.email || claims.preferred_username || '').toLowerCase();
-    if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Hesapta e-posta adresi bulunamadı.');
+    if (!epostaMi(email)) throw new Error('Hesapta e-posta adresi bulunamadı.');
     if (!claims.oid) throw new Error('Hesap kimliği (oid) bulunamadı.');
     return { email, name: claims.name || email.split('@')[0], oid: claims.oid };
   }
@@ -196,7 +197,7 @@ export function createGoogleAuth({ clientId, clientSecret, redirectUri, allowedD
     checkTimes(claims);
     if (!nonce || claims.nonce !== nonce) throw new Error('Giriş isteği eşleşmedi; yeniden dene.');
     const email = String(claims.email || '').toLowerCase();
-    if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Hesapta e-posta adresi bulunamadı.');
+    if (!epostaMi(email)) throw new Error('Hesapta e-posta adresi bulunamadı.');
     // Doğrulanmamış e-posta adresi başkasının adresi olabilir: kabul edilmez.
     if (claims.email_verified !== true && claims.email_verified !== 'true') throw new Error('Google hesabının e-posta adresi doğrulanmamış.');
     if (allowedDomains.length && !allowedDomains.includes(String(claims.hd || email.split('@')[1]).toLowerCase())) {

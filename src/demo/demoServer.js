@@ -1,6 +1,7 @@
 import { DEFAULT_NOTIFY_POLICY, EMPTY_STATE, canAccessTask } from '../shared/workspaceModel.js';
 import { createWorkspaceService } from '../shared/workspaceService.js';
 import { DEMO_USERS, createSampleData } from '../shared/sampleData.js';
+import { epostaMi } from '../shared/eposta.js';
 
 // E-posta modu: 'demo' (tarayıcı demosu, e-posta yok), 'off' (sunucu, bağlantı yok), 'live' (gönderim açık)
 let mailMode = 'demo';
@@ -50,7 +51,7 @@ export function setupPreview({ name, email, workspaceName }) {
   email = String(email || '').trim().toLowerCase();
   name = String(name || '').trim();
   workspaceName = String(workspaceName || '').trim();
-  if (!name || name.length > 120 || !/^\S+@\S+\.\S+$/.test(email) || !workspaceName || workspaceName.length > 120) {
+  if (!name || name.length > 120 || !epostaMi(email) || !workspaceName || workspaceName.length > 120) {
     throw Error('Adını, geçerli bir e-posta adresini ve çalışma alanı adını yaz.');
   }
   if (!previewNeedsSetup()) return false;

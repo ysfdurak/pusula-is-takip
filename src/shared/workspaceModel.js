@@ -2,6 +2,7 @@ import { kurulumGunu } from './saat-dilimi.js';
 import { terminIso } from './termin.js';
 import { z } from 'zod';
 import { foldSearch } from './search.js';
+import { epostaMi } from './eposta.js';
 
 const longText = z.string().max(4e3);
 
@@ -187,7 +188,7 @@ export const EMPTY_STATE = {
 const taskDefaults = (task) => ({
   ...task,
   requireApproval: task.requireApproval ?? true,
-  assignees: task.assignees || (/^\S+@\S+\.\S+$/.test(task.assignee || '') ? [task.assignee.toLowerCase()] : []),
+  assignees: task.assignees || (epostaMi(task.assignee || '') ? [task.assignee.toLowerCase()] : []),
 });
 
 export function normalizeState(state) {

@@ -310,6 +310,20 @@
    "eski": "const kisa = z.string().max(320);",
    "yeni": "const kisa = z.string();",
    "kural": "MCP ad ve kimlik alanları uzun metin almaz"
+  },
+  {
+   "id": "eposta-uzunluk",
+   "dosya": "src/shared/eposta.js",
+   "eski": "metin.length <= EN_UZUN && ",
+   "yeni": "",
+   "kural": "254 harften uzun metin e-posta sayılmaz"
+  },
+  {
+   "id": "eposta-kayitli-uye",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "(!kayitli && !epostaMi(request.email))",
+   "yeni": "!epostaMi(request.email)",
+   "kural": "Adresi uzun kayıtlı üye düzenlenebilir"
   }
  ]
 }
