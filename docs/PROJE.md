@@ -387,6 +387,7 @@ Kısa kart: [MULAKAT.md](MULAKAT.md). Ek olarak:
 
 | Tarih | Değişiklik |
 |---|---|
+| 2027-01-01 | Sekme, sayfayı açan hesabı her istekte taşır (`X-Pusula-Hesap`, `src/lib/net.js`). Başka sekmede başka hesapla girildiyse sunucu 409 + `hesapDegisti` döner, kayıt yazılmaz, sekme yenilemeyi ister. Başlığı göndermeyen eski istemci çalışmayı sürdürür. |
 | 2026-12-24 (2) | Telefonda ilk iş kaydırmadan görünür: hızlı ekleme ve ekip kapsamı düğme arkasında (PUS-05). 1.600 açık işte yöneticiye uyarı ve "eski açık işler" süzgeci; sınır `src/shared/workspaceModel.js` › `MAX_ACTIVE_TASKS`, `WARN_OPEN_TASKS` (PUS-07). |
 | 2026-12-24 | 5.8 eklendi: erişim kapanınca oturum ve Claude bağlantısı anında kapanır (PUS-03). Boş "Bugün" ekranı sıradaki işi söyler (PUS-04). Girişsiz demo sınırı ortak gerçek IP kuralını ve IPv6 /64 bloğunu kullanır (`server/gercek-ip.js`). README'deki MCP dili ve imaj etiketi düzeltildi (PUS-06). Test, satır ve metin sayıları yeniden sayıldı. |
 | 2026-12-22 | Ortak çatının tarih, arama, arayüz ve MCP parçaları bağlandı. Günlük olay bütçesi artık Türkiye gününe göre sıfırlanır (önce UTC'ye göre 03.00'te sıfırlanıyordu); ekip araması ve tutanak ad eşleştirmesi I/ı farkına takılmaz. |

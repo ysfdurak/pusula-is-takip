@@ -36,6 +36,9 @@ import {
 import { useApp } from '../AppContext.js';
 import { lateText } from '../shared/dateText.js';
 
+/** İleti ayrıntının tepesindedir; aşağıda yorum yazan kişi de görsün. Sabit işlev: her çizimde değil, yalnız çıktığında kaydırır. */
+const gorunsun = (e) => e?.scrollIntoView({ block: 'nearest' });
+
 export function TaskDrawer() {
   const {
     attachFiles,
@@ -143,7 +146,7 @@ export function TaskDrawer() {
         </header>
         <div className="drawer-body">
           {error && !modal && (
-            <div className="error-banner" role="alert">
+            <div className="error-banner" role="alert" ref={gorunsun}>
               {error}
             </div>
           )}

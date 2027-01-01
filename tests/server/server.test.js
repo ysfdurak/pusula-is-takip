@@ -548,3 +548,29 @@ test('iki alanda üye olan kişi birinde pasife alınınca öteki alandaki oturu
   assert.equal((await s.api(ece)).status, 401, 'son üyeliği de kapanınca oturum silinir');
   await s.close();
 });
+
+test('sekme başka hesapla açıldıysa istek yeni kişi adına işlenmez: 409, kayıt yok (1 Ocak 2027)', async () => {
+  const s = await start();
+  const admin = (await s.login('deniz@sirket.test')).cookie;
+  const ws = (await s.api(admin)).body.workspaces[0];
+  await s.api(admin, { method: 'POST', body: { action: 'member', id: ws.id, email: 'ece@sirket.test', name: 'Ece', department: '', role: 'editor', active: true, originalEmail: '' } });
+  // Aynı tarayıcıda Ece girdi: çerez artık onun, eski sekme hâlâ Deniz'in adını taşıyor
+  const ece = (await s.login('ece@sirket.test')).cookie;
+  const sekme = (email) => ({ 'X-Pusula-Hesap': encodeURIComponent(email) });
+  const tercih = () => s.api(admin, { query: '?id=' + ws.id }).then((r) => r.body.members.find((m) => m.email === 'ece@sirket.test').mail_enabled);
+  const once = await tercih();
+  const istek = (headers) => s.api(ece, { method: 'POST', headers, body: { action: 'preferences', id: ws.id, mailEnabled: false, notifySelf: false } });
+  const red = await istek(sekme('deniz@sirket.test'));
+  assert.equal(red.status, 409);
+  assert.equal(red.body.hesapDegisti, true);
+  assert.equal(await tercih(), once, 'hiçbir şey yazılmadı');
+  const oku = await s.api(ece, { headers: sekme('deniz@sirket.test') });
+  assert.equal(oku.status, 409, 'okuma da yeni kişinin verisini eski sekmeye vermez');
+  assert.equal(oku.body.workspaces, undefined);
+  assert.equal((await fetch(`${s.base}/api/feedback`, { method: 'POST', headers: { Cookie: ece, Origin: s.base, 'Content-Type': 'application/json', ...sekme('deniz@sirket.test') }, body: '{"rating":5}' })).status, 409);
+  // Doğru hesap, başlıksız eski istemci ve bozuk başlık kırılmaz; açılış ucu yeni hesabı söyler
+  for (const headers of [sekme('ece@sirket.test'), {}, { 'X-Pusula-Hesap': '%' }]) assert.equal((await istek(headers)).status, 200, JSON.stringify(headers));
+  assert.notEqual(await tercih(), once);
+  assert.equal((await (await fetch(s.base + '/api/session', { headers: { Cookie: ece, ...sekme('deniz@sirket.test') } })).json()).user, 'ece@sirket.test');
+  await s.close();
+});

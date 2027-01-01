@@ -3,7 +3,7 @@ import { terminIso } from './shared/termin.js';
 import { BoardsPage } from './screens/BoardsPage.jsx';
 import { tMessage, LANG, SCREEN_HASH, screenAfterLangSwitch, screenFromHash, setLang } from './i18n.js';
 import { matchesSearch } from './shared/search.js';
-import { apiFetch } from './lib/net.js';
+import { apiFetch, hesabiTasi } from './lib/net.js';
 import { olc, olcumBaslat } from './lib/olcum.js';
 import { onYukleHepsi, sonraYukle } from './lib/sonraYukle.js';
 import { AppContext } from './AppContext.js';
@@ -158,6 +158,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
   let [loadedViewKey, setLoadedViewKey] = useState('');
   let [remoteChanged, setRemoteChanged] = useState(false);
   let [offline, setOffline] = useState(false);
+  let [accountChanged, setAccountChanged] = useState(false); // bu tarayıcıda başka hesapla girildi (lib/net.js)
   let [lastSync, setLastSync] = useState(0);
   let [conflict, setConflict] = useState(null);
   let [conflictSaving, setConflictSaving] = useState(false);
@@ -424,6 +425,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
     }
     setWorkspaces(nextWorkspace.workspaces);
     setUser(nextWorkspace.user);
+    if (!demo) hesabiTasi(nextWorkspace.user, setAccountChanged);
     setAuthRequired(false);
     if (t) {
       setNow(Date.now());
@@ -910,8 +912,8 @@ export function App({ demo = false, preview = false, ileti = '' }) {
           }
           applySnapshot(nextWorkspace, workspaceId);
         }
-      } catch {
-        if (!t) {
+      } catch (err) {
+        if (!t && !err.hesapDegisti) {
           setOffline(true);
         }
       } finally {
@@ -2384,6 +2386,15 @@ export function App({ demo = false, preview = false, ileti = '' }) {
               </div>
             )}
             <main id="icerik" tabIndex={-1} className={'content ' + (page === 'mine' && focusView !== 'board' ? 'personal-focus' : '')}>
+              {accountChanged && (
+                <div className="sync-notice" role="alert">
+                  <RefreshCwIcon size={17} />
+                  <span>Bu tarayıcıda başka bir hesapla giriş yapıldı. Bu sekmede kayıt yapılamaz; yazdığın bir şey varsa kopyala, sonra sayfayı yenile.</span>
+                  <button className="button small-button" onClick={() => window.location.reload()}>
+                    Sayfayı yenile
+                  </button>
+                </div>
+              )}
               {remoteChanged && (
                 <div className="sync-notice" role="status">
                   <RefreshCwIcon size={17} />

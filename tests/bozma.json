@@ -289,6 +289,13 @@
   },
   {"id": "demo-iki-sekme", "dosya": "src/demo/demoServer.js", "eski": "if (!demoCache || (stored && stored !== demoRaw)) {", "yeni": "if (!demoCache) {", "kural": "Tarayıcı içi demoda bir sekmenin kaydı öbür sekmenin yaptığı işi silmez"},
   {"id": "onizleme-ikinci-kurulum", "dosya": "src/demo/demoServer.js", "eski": "if (!previewNeedsSetup()) return false;", "yeni": "", "kural": "Pilot önizlemesinde ikinci kurulum var olan alanı silmez"},
-  {"id": "demo-kullanici-sekmenin", "dosya": "src/demo/demoServer.js", "eski": "m.email === actor && m.active))) fresh.actor = actor;", "yeni": "m.email === actor && m.active))) fresh.actor = fresh.actor;", "kural": "Demoda seçilen örnek kullanıcı sekmeye aittir"}
+  {"id": "demo-kullanici-sekmenin", "dosya": "src/demo/demoServer.js", "eski": "m.email === actor && m.active))) fresh.actor = actor;", "yeni": "m.email === actor && m.active))) fresh.actor = fresh.actor;", "kural": "Demoda seçilen örnek kullanıcı sekmeye aittir"},
+  {
+   "id": "hesap-degisen-sekme",
+   "dosya": "server/app.js",
+   "eski": "if (!sekme || sekme === email) return false;",
+   "yeni": "if (sekme !== undefined) return false;",
+   "kural": "Başka hesapla açılmış sekmenin isteği yeni kişi adına işlenmez"
+  }
  ]
 }
