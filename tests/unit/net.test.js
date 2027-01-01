@@ -27,19 +27,26 @@ test('JSON yanıt: durum ve gövde çağırana olduğu gibi döner (401/409 ayr�
 });
 
 test('istek sayfanın açıldığı hesabı taşır; hesap değiştiyse bildirir ve çakışma (409) gibi birleştirilmez', async () => {
-  let gelen, bildirildi = 0, yanit = [200, { ok: true }];
+  let gelen, bildirildi = [], yanit = [200, { ok: true }];
   const fetchImpl = async (_url, init) => { gelen = init?.headers || {}; return new Response(JSON.stringify(yanit[1]), { status: yanit[0] }); };
   await apiFetch('/x', undefined, { fetchImpl });
   assert.deepEqual(gelen, {}, 'hesap bilinmeden başlık eklenmez');
-  hesabiTasi('şef@sirket.test', () => bildirildi++);
+  hesabiTasi('şef@sirket.test', (d) => bildirildi.push(d));
   try {
     await apiFetch('/x', { method: 'POST', headers: { 'Content-Type': 'application/json' } }, { fetchImpl });
     assert.deepEqual(gelen, { 'Content-Type': 'application/json', 'X-Pusula-Hesap': encodeURIComponent('şef@sirket.test') });
     yanit = [409, { error: 'Kayıt değişti' }];
     assert.equal((await apiFetch('/x', undefined, { fetchImpl })).res.status, 409, 'kayıt çakışması eskisi gibi çağırana döner');
-    assert.equal(bildirildi, 0);
+    assert.deepEqual(bildirildi, []);
     yanit = [409, { error: 'x', hesapDegisti: true }];
     await assert.rejects(apiFetch('/x', undefined, { fetchImpl }), (e) => e.hesapDegisti && e.status === undefined && e.message === HESAP_DEGISTI);
-    assert.equal(bildirildi, 1);
+    await assert.rejects(apiFetch('/x', undefined, { fetchImpl }));
+    assert.deepEqual(bildirildi, [true], 'her yenilemede yeniden bildirilmez');
+    // Açılış ucu hesabı denetlemez; yeniden ilk hesapla girilince kayıt geçer ve uyarı kalkar
+    yanit = [200, { ok: true }];
+    await apiFetch('/api/session', undefined, { fetchImpl });
+    assert.deepEqual(bildirildi, [true]);
+    await apiFetch('/x', undefined, { fetchImpl });
+    assert.deepEqual(bildirildi, [true, false]);
   } finally { hesabiTasi('', () => {}); }
 });

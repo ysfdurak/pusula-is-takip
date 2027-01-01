@@ -425,7 +425,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
     }
     setWorkspaces(nextWorkspace.workspaces);
     setUser(nextWorkspace.user);
-    if (!demo) hesabiTasi(nextWorkspace.user, () => setAccountChanged(true));
+    if (!demo) hesabiTasi(nextWorkspace.user, setAccountChanged);
     setAuthRequired(false);
     if (t) {
       setNow(Date.now());

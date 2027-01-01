@@ -82,8 +82,27 @@ try {
     check(await page.isVisible('.sync-notice >> text=Sayfayı yenile'), 'Eski sekme yenilemeyi istiyor');
     check(!(await baslik()).includes('Kimin işi bu'), 'İş yeni kişi adına açılmadı');
     if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/pilot-hesap-degisti.png' });
+    // İş ayrıntısında aşağıda yorum yazan kişi de iletiyi görür: hata şeridi görünür alana kayar
+    page.once('dialog', (d) => d.accept());
+    await page.click('[aria-label="Formu kapat"]');
+    await page.locator('.task-form-modal').waitFor({ state: 'detached' });
+    await page.setViewportSize({ width: 1440, height: 480 });
+    await page.click('text=Rampa 3 kontrolü');
+    const yorum = page.locator('.drawer-body textarea').last();
+    await yorum.scrollIntoViewIfNeeded();
+    await yorum.fill('Kapı 3 kontrol edildi');
+    await page.locator('.drawer-body button', { hasText: 'Paylaş' }).click();
+    await page.waitForSelector('.drawer-body .error-banner', { timeout: 10000 });
+    await page.waitForTimeout(600);
+    const gorunur = await page.evaluate(() => { const b = document.querySelector('.drawer-body .error-banner').getBoundingClientRect(), k = document.querySelector('.drawer-body').getBoundingClientRect(); return b.top >= k.top - 1 && b.bottom <= Math.min(k.bottom, innerHeight) + 1; });
+    check(gorunur, 'İş ayrıntısında hata iletisi görünür alanda');
+    check((await yorum.inputValue()) === 'Kapı 3 kontrol edildi', 'Yazılan yorum yerinde kalır');
     await ikinci.goto(base + '/auth/dev?email=deneme@sirket.test');
     await ikinci.close();
+    // Yeniden ilk hesapla girildi: kayıt geçer, "kayıt yapılamaz" uyarısı kalkar
+    await page.locator('.drawer-body button', { hasText: 'Paylaş' }).click();
+    await page.waitForSelector('.sync-notice >> text=Sayfayı yenile', { state: 'detached', timeout: 10000 }).then(() => check(true, 'İlk hesaba dönülünce uyarı kalkar'), () => check(false, 'İlk hesaba dönülünce uyarı kalkar'));
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.reload();
     await page.waitForSelector('.sidebar', { timeout: 10000 });
     check((await page.locator('.sync-notice').count()) === 0, 'Yenilenince sekme güncel hesapla açılır');

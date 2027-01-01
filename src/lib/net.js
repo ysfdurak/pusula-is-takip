@@ -16,7 +16,14 @@ export const HESAP_DEGISTI = 'Bu tarayıcıda başka bir hesapla giriş yapıld�
 // döner, kayıt yazılmaz, sekme yenilemeyi ister.
 let hesap = '';
 let hesapDegisince = null;
-/** @param {string} eposta  sunucunun bildirdiği hesap @param {() => void} [bildir]  hesap değiştiğinde çağrılır */
+let degisik = false;
+const hesapDurumu = (yeni) => {
+  if (degisik === yeni) return;
+  degisik = yeni;
+  hesapDegisince?.(yeni);
+};
+/** @param {string} eposta  sunucunun bildirdiği hesap
+ *  @param {(degisti: boolean) => void} [bildir]  hesap değişince true; kişi yeniden aynı hesapla girip isteği geçince false */
 export function hesabiTasi(eposta, bildir) {
   hesap = eposta || '';
   if (bildir) hesapDegisince = bildir;
@@ -53,10 +60,12 @@ export async function apiFetch(url, init, { write = !!(init && init.method && in
     throw err;
   }
   if (res.status === 409 && body?.hesapDegisti) {
-    hesapDegisince?.();
+    hesapDurumu(true);
     const err = Error(HESAP_DEGISTI);
     err.hesapDegisti = true; // durum (status) taşımaz: 409 kayıt çakışması gibi birleştirilmeye çalışılmasın
     throw err;
   }
+  // Açılış ucu hesabı denetlemez; ötekilerin başarılı yanıtı, oturumun yeniden bu hesaba ait olduğunu gösterir
+  if (res.ok && !url.startsWith('/api/session')) hesapDurumu(false);
   return { res, body };
 }
