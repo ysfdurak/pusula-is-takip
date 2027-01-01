@@ -23,6 +23,7 @@ import {
 import { recurringCopy } from './recurrence.js';
 import { SECTIONS, applyPatch } from './statePatch.js';
 import { commentRecipients, mailStatus, statusRecipients } from './notificationRules.js';
+import { epostaMi } from './eposta.js';
 
 /** İzin verilen ek dosya türleri: tür, dosya uzantısından belirlenir (istemcinin bildirdiğine güvenilmez). */
 export const FILE_TYPES = {
@@ -621,11 +622,12 @@ export function createWorkspaceService({
       if (String(request.name).length > 120 || String(request.department || '').length > 120) {
         throw Error('Ad veya bölüm çok uzun.');
       }
-      const currentRole = demoData.members[request.id].find((m) => m.email === request.email)?.role;
+      const kayitli = demoData.members[request.id].find((m) => m.email === request.email);
+      const currentRole = kayitli?.role;
       if (request.role === 'owner' && currentRole !== 'owner') {
         throw Error('Yönetici rolü yalnızca Pusula ayarlarıyla (PUSULA_ADMINS) verilir.');
       }
-      if (!gorunen(request.name) || !/^\S+@\S+\.\S+$/.test(request.email)) {
+      if (!gorunen(request.name) || (!kayitli && !epostaMi(request.email))) {
         throw Error('Ad ve geçerli e-posta gerekli.');
       }
       let existingMember = demoData.members[request.id].find((t) => String(t.email).toLowerCase() === request.email);

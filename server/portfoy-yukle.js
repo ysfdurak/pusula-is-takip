@@ -13,10 +13,11 @@ import { loadConfig } from './config.js';
 import { openStore } from './store.js';
 import { DEFAULT_NOTIFY_POLICY } from '../src/shared/workspaceModel.js';
 import { PORTFOLIO_NAME, portfolioState } from '../src/shared/portfolioData.js';
+import { epostaMi } from '../src/shared/eposta.js';
 
 export function loadPortfolio(store, email, name = '', { refresh = false } = {}) {
   email = String(email || '').trim().toLowerCase();
-  if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Geçerli bir e-posta adresi gerekli.');
+  if (!epostaMi(email)) throw new Error('Geçerli bir e-posta adresi gerekli.');
   const data = store.load();
   const existing = data.workspaces.find(
     (w) => !w.demo && w.name === PORTFOLIO_NAME && (data.members[w.id] || []).some((m) => m.email === email),
