@@ -46,7 +46,8 @@ export function NotificationGroups({ items, onRead, onOpen, name }) {
             {i.map((e) => (
               <article key={e.id}>
                 <strong>{tMessage(e.title)}</strong>
-                <p>{tMessage(e.body)}</p>
+                {/* Yorum bildiriminin gövdesi kişinin yazdığıdır: "Engel: kapı bozuk" çevrilmez. */}
+                <p>{e.kind === 'comment' ? e.body : tMessage(e.body)}</p>
                 <small>
                   {name(e.recipient)}
                   {' · '}

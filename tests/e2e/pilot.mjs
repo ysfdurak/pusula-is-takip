@@ -134,6 +134,21 @@ try {
     const ceviri = await page.waitForSelector('[role=dialog] >> text=Team not found: Tamamlandı', { timeout: 10000 }).then(() => true, () => false);
     check(ceviri, 'Parçayla kurulan sunucu iletisi İngilizce ekranda çevrilir');
     await page.unroute('**/api/workspace');
+    // Bildirimdeki yorum metni kişinin yazdığıdır, çevrilmez; bildirimin kendi sözü çevrilir
+    await page.evaluate(async () => {
+      const id = (await (await fetch('/api/workspace')).json()).workspaces[0].id;
+      const is = (await (await fetch('/api/workspace?id=' + id)).json()).state.tasks.find((t) => t.title === 'Rampa 3 kontrolü');
+      for (const body of ['Engel: kapı bozuk', 'Tamamlandı']) await fetch('/api/workspace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'comment', id, task: is.id, body, requestId: crypto.randomUUID() }) });
+    });
+    await page.goto(base + '/?lang=en#/bildirimler');
+    await page.reload();
+    await page.locator('.work-tabs button').last().click();
+    if (!(await page.locator('.notice-groups').count())) await page.locator('.notice-view-toggle button').click();
+    await page.locator('.notice-group', { hasText: 'Rampa 3 kontrolü' }).locator('summary').click();
+    const govde = await page.locator('.notice-group article p').allInnerTexts();
+    check(govde.includes('Engel: kapı bozuk') && govde.includes('Tamamlandı'), `Bildirimdeki yorum çevrilmez: ${govde.join(' | ')}`);
+    const adlar = await page.locator('.notice-group article strong').allInnerTexts();
+    check(adlar.includes('New comment: Rampa 3 kontrolü'), `Bildirim başlığı çevrilir: ${adlar.join(' | ')}`);
     await page.goto(base + '/?lang=tr');
     await page.waitForSelector('.sidebar', { timeout: 10000 });
   }

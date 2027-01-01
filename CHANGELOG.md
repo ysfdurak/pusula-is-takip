@@ -13,7 +13,7 @@
 - **API:** gövdesi `null` olan geri bildirim isteği sunucu hatası yerine 400 alır.
 - **Aynı kişinin ikinci üyeliği söylenir:** bir üyelik kapatılınca aynı adla açık başka üyelik varsa adresi yazılır; kendiliğinden kapatılmaz.
 - **MCP'de ekip ve proje adı:** iş açarken ve ekip durumunda ad büyük/küçük harf, boşluk ya da Unicode yazımı farkıyla da bulunur. Aynı ada uyan birden çok proje varsa tahmin edilmez.
-- **İngilizcede yarı Türkçe kalan iletiler:** "Ekip bulunamadı: …", "Proje bulunamadı: …", "Bu iş henüz tamamlanamaz: …" gibi adla kurulan iletiler web'de ve MCP'de tümüyle çevrilir; yazılan ad olduğu gibi kalır.
+- **İngilizcede yarı Türkçe kalan iletiler:** "Ekip bulunamadı: …", "Proje bulunamadı: …", "Bu iş henüz tamamlanamaz: …" gibi adla kurulan iletiler web'de ve MCP'de tümüyle çevrilir; yazılan ad ve bildirimdeki yorum metni olduğu gibi kalır.
 
 ## 0.9.0 — 2026-12-26 — İşin içeriği ve doğrulama yetkiye bağlı
 
