@@ -317,6 +317,20 @@
    "eski": "gorunen(request.reason) ? request.reason.trim() : ''",
    "yeni": "String(request.reason || '').trim()",
    "kural": "Görünmeyen karakter termin gerekçesi sayılmaz"
+  },
+  {
+   "id": "ayni-adli-uyelik",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "...(ayniAdli.length ? { ayniAdli } : {}),",
+   "yeni": "",
+   "kural": "Kapatılan üyenin aynı adlı öteki açık üyeliği söylenir"
+  },
+  {
+   "id": "ekip-adi-anahtari",
+   "dosya": "src/shared/taskCommands.js",
+   "eski": "liste.filter((x) => adAnahtari(x.name) === adAnahtari(aranan))",
+   "yeni": "liste.filter((x) => x.name === aranan)",
+   "kural": "Ekip ve proje adı yazım farkıyla da bulunur"
   }
  ]
 }

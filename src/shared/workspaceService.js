@@ -1,6 +1,7 @@
 // Çalışma alanı servisi: /api/workspace sözleşmesinin uygulaması.
 // Verinin nerede saklandığını bilmez (load/persist) ve işlemi yapan kişiyi (actor) parametre olarak alır.
 // Tarayıcı demosu (src/demo/demoServer.js, localStorage) ve pilot sunucusu (server/, SQLite) aynı servisi kullanır.
+import { adAnahtari } from './ortak-metin.js';
 import { matchesSearch } from './search.js';
 import {
   MAX_ACTIVE_TASKS,
@@ -635,6 +636,13 @@ export function createWorkspaceService({
           `Bu e-posta zaten ${existingMember.name} adlı üyeye ait. Bilgilerini değiştirmek için üyenin kartındaki Düzenle'yi kullan.`,
         );
       }
+      // Kapatılan kişinin başka e-postayla ikinci üyeliği olabilir: kapatılmaz, yöneticiye söylenir (adı aynı başka biri de olabilir).
+      const ayniAdli =
+        existingMember?.active && !request.active && existingMember.role !== 'owner'
+          ? demoData.members[request.id]
+              .filter((m) => m.active && m !== existingMember && [existingMember.name, request.name].some((ad) => adAnahtari(ad) === adAnahtari(m.name)))
+              .map((m) => m.email)
+          : [];
       let memberRecord = {
         email: request.email,
         name: request.name,
@@ -658,6 +666,7 @@ export function createWorkspaceService({
       persist(request.id);
       return {
         ok: true,
+        ...(ayniAdli.length ? { ayniAdli } : {}),
       };
     }
     if (request.action === 'flush') {

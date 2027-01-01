@@ -108,6 +108,29 @@ try {
     check((await page.locator('.sync-notice').count()) === 0, 'Yenilenince sekme güncel hesapla açılır');
   }
 
+  // Aynı kişinin ikinci e-postalı üyeliği (1 Ocak 2027): biri kapatılınca öteki söylenir, kapatılmaz (iki dilde)
+  {
+    const uye = (email, name) => page.evaluate(async ([e, n]) => {
+      const id = (await (await fetch('/api/workspace')).json()).workspaces[0].id;
+      await fetch('/api/workspace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'member', id, email: e, name: n, department: '', role: 'editor', active: true, originalEmail: '' }) });
+    }, [email, name]);
+    await uye('zeynep@sirket.test', 'Zeynep Ak');
+    await uye('zeynep.ak@sirket.test', 'zeynep ak');
+    for (const [dil, ekip, ileti] of [['tr', 'Ekip', 'Aynı adla açık başka üyelik var: zeynep.ak@sirket.test'], ['en', 'Team', 'Another active membership has the same name: zeynep.ak@sirket.test']]) {
+      await uye('zeynep' + (dil === 'en' ? '2' : '') + '@sirket.test', 'Zeynep Ak');
+      await page.goto(base + '/?lang=' + dil);
+      await page.locator('.sidebar nav button', { hasText: ekip }).last().click();
+      await page.locator('.member-card', { hasText: 'zeynep' + (dil === 'en' ? '2' : '') + '@sirket.test' }).locator('button').first().click();
+      await page.locator('[role=dialog] input[name=active]').uncheck();
+      await page.locator('[role=dialog] button[type=submit]').click();
+      const t = await page.waitForSelector('.toast', { timeout: 10000 }).then((x) => x.innerText(), () => '');
+      check(t.includes(ileti), `Kapatılan üyenin aynı adlı öteki üyeliği söylenir (${dil}) ${t}`);
+      if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + `/pilot-ayni-adli-${dil}.png` });
+    }
+    await page.goto(base + '/?lang=tr');
+    await page.waitForSelector('.sidebar', { timeout: 10000 });
+  }
+
   await stop(server);
   server = await startServer();
   await page.reload();

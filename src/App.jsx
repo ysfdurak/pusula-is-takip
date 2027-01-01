@@ -1291,7 +1291,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
         );
         setToast('Çalışma alanın hazır');
       } else if (i === 'member') {
-        await postAction({
+        const kayit = await postAction({
           action: 'member',
           id: workspaceId,
           originalEmail: member.email || '',
@@ -1302,7 +1302,11 @@ export function App({ demo = false, preview = false, ileti = '' }) {
           active: member.role === 'owner' || form.get('active') === 'on',
         });
         await refresh();
-        setToast('Ekip üyesi kaydedildi');
+        setToast(
+          kayit?.ayniAdli?.length
+            ? `Üyelik kapatıldı. Aynı adla açık başka üyelik var: ${kayit.ayniAdli.join(', ')}. O kapatılmadı; aynı kişiyse onu da kapat.`
+            : 'Ekip üyesi kaydedildi',
+        );
       } else if (i === 'group') {
         let e = {
           ...member,

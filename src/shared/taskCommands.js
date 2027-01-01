@@ -25,6 +25,15 @@ const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
 export const STATUS_LABELS = { todo: 'Yapılacak', doing: 'Devam ediyor', done: 'Tamamlandı', cancelled: 'İptal' };
 export const PRIORITY_LABELS = { low: 'Düşük', normal: 'Normal', high: 'Yüksek', urgent: 'Acil' };
 
+/**
+ * Ekip ya da projeyi kimliğiyle ya da adıyla bulur. Ad ortak anahtarla karşılaştırılır: büyük/küçük harf, boşluk ve Unicode
+ * yazımı (telefonda "ü" iki karakter gelebilir) farkı başka ad sayılmaz. Birebir aynı yazılan önce gelir; kalan birden çoksa seçilmez.
+ */
+const adlaBul = (liste, aranan) => {
+  const ayni = liste.filter((x) => adAnahtari(x.name) === adAnahtari(aranan));
+  return liste.find((x) => x.id === aranan) || ayni.find((x) => x.name === aranan) || (ayni.length === 1 ? ayni[0] : undefined);
+};
+
 const isOpen = (task) => !['done', 'cancelled'].includes(task.status);
 const dueTime = terminAni;
 
@@ -195,7 +204,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
       const snap = snapshot(actor, calismaAlani);
       let state = snap.state;
       if (ekip) {
-        const team = state.teams.find((x) => x.id === ekip || x.name === ekip);
+        const team = adlaBul(state.teams, ekip);
         if (!team) throw Error('Ekip bulunamadı: ' + ekip);
         state = { ...state, tasks: state.tasks.filter((task) => task.teamId === team.id || task.relatedTeamIds.includes(team.id)) };
       }
@@ -321,9 +330,9 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
         return { ...summarizeTask(onceki, snap.state, now()), tekrar: true, not: 'Bu iş az önce açılmıştı; yeni iş açılmadı.' };
       }
       if (!PRIORITIES.includes(oncelik)) throw Error('Öncelik şunlardan biri olmalı: ' + PRIORITIES.join(', '));
-      const ekipId = ekip ? snap.state.teams.find((t) => t.id === ekip || t.name === ekip)?.id : '';
+      const ekipId = ekip ? adlaBul(snap.state.teams, ekip)?.id : '';
       if (ekip && !ekipId) throw Error('Ekip bulunamadı: ' + ekip);
-      const projeId = proje ? snap.state.projects.find((p) => p.id === proje || p.name === proje)?.id : '';
+      const projeId = proje ? adlaBul(snap.state.projects, proje)?.id : '';
       if (proje && !projeId) throw Error('Proje bulunamadı: ' + proje);
       const assignees = normalizeAssignees(sorumlular, snap, actor);
       const id = newId();

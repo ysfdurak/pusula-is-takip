@@ -11,6 +11,8 @@
 - **Görünmeyen karakterle boş bırakma:** iş adı, termin gerekçesi, yorum ve süre açıklaması yalnız ekranda görünmeyen karakterlerle (sıfır genişlikli boşluk) doldurulamaz. Eski kayıtlar olduğu gibi kalır.
 - **%100 yalnız hepsi bitince:** 300 işten 299'u bitince Projeler ekranı ve MCP araçları %100 yazıyordu, artık %99.
 - **API:** gövdesi `null` olan geri bildirim isteği sunucu hatası yerine 400 alır.
+- **Aynı kişinin ikinci üyeliği söylenir:** bir üyelik kapatılınca aynı adla açık başka üyelik varsa adresi yazılır; kendiliğinden kapatılmaz.
+- **MCP'de ekip ve proje adı:** iş açarken ve ekip durumunda ad büyük/küçük harf, boşluk ya da Unicode yazımı farkıyla da bulunur. Aynı ada uyan birden çok proje varsa tahmin edilmez.
 
 ## 0.9.0 — 2026-12-26 — İşin içeriği ve doğrulama yetkiye bağlı
 
