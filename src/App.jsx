@@ -46,6 +46,7 @@ import {
 } from './demo/demoServer.js';
 import { FeedbackButton } from './components/FeedbackButton.jsx';
 import { applyConflictChoices, buildConflictReport } from './lib/conflicts.js';
+import { gorulenKayit, pencereTemeli } from './lib/pencereTemeli.js';
 import { applyDelta, makePatch } from './shared/statePatch.js';
 import { buildDashboardStats, dueTime } from './lib/dashboardStats.js';
 import { formatDateTime, fromDateTimeInput, isOtherTimeZone, newId, timeZoneName, toDateTimeInput, todayKey } from './lib/format.js';
@@ -481,7 +482,8 @@ export function App({ demo = false, preview = false, ileti = '' }) {
     for (let ad of r.olaylar || []) olc('olay', ad);
     return r;
   }
-  async function saveState(e, r = '') {
+  /** temel: kişinin değiştirmeden önce gördüğü hâl; pencereden kaydedilirken açılıştaki kayıttır (src/lib/pencereTemeli.js). */
+  async function saveState(e, r = '', temel = workspace) {
     let space;
     // Önceki kaydın başarı iletisi bu kayıt başarısız olursa hatanın yanında kalmamalı (M4)
     setToast('');
@@ -493,7 +495,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
         revision,
         since: revision,
         v: version,
-        patch: makePatch(workspace, e),
+        patch: makePatch(temel, e),
         reason: r,
       });
       if (space.stateDelta) {
@@ -504,7 +506,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
         throw err;
       }
       let nextWorkspace = await fetchWorkspace(workspaceId);
-      let conflictReport = buildConflictReport(workspace, e, nextWorkspace.state);
+      let conflictReport = buildConflictReport(temel, e, nextWorkspace.state);
       if (conflictReport.conflicts.length) {
         setRemoteChanged(true);
         setConflictError('');
@@ -514,7 +516,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
             reject: i,
           };
           setConflict({
-            base: workspace,
+            base: temel,
             proposed: e,
             latest: nextWorkspace,
             report: conflictReport,
@@ -626,6 +628,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
     let openedAt = new Date().toISOString();
     setModal({
       type: e,
+      gorulen: gorulenKayit(workspace, e, t.id),
       // Yeni işte Başlangıç kullanıcı değiştirene kadar termine uyar (autoStartFor)
       ...(e === 'task' && !t.plannedStart ? { autoStart: openedAt } : {}),
       item:
@@ -1240,6 +1243,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
     let form = new FormData(formElement);
     let r = (e) => String(form.get(e) || '');
     let { type: i, item: member } = modal;
+    let kaydet = (e, neden) => saveState(e, neden, pencereTemeli(workspace, modal.gorulen));
     try {
       if (i === 'minutes') {
         let created = member.items
@@ -1264,7 +1268,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
         if (!created.length) {
           throw Error('Açılacak en az bir aksiyon seç.');
         }
-        await saveState({ ...workspace, tasks: [...workspace.tasks, ...created] });
+        await kaydet({ ...workspace, tasks: [...workspace.tasks, ...created] });
         await refresh();
         navigate('tasks');
         setToast(created.length + ' aksiyon iş olarak açıldı');
@@ -1295,6 +1299,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
           action: 'member',
           id: workspaceId,
           originalEmail: member.email || '',
+          ...(member.email ? { gorulen: { name: member.name, department: member.department, role: member.role, active: !!member.active } } : {}),
           email: r('email'),
           name: r('name'),
           department: r('department'),
@@ -1317,7 +1322,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
         if (clash) {
           throw Error(`Bu adla bir ekip var: ${clash.name}. Başka bir ad seç.`);
         }
-        await saveState({
+        await kaydet({
           ...workspace,
           teams: workspace.teams.some((team) => team.id === e.id)
             ? workspace.teams.map((team) => (team.id === e.id ? e : team))
@@ -1326,7 +1331,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
         await refresh();
         setToast('Ekip tanımı kaydedildi');
       } else if (i === 'waiting') {
-        await saveState({
+        await kaydet({
           ...workspace,
           tasks: workspace.tasks.map((task) =>
             task.id === member.id
@@ -1344,7 +1349,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
         }
         setToast(member.waitingReason ? 'Bekleme nedeni kaydedildi' : 'Bekleme bilgisi kaldırıldı');
       } else if (i === 'template') {
-        await saveState({
+        await kaydet({
           ...workspace,
           templates: [
             ...workspace.templates,
@@ -1357,7 +1362,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
         });
         setToast('Şablon kaydedildi');
       } else if (i === 'workRules') {
-        await saveState({
+        await kaydet({
           ...workspace,
           workRules: {
             maxDurationDays: Number(r('maxDurationDays') || 0),
@@ -1369,7 +1374,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
       } else if (i === 'reschedule') {
         let foundTask = workspace.tasks.find((task) => task.id === member.id);
         let n = fromLocalDateTimeInput(r('dueAt'), member.dueAt, member.date);
-        await saveState(
+        await kaydet(
           {
             ...workspace,
             tasks: workspace.tasks.map((task) =>
@@ -1417,7 +1422,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
                   }
             : task,
         );
-        await saveState(
+        await kaydet(
           {
             ...workspace,
             tasks: n,
@@ -1487,7 +1492,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
           throw Error(`Termin, başlangıç tarihinden (${formatDateTime(a.plannedStart)}) önce olamaz. Başlangıcı “Diğer seçenekler”de değiştir.`);
         }
         let s = workspace.tasks.some((task) => task.id === a.id);
-        await saveState(
+        await kaydet(
           {
             ...workspace,
             tasks: s ? workspace.tasks.map((task) => (task.id === a.id ? a : task)) : [...workspace.tasks, a],
@@ -1501,7 +1506,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
         setToast(s ? 'İş güncellendi' : 'Yeni iş eklendi');
       } else if (i === 'people') {
         let foundTask = workspace.tasks.find((task) => task.id === member.id);
-        await saveState({
+        await kaydet({
           ...workspace,
           tasks: workspace.tasks.map((task) =>
             task.id === member.id
@@ -1518,7 +1523,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
         setToast('Sorumlular güncellendi');
       } else if (i === 'complete') {
         let foundTask = workspace.tasks.find((task) => task.id === member.id);
-        await saveState({
+        await kaydet({
           ...workspace,
           tasks: workspace.tasks.map((task) =>
             task.id === member.id
@@ -1579,7 +1584,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
                   resolved: form.get('resolved') === 'on',
                 };
         let s = workspace[e];
-        await saveState({
+        await kaydet({
           ...workspace,
           [e]: s.some((e) => e.id === a.id) ? s.map((e) => (e.id === a.id ? a : e)) : [...s, a],
         });

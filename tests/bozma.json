@@ -373,6 +373,20 @@
    "eski": "(!kayitli && !epostaMi(request.email))",
    "yeni": "!epostaMi(request.email)",
    "kural": "Adresi uzun kayıtlı üye düzenlenebilir"
+  },
+  {
+   "id": "pencere-temeli",
+   "dosya": "src/lib/pencereTemeli.js",
+   "eski": "if (!gorulen) return workspace;",
+   "yeni": "if (gorulen !== undefined) return workspace;",
+   "kural": "Pencere kaydı, açılırken görülen hâline göre karşılaştırılır"
+  },
+  {
+   "id": "uye-eski-form",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "if (yeni === gordugu) request[alan] = existingMember[alan];",
+   "yeni": "if (yeni === gordugu) request[alan] = request[alan];",
+   "kural": "Eski üye formu, dokunulmayan yetki ve etkinliği geri almaz"
   }
  ]
 }
