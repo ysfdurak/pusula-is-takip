@@ -630,6 +630,20 @@ export function createWorkspaceService({
           `Bu e-posta zaten ${existingMember.name} adlı üyeye ait. Bilgilerini değiştirmek için üyenin kartındaki Düzenle'yi kullan.`,
         );
       }
+      // Form açıldığındaki hâl (gorulen) gelirse: kişinin dokunmadığı alan güncel kalır, aynı alanı başkası değiştirdiyse sorulur.
+      // Üye kaydında sürüm denetimi yoktu: eski formda yalnız adı düzelten, kapatılan kişiyi yeniden açıyordu (2 Ocak 2027).
+      if (existingMember && request.gorulen && typeof request.gorulen === 'object') {
+        const deger = (alan, k) => (alan === 'active' ? !!k[alan] : String(k[alan] ?? '').trim());
+        let cakisan = '';
+        for (const [alan, ad] of [['name', 'Ad soyad'], ['department', 'Bölüm'], ['role', 'Yetki'], ['active', 'Aktif']]) {
+          const [gordugu, yeni, simdi] = [request.gorulen, request, existingMember].map((k) => deger(alan, k));
+          if (yeni === gordugu) request[alan] = existingMember[alan];
+          else if (simdi !== gordugu && simdi !== yeni) cakisan ||= ad;
+        }
+        if (cakisan) {
+          throw Error(`Bu üyeyi sen formu açtıktan sonra başkası değiştirdi: ${cakisan}. Hiçbir şey kaydedilmedi; pencereyi kapatıp yeniden aç.`);
+        }
+      }
       let memberRecord = {
         email: request.email,
         name: request.name,
