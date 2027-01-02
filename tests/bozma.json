@@ -389,6 +389,20 @@
    "kural": "Gönderilmeyen bildirim kuralı kayıtlı hâliyle kalır"
   },
   {
+   "id": "pencere-alanlari",
+   "dosya": "src/lib/pencereTemeli.js",
+   "eski": "simdiki && ALANLAR[tur] ?",
+   "yeni": "simdiki && ALANLAR[bolum] ?",
+   "kural": "Dokunulmayan alan karşılaştırmada sorulmaz"
+  },
+  {
+   "id": "dusen-is",
+   "dosya": "src/lib/pencereTemeli.js",
+   "eski": "!!ALANLAR[tur] && !workspace.tasks.some(",
+   "yeni": "!ALANLAR[tur] && !workspace.tasks.some(",
+   "kural": "Listeden düşen iş pencereden silinmez"
+  },
+  {
    "id": "uye-eski-form",
    "dosya": "src/shared/workspaceService.js",
    "eski": "if (yeni === gordugu) request[alan] = existingMember[alan];",
