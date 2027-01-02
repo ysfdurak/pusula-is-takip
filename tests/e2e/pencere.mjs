@@ -116,6 +116,32 @@ try {
     check(!bozuk.length, `${ad} penceresi: ikisinin yazdığı da kayıtlı ${bozuk.join(' | ')}`);
   }
 
+  // Sorumlular penceresi açıkken öteki başka bir alanı iki kez değiştirir: dokunulmayan alan sorulmaz
+  await ekran('isler', true);
+  await oteki((s) => { const x = s.tasks.find((y) => y.id === isId); x.phase = 'Depo'; x.assignees = []; x.kind = 'individual'; });
+  await basArada(page, '.task-quick-actions button', '.drawer-people', 0);
+  await page.locator('[role=dialog] form').first().waitFor();
+  await page.waitForTimeout(900);
+  await oteki((s) => { s.tasks.find((y) => y.id === isId).phase = 'Sevk'; });
+  await page.locator('[role=dialog] form button[type=submit]').click();
+  await page.waitForTimeout(1200);
+  const soruldu = await page.locator('.conflict-dialog').count();
+  check(!soruldu && (await kayit('tasks', isId)).phase === 'Sevk', 'Pencerenin yazmadığı alan sorulmaz, ötekinin son hâli kalır');
+
+  // İş, penceresi açılırken listeden düşer: kaydedildi denmez, kişiye söylenir
+  await oteki((s) => { const x = s.tasks.find((y) => y.id === isId); s.tasks.push({ ...structuredClone(x), id: 'dusen', title: 'Düşen iş', depends: [], waitingReason: 'information', waitingNote: 'Koli' }); });
+  await ekran('isler');
+  await page.locator('.waiting-chip').first().waitFor();
+  await oteki((s) => { s.tasks = s.tasks.filter((x) => x.id !== 'dusen'); });
+  await basArada(page, '', '.waiting-chip', 0);
+  await page.locator('[role=dialog] form').first().waitFor();
+  await page.waitForTimeout(300);
+  await yaz('textarea', 'Yarın gelecek');
+  await page.locator('[role=dialog] form button[type=submit]').click();
+  await page.waitForTimeout(900);
+  const dusen = page.locator('[role=dialog]');
+  check((await dusen.count()) === 1 && /artık listede bulunmuyor/.test(await dusen.innerText()) && (await dusen.locator('textarea').inputValue()) === 'Yarın gelecek', 'Listeden düşen iş kaydedildi sanılmaz, yazılan formda kalır');
+
   // Üye formu açıkken başkası üyeyi kapatır: yalnız adı düzelten kayıt onu yeniden açmaz; aynı alanda ileti çıkar, form durur
   await ekran('ekipler');
   const uyeKaydi = (o) => istek({ action: 'member', id, email: 'ali@sirket.test', originalEmail: 'ali@sirket.test', name: 'ali', department: '', role: 'editor', active: true, ...o });

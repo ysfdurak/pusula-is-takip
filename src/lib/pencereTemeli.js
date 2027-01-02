@@ -8,17 +8,31 @@ const BOLUM = {
   group: 'teams', project: 'projects', decision: 'decisions', blocker: 'blockers',
 };
 
+// Kaydın tamamını değil yalnız bu alanları yazan pencereler. Ötekiler güncel kayıttan gider, temelde de güncel kalır: eski hâlleri
+// temele girerse kişinin hiç dokunmadığı alan "sen değiştirdin" diye sorulurdu.
+const ALANLAR = {
+  waiting: ['waitingReason', 'waitingNote'],
+  people: ['assignees'],
+  reschedule: ['dueAt', 'date'],
+  complete: ['status', 'checklist', 'verified', 'waitingReason', 'waitingNote'],
+};
+
+/** Pencere açıkken iş ekrandaki listeden düştü: yazılacak kayıt yok. Kaydedilirse fark "işi sil" olarak giderdi. */
+export const isDustu = (workspace, tur, kimlik) => !!ALANLAR[tur] && !workspace.tasks.some((x) => x.id === kimlik);
+
 /** Pencere açılırken ekrandaki kayıt; yeni kayıtta ya da kaydı olmayan pencerede null. */
 export function gorulenKayit(workspace, tur, kimlik) {
   const bolum = BOLUM[tur];
   const kayit = bolum && kimlik && workspace[bolum].find((x) => x.id === kimlik);
-  return kayit ? { bolum, kayit: structuredClone(kayit) } : null;
+  return kayit ? { tur, bolum, kayit: structuredClone(kayit) } : null;
 }
 
-/** Kaydın karşılaştırılacağı temel: güncel alan, yalnız penceredeki kayıt görüldüğü hâliyle. */
+/** Kaydın karşılaştırılacağı temel: güncel alan, yalnız pencerenin yazdığı görüldüğü hâliyle. */
 export function pencereTemeli(workspace, gorulen) {
   if (!gorulen) return workspace;
-  const { bolum, kayit } = gorulen;
+  const { tur, bolum, kayit: acilistaki } = gorulen;
   const liste = workspace[bolum];
-  return { ...workspace, [bolum]: liste.some((x) => x.id === kayit.id) ? liste.map((x) => (x.id === kayit.id ? kayit : x)) : [...liste, kayit] };
+  const simdiki = liste.find((x) => x.id === acilistaki.id);
+  const kayit = simdiki && ALANLAR[tur] ? { ...simdiki, ...Object.fromEntries(ALANLAR[tur].map((a) => [a, acilistaki[a]])) } : acilistaki;
+  return { ...workspace, [bolum]: simdiki ? liste.map((x) => (x.id === kayit.id ? kayit : x)) : [...liste, kayit] };
 }

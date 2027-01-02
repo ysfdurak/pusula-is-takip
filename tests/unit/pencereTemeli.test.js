@@ -1,7 +1,7 @@
 // Pencere, açılırken gördüğü kayda göre kaydeder: ötekinin yazdığı uyarısız silinmez (2 Ocak 2027).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gorulenKayit, pencereTemeli } from '../../src/lib/pencereTemeli.js';
+import { gorulenKayit, isDustu, pencereTemeli } from '../../src/lib/pencereTemeli.js';
 import { buildConflictReport } from '../../src/lib/conflicts.js';
 import { applyPatch, makePatch } from '../../src/shared/statePatch.js';
 import { createWorkspaceService } from '../../src/shared/workspaceService.js';
@@ -80,4 +80,23 @@ test('eski üye formu: dokunulmayan yetki ve etkinlik geri alınmaz, aynı alan 
   assert.deepEqual(ali(), ['Ali Kaya', 'viewer', 0]);
   uye({ name: 'Ali', role: 'editor' }); // formun gördüğünü göndermeyen eski sekme ve API eskisi gibi
   assert.deepEqual(ali(), ['Ali', 'editor', 1]);
+});
+
+test('yalnız kendi alanını yazan pencere: dokunulmayan alan sorulmaz, kendi alanı sorulur; düşen iş silme isteği olmaz', () => {
+  const is = { id: 'a', title: 'İş', phase: '', status: 'todo', assignees: ['ali'], dueAt: '', date: '', checklist: [], verified: false, waitingReason: '', waitingNote: '' };
+  const alan = (o) => ({ ...BOS, tasks: [{ ...is, ...o }] });
+  const yazilan = { people: { assignees: ['ayse'] }, waiting: { waitingReason: 'information', waitingNote: 'not' }, reschedule: { dueAt: '2027-01-05T09:00:00.000Z', date: '2027-01-05' }, complete: { status: 'done' } };
+  const onun = { people: { assignees: ['veli'] }, waiting: { waitingReason: 'resource' }, reschedule: { dueAt: '2027-01-09T09:00:00.000Z' }, complete: { status: 'cancelled' } };
+  for (const tur of Object.keys(yazilan)) {
+    const gorulen = gorulenKayit(alan({}), tur, 'a');
+    const kur = (cizilen) => [pencereTemeli(cizilen, gorulen), { ...cizilen, tasks: cizilen.tasks.map((t) => ({ ...t, ...yazilan[tur] })) }];
+    // Öteki, pencere açıkken başka alanı iki kez değiştirdi; ilki ekrana geldi
+    const y = kaydet(alan({ phase: 'Sevk' }), ...kur(alan({ phase: 'Depo' })));
+    assert.deepEqual([y.sorulan, y.state.tasks[0]], [[], { ...is, phase: 'Sevk', ...yazilan[tur] }], tur);
+    // Pencerenin kendi alanı: ekrana gelmiş olsa da sorulur
+    assert.ok(kaydet(alan(onun[tur]), ...kur(alan(onun[tur]))).sorulan.length, tur);
+    assert.equal(isDustu(BOS, tur, 'a'), true);
+    assert.equal(isDustu(alan({}), tur, 'a'), false);
+  }
+  for (const tur of ['task', 'group', 'minutes', 'workspace']) assert.equal(isDustu(BOS, tur, undefined), false);
 });

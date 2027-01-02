@@ -46,7 +46,7 @@ import {
 } from './demo/demoServer.js';
 import { FeedbackButton } from './components/FeedbackButton.jsx';
 import { applyConflictChoices, buildConflictReport } from './lib/conflicts.js';
-import { gorulenKayit, pencereTemeli } from './lib/pencereTemeli.js';
+import { gorulenKayit, isDustu, pencereTemeli } from './lib/pencereTemeli.js';
 import { applyDelta, makePatch } from './shared/statePatch.js';
 import { buildDashboardStats, dueTime } from './lib/dashboardStats.js';
 import { formatDateTime, fromDateTimeInput, isOtherTimeZone, newId, timeZoneName, toDateTimeInput, todayKey } from './lib/format.js';
@@ -1245,6 +1245,9 @@ export function App({ demo = false, preview = false, ileti = '' }) {
     let { type: i, item: member } = modal;
     let kaydet = (e, neden) => saveState(e, neden, pencereTemeli(workspace, modal.gorulen));
     try {
+      if (isDustu(workspace, i, member?.id)) {
+        throw Error('Bu iş artık listede bulunmuyor. İşleri yenileyebilirsin.');
+      }
       if (i === 'minutes') {
         let created = member.items
           .map((item, k) => ({ item, k }))
