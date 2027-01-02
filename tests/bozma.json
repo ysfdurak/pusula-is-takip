@@ -382,6 +382,13 @@
    "kural": "Pencere kaydı, açılırken görülen hâline göre karşılaştırılır"
   },
   {
+   "id": "bildirim-kurali-eski-sekme",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "{ ...demoData.policies[request.id], ...request.policy }",
+   "yeni": "{ ...request.policy }",
+   "kural": "Gönderilmeyen bildirim kuralı kayıtlı hâliyle kalır"
+  },
+  {
    "id": "uye-eski-form",
    "dosya": "src/shared/workspaceService.js",
    "eski": "if (yeni === gordugu) request[alan] = existingMember[alan];",

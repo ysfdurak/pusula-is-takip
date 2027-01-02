@@ -1607,9 +1607,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
       await postAction({
         action: 'preferences',
         id: workspaceId,
-        mailEnabled: e === 'mailEnabled' ? checked : !!currentMember?.mail_enabled,
-        notifySelf: e === 'notifySelf' ? checked : !!currentMember?.notify_self,
-        digest: e === 'digest' ? checked : currentMember?.digest_enabled !== 0,
+        [e]: checked,
       });
       await refresh();
       setToast('Tercihin kaydedildi');
@@ -1622,16 +1620,12 @@ export function App({ demo = false, preview = false, ileti = '' }) {
   async function savePolicy(e, checked) {
     setBusy(true);
     try {
-      let n = {
-        ...notifyPolicy,
-        [e]: checked,
-      };
       await postAction({
         action: 'policy',
         id: workspaceId,
-        policy: n,
+        policy: { [e]: checked },
       });
-      setNotifyPolicy(n);
+      await refresh();
       setToast('Bildirim kuralı kaydedildi');
     } catch (err) {
       setError(err.message);

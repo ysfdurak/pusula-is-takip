@@ -589,10 +589,9 @@ export function createWorkspaceService({
       });
     }
     if (request.action === 'preferences') {
-      membership.mail_enabled = +!!request.mailEnabled;
-      membership.notify_self = +!!request.notifySelf;
-      if (typeof request.digest === 'boolean') {
-        membership.digest_enabled = +request.digest;
+      // Yalnız gönderilen tercih değişir: eski sekme ötekinde değiştirileni geri almasın (2 Ocak 2027)
+      for (const [alan, sutun] of [['mailEnabled', 'mail_enabled'], ['notifySelf', 'notify_self'], ['digest', 'digest_enabled']]) {
+        if (typeof request[alan] === 'boolean') membership[sutun] = +request[alan];
       }
       return done({
         ok: true,
@@ -602,10 +601,10 @@ export function createWorkspaceService({
       if (membership.role !== 'owner') {
         throw Error('Bu ayarı yalnızca alan yöneticisi değiştirebilir.');
       }
-      // Yalnızca tanımlı kurallar, açık/kapalı olarak saklanır
-      demoData.policies[request.id] = Object.fromEntries(
-        Object.keys(DEFAULT_NOTIFY_POLICY).map((key) => [key, request.policy?.[key] !== false]),
-      );
+      // Yalnızca tanımlı kurallar, açık/kapalı olarak saklanır. Gönderilmeyen kural kayıtlı hâliyle kalır: eski sekme
+      // ötekinin kapattığı kuralı geri açıyordu (2 Ocak 2027).
+      const kural = { ...demoData.policies[request.id], ...request.policy };
+      demoData.policies[request.id] = Object.fromEntries(Object.keys(DEFAULT_NOTIFY_POLICY).map((key) => [key, kural[key] !== false]));
       return done({
         ok: true,
       });
