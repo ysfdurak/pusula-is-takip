@@ -15,8 +15,8 @@ import { terminAni } from './termin.js';
 import { completionIssues, taskObstacles } from './taskRules.js';
 import { agendaFor } from './digest.js';
 import { buildDashboardStats } from './dashboardStats.js';
-import { workloadPeople } from './workspaceModel.js';
-import { projectSummaries } from './projectStats.js';
+import { gorunen, workloadPeople } from './workspaceModel.js';
+import { projectSummaries, wholePercent } from './projectStats.js';
 import { adAnahtari, adBul } from './ortak-metin.js';
 import { gunSonu, kurulumGunu } from './saat-dilimi.js';
 
@@ -24,6 +24,15 @@ const STATUSES = ['todo', 'doing', 'done', 'cancelled'];
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
 export const STATUS_LABELS = { todo: 'Yapılacak', doing: 'Devam ediyor', done: 'Tamamlandı', cancelled: 'İptal' };
 export const PRIORITY_LABELS = { low: 'Düşük', normal: 'Normal', high: 'Yüksek', urgent: 'Acil' };
+
+/**
+ * Ekip ya da projeyi kimliğiyle ya da adıyla bulur. Ad ortak anahtarla karşılaştırılır: büyük/küçük harf, boşluk ve Unicode
+ * yazımı (telefonda "ü" iki karakter gelebilir) farkı başka ad sayılmaz. Birebir aynı yazılan önce gelir; kalan birden çoksa seçilmez.
+ */
+const adlaBul = (liste, aranan) => {
+  const ayni = liste.filter((x) => adAnahtari(x.name) === adAnahtari(aranan));
+  return liste.find((x) => x.id === aranan) || ayni.find((x) => x.name === aranan) || (ayni.length === 1 ? ayni[0] : undefined);
+};
 
 const isOpen = (task) => !['done', 'cancelled'].includes(task.status);
 const dueTime = terminAni;
@@ -158,11 +167,12 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
         const yakin = adBul(value, list.map((x) => x.name)), adlar = list.map((x) => x.name);
         // Yalnız harfi farklı yazılan ad ("siparis" → "Sipariş") da öneri olur: süzgeç adı birebir arar
         const oneriler = yakin.indeks >= 0 ? [adlar[yakin.indeks]] : yakin.oneriler;
-        throw Error(bulunamadi + value + ' · ' + (oneriler.length ? 'Bunu mu demek istediniz: ' + oneriler.join(', ') : 'Seçenekler: ' + adlar.join(', ')));
+        // Her parça kendi satırında: İngilizcede satır satır çevrilir, yazılan ad olduğu gibi kalır.
+        throw Error(bulunamadi + value + '\n' + (oneriler.length ? 'Bunu mu demek istediniz: ' + oneriler.join(', ') : 'Seçenekler: ' + adlar.join(', ')));
       };
       if (ekip) tanidik(snap.state.teams, ekip, 'Ekip bulunamadı: ');
       if (proje) tanidik(snap.state.projects, proje, 'Proje bulunamadı: ');
-      if (who && !snap.members.some((m) => m.email === who)) throw Error('Kişi bu çalışma alanında üye değil: ' + sorumlu + ' · ' + 'Kendin için "ben" yaz.');
+      if (who && !snap.members.some((m) => m.email === who)) throw Error('Kişi bu çalışma alanında üye değil: ' + sorumlu + '\n' + 'Kendin için "ben" yaz.');
       const ad = katla;
       let tasks = snap.state.tasks.filter((task) => {
         if (durum === 'acik' ? !isOpen(task) : durum && task.status !== durum) return false;
@@ -195,7 +205,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
       const snap = snapshot(actor, calismaAlani);
       let state = snap.state;
       if (ekip) {
-        const team = state.teams.find((x) => x.id === ekip || x.name === ekip);
+        const team = adlaBul(state.teams, ekip);
         if (!team) throw Error('Ekip bulunamadı: ' + ekip);
         state = { ...state, tasks: state.tasks.filter((task) => task.teamId === team.id || task.relatedTeamIds.includes(team.id)) };
       }
@@ -203,7 +213,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
       const people = workloadPeople(snap.state, actor, snap.role);
       const stats = buildDashboardStats(state, snap.members, snap.times, t, 7, snap.state.tasks, people);
       const top = (tasks) => tasks.slice(0, 10).map((task) => summarizeTask(task, snap.state, t));
-      const rate = (part, all) => (all.length ? Math.round((part.length / all.length) * 100) : null);
+      const rate = (part, all) => (all.length ? wholePercent(part.length, all.length) : null);
       return {
         acik: stats.open.length,
         geciken: top(stats.late),
@@ -309,7 +319,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
     /** `ekip` ve `proje` adı ya da kimliği olabilir. */
     createTask(actor, { calismaAlani, baslik, aciklama = '', ekip = '', sorumlular = [], termin = '', oncelik = 'normal', proje = '', tekrarAnahtari = '', yineDeAc = false }) {
       const snap = snapshot(actor, calismaAlani);
-      if (!String(baslik || '').trim()) throw Error('İşin adını yaz.');
+      if (!gorunen(String(baslik || ''))) throw Error('İşin adını yaz.');
       // Çift kayıt koruması (MCP turu, 19 Aralık 2026): bağlantı kopunca model isteği yeniden gönderebilir.
       // 1) Tekrar anahtarı aynıysa mevcut iş döner. 2) Anahtar yoksa da aynı kişinin aynı başlıkla son 10 dakikada
       // açtığı iş döner (modelin işbirliğine dayanmaz); kullanıcı gerçekten ikinci işi isterse yineDeAc.
@@ -321,9 +331,9 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
         return { ...summarizeTask(onceki, snap.state, now()), tekrar: true, not: 'Bu iş az önce açılmıştı; yeni iş açılmadı.' };
       }
       if (!PRIORITIES.includes(oncelik)) throw Error('Öncelik şunlardan biri olmalı: ' + PRIORITIES.join(', '));
-      const ekipId = ekip ? snap.state.teams.find((t) => t.id === ekip || t.name === ekip)?.id : '';
+      const ekipId = ekip ? adlaBul(snap.state.teams, ekip)?.id : '';
       if (ekip && !ekipId) throw Error('Ekip bulunamadı: ' + ekip);
-      const projeId = proje ? snap.state.projects.find((p) => p.id === proje || p.name === proje)?.id : '';
+      const projeId = proje ? adlaBul(snap.state.projects, proje)?.id : '';
       if (proje && !projeId) throw Error('Proje bulunamadı: ' + proje);
       const assignees = normalizeAssignees(sorumlular, snap, actor);
       const id = newId();
@@ -355,7 +365,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
       return mutateTask(actor, calismaAlani, isId, (task, state) => {
         if (durum === 'done') {
           const issues = completionIssues(task, state);
-          if (issues.length) throw Error('Bu iş henüz tamamlanamaz: ' + issues.join(' '));
+          if (issues.length) throw Error(['Bu iş henüz tamamlanamaz:', ...issues].join('\n'));
         }
         task.status = durum;
         return task;
@@ -372,7 +382,7 @@ export function createTaskCommands(service, { newId, now = () => Date.now() }) {
 
     /** Termin değişikliği: gerekçe zorunlu, ilk termin ve revizyon sayısı korunur (stampTaskMetadata). */
     changeDue(actor, { calismaAlani, isId, termin, gerekce }) {
-      if (!String(gerekce || '').trim()) throw Error('Termin değişikliği için kısa bir gerekçe yazın.');
+      if (!gorunen(String(gerekce || ''))) throw Error('Termin değişikliği için kısa bir gerekçe yazın.');
       const dueAt = dueFromDay(termin, now());
       return mutateTask(
         actor,

@@ -129,6 +129,7 @@ test('geri bildirim: puan ve metin kuralları; e-posta yalnızca izinle; herkes 
   const ayse = await s.login(AYSE);
   const admin = await s.login(ADMIN);
   assert.equal((await s.post(ayse, '/api/feedback', {})).status, 400);
+  for (const govde of [null, 5, 'x', []]) assert.equal((await s.post(ayse, '/api/feedback', govde)).status, 400, 'gövde: ' + JSON.stringify(govde));
   assert.equal((await s.post(ayse, '/api/feedback', { rating: 9 })).status, 400);
   assert.equal((await s.post(ayse, '/api/feedback', { rating: 4, message: 'Kanban çok iyi', screen: 'tasks' })).status, 200);
   assert.equal((await s.post(ayse, '/api/feedback', { message: 'Mobilde menü zor', contact: true })).status, 200);

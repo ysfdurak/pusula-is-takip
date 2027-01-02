@@ -273,3 +273,40 @@ test('MCP turu: aynı tekrar anahtarı pencere dışında ve farklı başlıkla 
   assert.equal(b.id, a.id);
   assert.equal(b.tekrar, true);
 });
+
+test('ekip ve proje adı harf, boşluk ve Unicode yazımı farkıyla da bulunur', () => {
+  const { service, commands, id } = setup();
+  const snap = service.get(ADMIN, id);
+  const ekle = (x, liste) => [...liste, x];
+  const proje = (pid, name) => ({ id: pid, name, goal: '', scope: '', excluded: '', date: '' });
+  const next = structuredClone(snap.state);
+  next.teams = ekle({ id: 'e1', name: 'Sevkiyat Ürün', members: [], leads: [] }, next.teams);
+  next.projects = ekle(proje('p1', 'Ölçüm Çalışması'), next.projects);
+  next.projects = ekle(proje('p2', 'ölçüm  çalışması 2'), next.projects);
+  service.post(ADMIN, { action: 'save', id, revision: snap.revision, state: next, reason: '' });
+  const ayrik = (s) => s.normalize('NFD');
+  const is = commands.createTask(ADMIN, { baslik: 'Raf etiketi', ekip: ayrik('Sevkiyat Ürün'), proje: ' ÖLÇÜM çalışması' });
+  const t = service.get(ADMIN, id).state.tasks.find((x) => x.id === is.id);
+  assert.deepEqual([t.teamId, t.project], ['e1', 'p1']);
+  assert.equal(commands.teamStatus(ADMIN, { ekip: ayrik('sevkiyat ürün') }).acik, 1);
+  // Aynı anahtarlı iki projede tahmin edilmez; birebir yazılan bulunur.
+  const s2 = service.get(ADMIN, id);
+  const n2 = structuredClone(s2.state);
+  n2.projects = ekle(proje('p3', 'ÖLÇÜM ÇALIŞMASI'), n2.projects);
+  service.post(ADMIN, { action: 'save', id, revision: s2.revision, state: n2, reason: '' });
+  assert.throws(() => commands.createTask(ADMIN, { baslik: 'İkinci iş', proje: 'ölçüm çalışması' }), /Proje bulunamadı/);
+  assert.ok(commands.createTask(ADMIN, { baslik: 'Üçüncü iş', proje: 'ÖLÇÜM ÇALIŞMASI' }).id);
+});
+
+test('üyelik kapatılınca aynı adlı ikinci açık üyelik söylenir, kapatılmaz', () => {
+  const { service, data, id } = setup();
+  const uye = (email, name, active = true, originalEmail = '') => service.post(ADMIN, { action: 'member', id, email, name, department: '', role: 'editor', active, originalEmail });
+  uye('ali@x.test', 'Ali Ünal');
+  uye('ali.unal@firma.test', 'ALİ  ÜNAL'.normalize('NFD'));
+  uye('eski@x.test', 'Ali Ünal');
+  uye('eski@x.test', 'Ali Ünal', false, 'eski@x.test');
+  assert.deepEqual(uye('ali@x.test', 'Ali Ünal', false, 'ali@x.test'), { ok: true, ayniAdli: ['ali.unal@firma.test'] });
+  assert.equal(data.members[id].find((m) => m.email === 'ali.unal@firma.test').active, 1);
+  assert.deepEqual(uye('ali@x.test', 'Ali Ünal', false, 'ali@x.test'), { ok: true }, 'zaten kapalıysa yeniden söylenmez');
+  assert.deepEqual(uye(ECE, ECE, false, ECE), { ok: true });
+});

@@ -12,9 +12,9 @@ test('sözlükte boş karşılık yok', () => {
   for (const [k, v] of Object.entries(EN)) assert.ok(typeof v === 'string' && v.length > 0, k);
 });
 
-test('kalıplı çeviri: değer yerleşir, bilinen değer de çevrilir', () => {
+test('kalıplı çeviri: değer yerleşir', () => {
   assert.equal(translateText(EN, 'İş atandı: Raf sayımı'), 'Task assigned: Raf sayımı');
-  assert.equal(translateText(EN, 'Demo alanın hazır · Pusula'), 'Your demo workspace is ready · Pusula');
+  assert.equal(translateHtml('en', '<title>Demo alanın hazır · Pusula</title>'), '<title>Your demo workspace is ready · Pusula</title>');
   assert.equal(translateText(EN, 'Sözlükte olmayan metin'), 'Sözlükte olmayan metin');
 });
 
@@ -55,7 +55,7 @@ test('İngilizcede sayı 1 ise çoğul isim tekile döner', async () => {
 
 // Çok gözlü tarama M25 (15 Aralık 2026): Ayarlar'daki Arşiv bölümü ve Arşiv ekranı İngilizcede Türkçe kalmıştı;
 // sözlükte karşılığı olmayan Türkçe arayüz metni derlemede sessizce Türkçe kalır.
-test('arayüzdeki Türkçe harfli her metnin İngilizce karşılığı var', async () => {
+test('arayüzdeki her Türkçe metnin İngilizce karşılığı var (Türkçe harf taşımayan da)', async () => {
   const { readdirSync } = await import('node:fs');
   const { join, relative } = await import('node:path');
   const { candidates, isNatural, TR } = await import('../../ceviri/ortak.js');
@@ -69,11 +69,18 @@ test('arayüzdeki Türkçe harfli her metnin İngilizce karşılığı var', asy
     else if (/\.(js|jsx)$/.test(e.name) && e.name !== 'i18n.js' && !e.name.startsWith('ortak-')) files.push(p); // ortak-*: iki dili kendi taşır
   });
   walk(join(root, 'src'));
+  // "Devret", "Toplam tutar" gibi metinde Türkçe harf yok: sözlüğün Türkçe yanında geçip İngilizce yanında geçmeyen sözcükle tanınır
+  // (İvme'de denetim böyle metinleri atlayıp "eksik yok" diyordu, 1 Ocak 2027). Küçük harfli tek sözcük kod sayılır.
+  const sozcuk = (s) => s.toLocaleLowerCase('tr').match(/[a-zçğıöşü]{3,}/g) || [];
+  const ing = new Set(Object.values(EN).flatMap((v) => String(v).toLowerCase().match(/[a-z]{3,}/g) || []));
+  const turkce = new Set(Object.keys(EN).flatMap(sozcuk).filter((k) => !ing.has(k)));
+  const turkceMi = (s) => TR.test(s) || ((/\s/.test(s.trim()) || /^[A-Z]/.test(s.trim())) && sozcuk(s).some((k) => turkce.has(k)));
+  for (const [s, beklenen] of [['Sorumlu', true], ['Yeni proje', true], ['flex items-center', false], ['proje', false], ['Team board', false]]) assert.equal(turkceMi(s), beklenen, s);
   const missing = [];
   for (const f of files) {
     for (const it of candidates(readFileSync(f, 'utf8'))) {
       const probe = it.kind === 'tpl' ? it.key.replace(/\{\d+\}/g, ' ') : it.key;
-      if (EN[it.key] === undefined && isNatural(probe) && TR.test(it.key) && !keep.has(it.key)) missing.push(`${relative(root, f)}: ${it.key}`);
+      if (EN[it.key] === undefined && isNatural(probe) && turkceMi(probe) && !keep.has(it.key)) missing.push(`${relative(root, f)}: ${it.key}`);
     }
   }
   assert.deepEqual(missing, []);

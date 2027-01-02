@@ -108,6 +108,68 @@ try {
     check((await page.locator('.sync-notice').count()) === 0, 'Yenilenince sekme güncel hesapla açılır');
   }
 
+  // Aynı kişinin ikinci e-postalı üyeliği (1 Ocak 2027): biri kapatılınca öteki söylenir, kapatılmaz (iki dilde)
+  {
+    const uye = (email, name) => page.evaluate(async ([e, n]) => {
+      const id = (await (await fetch('/api/workspace')).json()).workspaces[0].id;
+      await fetch('/api/workspace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'member', id, email: e, name: n, department: '', role: 'editor', active: true, originalEmail: '' }) });
+    }, [email, name]);
+    await uye('zeynep@sirket.test', 'Zeynep Ak');
+    await uye('zeynep.ak@sirket.test', 'zeynep ak');
+    for (const [dil, ekip, ileti] of [['tr', 'Ekip', 'Aynı adla açık başka üyelik var: zeynep.ak@sirket.test'], ['en', 'Team', 'Another active membership has the same name: zeynep.ak@sirket.test']]) {
+      await uye('zeynep' + (dil === 'en' ? '2' : '') + '@sirket.test', 'Zeynep Ak');
+      await page.goto(base + '/?lang=' + dil);
+      await page.locator('.sidebar nav button', { hasText: ekip }).last().click();
+      await page.locator('.member-card', { hasText: 'zeynep' + (dil === 'en' ? '2' : '') + '@sirket.test' }).locator('button').first().click();
+      await page.locator('[role=dialog] input[name=active]').uncheck();
+      await page.locator('[role=dialog] button[type=submit]').click();
+      const t = await page.waitForSelector('.toast', { timeout: 10000 }).then((x) => x.innerText(), () => '');
+      check(t.includes(ileti), `Kapatılan üyenin aynı adlı öteki üyeliği söylenir (${dil}) ${t}`);
+      if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + `/pilot-ayni-adli-${dil}.png` });
+    }
+    // Sunucunun parçayla kurduğu ileti web'de de çevrilir, yazılan ad olduğu gibi kalır
+    await page.route('**/api/workspace', (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 400, json: { error: 'Ekip bulunamadı: Tamamlandı' } }) : r.continue()));
+    await page.locator('.member-card', { hasText: 'zeynep.ak@sirket.test' }).locator('button').first().click();
+    await page.locator('[role=dialog] button[type=submit]').click();
+    const ceviri = await page.waitForSelector('[role=dialog] >> text=Team not found: Tamamlandı', { timeout: 10000 }).then(() => true, () => false);
+    check(ceviri, 'Parçayla kurulan sunucu iletisi İngilizce ekranda çevrilir');
+    await page.unroute('**/api/workspace');
+    // Bildirimdeki yorum metni kişinin yazdığıdır, çevrilmez; bildirimin kendi sözü çevrilir
+    await page.evaluate(async () => {
+      const id = (await (await fetch('/api/workspace')).json()).workspaces[0].id;
+      const is = (await (await fetch('/api/workspace?id=' + id)).json()).state.tasks.find((t) => t.title === 'Rampa 3 kontrolü');
+      for (const body of ['Engel: kapı bozuk', 'Tamamlandı']) await fetch('/api/workspace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'comment', id, task: is.id, body, requestId: crypto.randomUUID() }) });
+    });
+    await page.goto(base + '/?lang=en#/bildirimler');
+    await page.reload();
+    await page.locator('.work-tabs button').last().click();
+    if (!(await page.locator('.notice-groups').count())) await page.locator('.notice-view-toggle button').click();
+    await page.locator('.notice-group', { hasText: 'Rampa 3 kontrolü' }).locator('summary').click();
+    const govde = await page.locator('.notice-group article p').allInnerTexts();
+    check(govde.includes('Engel: kapı bozuk') && govde.includes('Tamamlandı'), `Bildirimdeki yorum çevrilmez: ${govde.join(' | ')}`);
+    const adlar = await page.locator('.notice-group article strong').allInnerTexts();
+    check(adlar.includes('New comment: Rampa 3 kontrolü'), `Bildirim başlığı çevrilir: ${adlar.join(' | ')}`);
+    // İşin adı da kişinin yazdığıdır: "Engel: vana" ve sözlükte olan "Yapılacak" başlıkta olduğu gibi kalır
+    await page.evaluate(async () => {
+      const id = (await (await fetch('/api/workspace')).json()).workspaces[0].id;
+      const oku = async () => (await (await fetch('/api/workspace?id=' + id)).json());
+      const yaz = (g) => fetch('/api/workspace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...g }) });
+      for (const title of ['Engel: vana', 'Yapılacak']) {
+        const d = await oku(), eski = d.state.tasks.find((t) => t.title === 'Rampa 3 kontrolü'), no = crypto.randomUUID();
+        await yaz({ action: 'save', revision: d.revision, state: { ...d.state, tasks: [...d.state.tasks, { ...eski, id: no, title }] }, reason: '' });
+        await yaz({ action: 'comment', task: no, body: 'Bakıldı', requestId: crypto.randomUUID() });
+      }
+    });
+    await page.reload();
+    await page.locator('.work-tabs button').last().click();
+    const gruplar = page.locator('.notice-group');
+    for (let i = 0; i < (await gruplar.count()); i++) await gruplar.nth(i).locator('summary').click();
+    const isAdlari = await page.locator('.notice-group article strong').allInnerTexts();
+    check(isAdlari.includes('New comment: Engel: vana') && isAdlari.includes('New comment: Yapılacak'), `Bildirim başlığındaki iş adı çevrilmez: ${isAdlari.join(' | ')}`);
+    await page.goto(base + '/?lang=tr');
+    await page.waitForSelector('.sidebar', { timeout: 10000 });
+  }
+
   await stop(server);
   server = await startServer();
   await page.reload();

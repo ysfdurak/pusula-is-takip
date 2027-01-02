@@ -1298,7 +1298,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
         );
         setToast('Çalışma alanın hazır');
       } else if (i === 'member') {
-        await postAction({
+        const kayit = await postAction({
           action: 'member',
           id: workspaceId,
           originalEmail: member.email || '',
@@ -1310,7 +1310,11 @@ export function App({ demo = false, preview = false, ileti = '' }) {
           active: member.role === 'owner' || form.get('active') === 'on',
         });
         await refresh();
-        setToast('Ekip üyesi kaydedildi');
+        setToast(
+          kayit?.ayniAdli?.length
+            ? `Üyelik kapatıldı. Aynı adla açık başka üyelik var: ${kayit.ayniAdli.join(', ')}. O kapatılmadı; aynı kişiyse onu da kapat.`
+            : 'Ekip üyesi kaydedildi',
+        );
       } else if (i === 'group') {
         let e = {
           ...member,
@@ -1606,9 +1610,7 @@ export function App({ demo = false, preview = false, ileti = '' }) {
       await postAction({
         action: 'preferences',
         id: workspaceId,
-        mailEnabled: e === 'mailEnabled' ? checked : !!currentMember?.mail_enabled,
-        notifySelf: e === 'notifySelf' ? checked : !!currentMember?.notify_self,
-        digest: e === 'digest' ? checked : currentMember?.digest_enabled !== 0,
+        [e]: checked,
       });
       await refresh();
       setToast('Tercihin kaydedildi');
@@ -1621,16 +1623,12 @@ export function App({ demo = false, preview = false, ileti = '' }) {
   async function savePolicy(e, checked) {
     setBusy(true);
     try {
-      let n = {
-        ...notifyPolicy,
-        [e]: checked,
-      };
       await postAction({
         action: 'policy',
         id: workspaceId,
-        policy: n,
+        policy: { [e]: checked },
       });
-      setNotifyPolicy(n);
+      await refresh();
       setToast('Bildirim kuralı kaydedildi');
     } catch (err) {
       setError(err.message);

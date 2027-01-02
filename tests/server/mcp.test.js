@@ -174,6 +174,16 @@ test('dil: "en" ile iletiler, özet ve hata İngilizce; kimlik ve durum kodları
   const noReason = await admin.callTool({ name: 'termin_degistir', arguments: { isId: created.id, termin: `${FUTURE_YEAR}-01-12`, gerekce: ' ', dil: 'en' } });
   assert.equal(noReason.isError, true);
   assert.doesNotMatch(noReason.content[0].text, /[çğışöüÇĞİŞÖÜ]/);
+  // Koddaki parçayla kurulan iletiler (1 Ocak 2027): söz çevrilir, yazılan ad olduğu gibi kalır
+  const hata = async (name, args) => { const y = await admin.callTool({ name, arguments: { ...args, dil: 'en' } }); assert.equal(y.isError, true); return y.content[0].text; };
+  assert.match(await hata('isleri_listele', { ekip: 'Onaylandı' }), /^Team not found: Onaylandı\n(Options|Did you mean): /);
+  assert.match(await hata('isleri_listele', { proje: 'Tamamlandı' }), /^Project not found: Tamamlandı\n(Options|Did you mean): /);
+  assert.equal(await hata('ekip_durumu', { ekip: 'Yapılacak' }), 'Team not found: Yapılacak');
+  assert.equal(await hata('is_olustur', { baslik: 'X', proje: 'A: B' }), 'Project not found: A: B');
+  assert.equal(await hata('isleri_listele', { sorumlu: 'yok@x.test' }), 'Person is not a member of this workspace: yok@x.test\nUse "ben" for yourself.');
+  const baslik = parse(await admin.callTool({ name: 'is_olustur', arguments: { baslik: 'Engel: kapı bozuk', dil: 'en' } }));
+  assert.equal(baslik.baslik, 'Engel: kapı bozuk', 'kullanıcının yazdığı başlık çevrilmez');
+  assert.equal(parse(await admin.callTool({ name: 'is_olustur', arguments: { baslik: 'Yapılacak', dil: 'en' } })).baslik, 'Yapılacak', 'sözlükte olan başlık da');
   // Bağlantı adresindeki ?lang=en, dil verilmeyen çağrıların varsayılanıdır
   const client = new Client({ name: 'test', version: '1.0.0' });
   await client.connect(new StreamableHTTPClientTransport(new URL(base + '/mcp?lang=en'), { requestInit: { headers: { Authorization: `Bearer ${ADMIN_KEY}` } } }));

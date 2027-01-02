@@ -82,6 +82,23 @@ test('eski üye formu: dokunulmayan yetki ve etkinlik geri alınmaz, aynı alan 
   assert.deepEqual(ali(), ['Ali', 'editor', 1]);
 });
 
+test('bildirim kuralı ve kişisel tercih: yalnız gönderilen değişir', () => {
+  const data = { workspaces: [], members: {}, states: {}, revisions: {}, policies: {}, notifications: [], comments: [], activities: [], times: [], files: [] };
+  let n = 0;
+  const s = createWorkspaceService({ load: () => data, persist: () => {}, newId: () => 'id' + ++n });
+  const { id } = s.post('deniz@x.test', { action: 'create', name: 'Depo' });
+  s.post('deniz@x.test', { action: 'policy', id, policy: { comment: false } });
+  s.post('deniz@x.test', { action: 'policy', id, policy: { assigned: false, bilinmeyen: true } });
+  assert.deepEqual(data.policies[id], { assigned: false, status: true, comment: false, completed: true, managers: true });
+  s.post('deniz@x.test', { action: 'policy', id, policy: { comment: true } });
+  assert.equal(data.policies[id].comment, true);
+  const ben = () => { const m = data.members[id][0]; return [m.mail_enabled, m.notify_self, m.digest_enabled]; };
+  s.post('deniz@x.test', { action: 'preferences', id, mailEnabled: false, notifySelf: false, digest: true });
+  s.post('deniz@x.test', { action: 'preferences', id, notifySelf: true });
+  s.post('deniz@x.test', { action: 'preferences', id, digest: false });
+  assert.deepEqual(ben(), [0, 1, 0]);
+});
+
 test('yalnız kendi alanını yazan pencere: dokunulmayan alan sorulmaz, kendi alanı sorulur; düşen iş silme isteği olmaz', () => {
   const is = { id: 'a', title: 'İş', phase: '', status: 'todo', assignees: ['ali'], dueAt: '', date: '', checklist: [], verified: false, waitingReason: '', waitingNote: '' };
   const alan = (o) => ({ ...BOS, tasks: [{ ...is, ...o }] });

@@ -362,7 +362,7 @@ export function TaskDrawer() {
               ) ? (
                 <button
                   className="button small-button"
-                  disabled={!canWrite || busy}
+                  disabled={busy} // görüntüleyicinin eskiden açık kalmış sayacı da durur
                   onClick={() => recordTime('timer_stop', selectedTask)}
                 >
                   <PauseIcon size={14} />

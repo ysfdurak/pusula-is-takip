@@ -159,6 +159,16 @@ try {
   await page.waitForSelector('[role=dialog] >> text=başkası değiştirdi');
   check((await ali()).name === 'Ali Demir' && (await page.inputValue('[role=dialog] input[name=name]')) === 'Ali Kara', 'Aynı üye alanında ileti çıkar, yazılan formda kalır');
 
+  // Ayarlar: eski sekmede bir bildirim kuralı değişince ötekinin kapattığı kural geri açılmaz
+  await ekran('ayarlar');
+  const kurallar = page.locator('.switch-row input:not(:disabled)');
+  await istek({ action: 'policy', id, policy: { assigned: true, status: true, comment: true, completed: true, managers: false } });
+  await kurallar.first().click();
+  await page.waitForTimeout(800);
+  const kural = (await al()).policy;
+  check(kural.managers === false && Object.values(kural).filter((x) => !x).length === 2, 'Eski sekmede değişen bildirim kuralı ötekinin kapattığını açmıyor ' + JSON.stringify(kural));
+  check((await kurallar.evaluateAll((l) => l.filter((x) => !x.checked).length)) === 2, 'Kaydedince ötekinin değiştirdiği kural da ekranda');
+
   // Aynı alan: çakışma sorulur, "Forma dön"de yazılan durur, seçim kaydedilir
   await ekran('ekipler');
   const sorulan = [];

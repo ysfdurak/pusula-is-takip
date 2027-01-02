@@ -445,7 +445,8 @@ ${link ? `<p style="margin:20px 0 0"><a href="${escapeHtml(link.href)}" style="d
       chunks.push(chunk);
     }
     try {
-      return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+      // Gövde "null" ise boş istek sayılır: alan okunurken 500 değil, eksik alan 400 döner.
+      return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') ?? {};
     } catch {
       throw Object.assign(new Error('Geçersiz istek.'), { status: 400 });
     }

@@ -1,6 +1,7 @@
 // Çalışma alanı servisi: /api/workspace sözleşmesinin uygulaması.
 // Verinin nerede saklandığını bilmez (load/persist) ve işlemi yapan kişiyi (actor) parametre olarak alır.
 // Tarayıcı demosu (src/demo/demoServer.js, localStorage) ve pilot sunucusu (server/, SQLite) aynı servisi kullanır.
+import { adAnahtari } from './ortak-metin.js';
 import { matchesSearch } from './search.js';
 import {
   MAX_ACTIVE_TASKS,
@@ -16,6 +17,7 @@ import {
   validateSchedule,
   validateStructure,
   visibleStateFor,
+  gorunen,
   titleError,
 } from './workspaceModel.js';
 import { recurringCopy } from './recurrence.js';
@@ -535,11 +537,17 @@ export function createWorkspaceService({
       persist(request.id, opts);
       return result;
     };
+    const closeTimers = (secim) => {
+      for (const entry of demoData.times.filter((t) => t.workspace === request.id && !t.ended && secim(t))) {
+        entry.ended = now;
+        entry.seconds = Math.max(0, Math.floor((now - entry.started) / 1e3));
+      }
+    };
     if (request.action === 'create') {
       if (!canCreateWorkspace(actor)) {
         throw Error('Yeni çalışma alanını yalnızca Pusula yöneticisi oluşturabilir.');
       }
-      if (!request.name?.trim()) {
+      if (!gorunen(request.name)) {
         throw Error('Çalışma alanı adını yaz.');
       }
       let spaceId = newId();
@@ -581,10 +589,9 @@ export function createWorkspaceService({
       });
     }
     if (request.action === 'preferences') {
-      membership.mail_enabled = +!!request.mailEnabled;
-      membership.notify_self = +!!request.notifySelf;
-      if (typeof request.digest === 'boolean') {
-        membership.digest_enabled = +request.digest;
+      // Yalnız gönderilen tercih değişir: eski sekme ötekinde değiştirileni geri almasın (2 Ocak 2027)
+      for (const [alan, sutun] of [['mailEnabled', 'mail_enabled'], ['notifySelf', 'notify_self'], ['digest', 'digest_enabled']]) {
+        if (typeof request[alan] === 'boolean') membership[sutun] = +request[alan];
       }
       return done({
         ok: true,
@@ -594,10 +601,10 @@ export function createWorkspaceService({
       if (membership.role !== 'owner') {
         throw Error('Bu ayarı yalnızca alan yöneticisi değiştirebilir.');
       }
-      // Yalnızca tanımlı kurallar, açık/kapalı olarak saklanır
-      demoData.policies[request.id] = Object.fromEntries(
-        Object.keys(DEFAULT_NOTIFY_POLICY).map((key) => [key, request.policy?.[key] !== false]),
-      );
+      // Yalnızca tanımlı kurallar, açık/kapalı olarak saklanır. Gönderilmeyen kural kayıtlı hâliyle kalır: eski sekme
+      // ötekinin kapattığı kuralı geri açıyordu (2 Ocak 2027).
+      const kural = { ...demoData.policies[request.id], ...request.policy };
+      demoData.policies[request.id] = Object.fromEntries(Object.keys(DEFAULT_NOTIFY_POLICY).map((key) => [key, kural[key] !== false]));
       return done({
         ok: true,
       });
@@ -619,7 +626,7 @@ export function createWorkspaceService({
       if (request.role === 'owner' && currentRole !== 'owner') {
         throw Error('Yönetici rolü yalnızca Pusula ayarlarıyla (PUSULA_ADMINS) verilir.');
       }
-      if (!request.name?.trim() || (!kayitli && !epostaMi(request.email))) {
+      if (!gorunen(request.name) || (!kayitli && !epostaMi(request.email))) {
         throw Error('Ad ve geçerli e-posta gerekli.');
       }
       let existingMember = demoData.members[request.id].find((t) => String(t.email).toLowerCase() === request.email);
@@ -644,6 +651,13 @@ export function createWorkspaceService({
           throw Error(`Bu üyeyi sen formu açtıktan sonra başkası değiştirdi: ${cakisan}. Hiçbir şey kaydedilmedi; pencereyi kapatıp yeniden aç.`);
         }
       }
+      // Kapatılan kişinin başka e-postayla ikinci üyeliği olabilir: kapatılmaz, yöneticiye söylenir (adı aynı başka biri de olabilir).
+      const ayniAdli =
+        existingMember?.active && !request.active && existingMember.role !== 'owner'
+          ? demoData.members[request.id]
+              .filter((m) => m.active && m !== existingMember && [existingMember.name, request.name].some((ad) => adAnahtari(ad) === adAnahtari(m.name)))
+              .map((m) => m.email)
+          : [];
       let memberRecord = {
         email: request.email,
         name: request.name,
@@ -656,6 +670,8 @@ export function createWorkspaceService({
         oid: existingMember?.active || !request.active ? existingMember?.oid : undefined,
       };
       if (existingMember) {
+        // Görüntülemeye düşen ya da kapatılan kişi sayacını kendisi durduramaz; açık sayaç saymayı sürdürmesin
+        if (memberRecord.role === 'viewer' || !memberRecord.active) closeTimers((t) => t.email === existingMember.email);
         Object.assign(existingMember, memberRecord);
       } else {
         demoData.members[request.id].push(memberRecord);
@@ -665,6 +681,7 @@ export function createWorkspaceService({
       persist(request.id);
       return {
         ok: true,
+        ...(ayniAdli.length ? { ayniAdli } : {}),
       };
     }
     if (request.action === 'flush') {
@@ -685,7 +702,8 @@ export function createWorkspaceService({
       const writes = commitArchive(demoData, request.id, now);
       return done({ ok: true }, writes || {});
     }
-    if (membership.role === 'viewer') {
+    // Önceki sürümde açık kalmış kendi sayacını görüntüleyici de durdurabilir
+    if (membership.role === 'viewer' && request.action !== 'timer_stop') {
       throw Error('Görüntüleme rolünde değişiklik yapamazsın.');
     }
     if (request.action === 'restore') {
@@ -792,7 +810,8 @@ export function createWorkspaceService({
       }
       const titleTooLong = titleError(merged.tasks, prevById);
       if (titleTooLong) throw Error(titleTooLong);
-      let reason = typeof request.reason == 'string' ? request.reason.trim() : '';
+      // Yalnız görünmeyen karakterden oluşan gerekçe yazılmamış sayılır.
+      let reason = gorunen(request.reason) ? request.reason.trim() : '';
       if (reason.length > 1e3) {
         throw Error('Gerekçe en fazla 1000 karakter olabilir.');
       }
@@ -910,12 +929,7 @@ export function createWorkspaceService({
             )),
           task.status !== 'doing' || !task.trackTime)
         ) {
-          for (let entry of demoData.times.filter(
-            (t) => t.workspace === request.id && t.task === task.id && !t.ended,
-          )) {
-            entry.ended = now;
-            entry.seconds = Math.max(0, Math.floor((now - entry.started) / 1e3));
-          }
+          closeTimers((t) => t.task === task.id);
         }
       }
       for (let blocker of merged.blockers) {
@@ -983,7 +997,7 @@ export function createWorkspaceService({
       throw Error('Bu işe erişimin yok.');
     }
     if (request.action === 'comment') {
-      if (!request.body?.trim()) {
+      if (!gorunen(request.body)) {
         throw Error('Yorumunu yaz.');
       }
       if (request.body.length > 5000 || String(request.requestId || '').length > 100) {
@@ -1088,12 +1102,7 @@ export function createWorkspaceService({
         throw Error('Bu işte süre takibi kapalı.');
       }
       if (request.action === 'timer_stop') {
-        for (let entry of demoData.times.filter(
-          (t) => t.workspace === request.id && t.task === targetTask.id && t.email === actor && !t.ended,
-        )) {
-          entry.ended = now;
-          entry.seconds = Math.floor((now - entry.started) / 1e3);
-        }
+        closeTimers((t) => t.task === targetTask.id && t.email === actor);
       } else {
         if (targetTask.status !== 'doing') {
           throw Error('İşin durumu devam ediyor olmalı.');
@@ -1124,7 +1133,7 @@ export function createWorkspaceService({
             !Number.isInteger(request.minutes) ||
             request.minutes < 1 ||
             request.minutes > 1440 ||
-            !request.note?.trim()
+            !gorunen(request.note)
           ) {
             throw Error('1–1440 dakika ve açıklama gir.');
           }

@@ -185,7 +185,7 @@
   {
    "id": "izleyici-yazamaz",
    "dosya": "src/shared/workspaceService.js",
-   "eski": "if (membership.role === 'viewer') {",
+   "eski": "if (membership.role === 'viewer' && request.action !== 'timer_stop') {",
    "yeni": "if (false) {",
    "kural": "Görüntüleme rolü değişiklik yapamaz"
   },
@@ -298,10 +298,59 @@
    "kural": "Başka hesapla açılmış sekmenin isteği yeni kişi adına işlenmez"
   },
   {
+   "id": "rol-dususu-sayac",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "if (memberRecord.role === 'viewer' || !memberRecord.active) closeTimers",
+   "yeni": "if (!memberRecord.active) closeTimers",
+   "kural": "Görüntülemeye düşen kişinin açık sayacı kapanır"
+  },
+  {
+   "id": "yuzde-yuz",
+   "dosya": "src/shared/projectStats.js",
+   "eski": "part < all ? Math.min(99, Math.round((part / all) * 100)) : 100",
+   "yeni": "Math.round((part / all) * 100)",
+   "kural": "Bitmemiş iş varken ilerleme %100 yazılmaz"
+  },
+  {
+   "id": "gorunmez-gerekce",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "gorunen(request.reason) ? request.reason.trim() : ''",
+   "yeni": "String(request.reason || '').trim()",
+   "kural": "Görünmeyen karakter termin gerekçesi sayılmaz"
+  },
+  {
+   "id": "ayni-adli-uyelik",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "...(ayniAdli.length ? { ayniAdli } : {}),",
+   "yeni": "",
+   "kural": "Kapatılan üyenin aynı adlı öteki açık üyeliği söylenir"
+  },
+  {
+   "id": "ekip-adi-anahtari",
+   "dosya": "src/shared/taskCommands.js",
+   "eski": "liste.filter((x) => adAnahtari(x.name) === adAnahtari(aranan))",
+   "yeni": "liste.filter((x) => x.name === aranan)",
+   "kural": "Ekip ve proje adı yazım farkıyla da bulunur"
+  },
+  {
+   "id": "parcali-ileti",
+   "dosya": "src/shared/i18n/translate.js",
+   "eski": "parca ? bas.find((x) => s.startsWith(x)) : undefined",
+   "yeni": "undefined",
+   "kural": "Adla kurulan ileti İngilizcede çevrilir"
+  },
+  {
+   "id": "kalip-degeri-cevrilmez",
+   "dosya": "src/shared/i18n/translate.js",
+   "eski": "ornek && depth < 2 ? [",
+   "yeni": "depth < 2 ? [",
+   "kural": "Bildirim başlığındaki iş adı İngilizceye çevrilmez"
+  },
+  {
    "id": "uzun-metin-ceviri",
    "dosya": "src/shared/i18n/translate.js",
-   "eski": "if (s.length > EN_UZUN_SATIR) return s;",
-   "yeni": "",
+   "eski": "s.length > EN_UZUN_SATIR ? [] : patterns(dict)",
+   "yeni": "patterns(dict)",
    "kural": "Uzun kullanıcı metni çeviri kalıplarıyla eşleştirilmez"
   },
   {
@@ -331,6 +380,13 @@
    "eski": "if (!gorulen) return workspace;",
    "yeni": "if (gorulen !== undefined) return workspace;",
    "kural": "Pencere kaydı, açılırken görülen hâline göre karşılaştırılır"
+  },
+  {
+   "id": "bildirim-kurali-eski-sekme",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "{ ...demoData.policies[request.id], ...request.policy }",
+   "yeni": "{ ...request.policy }",
+   "kural": "Gönderilmeyen bildirim kuralı kayıtlı hâliyle kalır"
   },
   {
    "id": "pencere-alanlari",
