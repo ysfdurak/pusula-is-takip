@@ -181,3 +181,19 @@ test('dil: "en" ile iletiler, özet ve hata İngilizce; kimlik ve durum kodları
   // Türkçe varsayılan değişmedi
   assert.match((await admin.callTool({ name: 'panom', arguments: {} })).content[0].text, /^Pano:/);
 });
+
+test('ad ve kimlik alanına uzun metin kabul edilmez, yanıtta geri yazılmaz', async () => {
+  const { base } = await start();
+  const admin = await connect(base, ADMIN_KEY);
+  const uzun = 'x'.repeat(321);
+  for (const [name, args] of [
+    ['isleri_listele', { ekip: uzun }], ['isleri_listele', { proje: uzun }], ['isleri_listele', { sorumlu: uzun }], ['isleri_listele', { calismaAlani: uzun }],
+    ['ekip_durumu', { ekip: uzun }], ['is_olustur', { baslik: 'Sayım', ekip: uzun }], ['is_olustur', { baslik: 'Sayım', proje: uzun }], ['is_olustur', { baslik: 'Sayım', sorumlular: [uzun] }],
+    ['is_detayi', { isId: uzun }], ['kontrol_maddesi_isaretle', { isId: 'a', maddeId: uzun, tamam: true }],
+  ]) {
+    const y = await admin.callTool({ name, arguments: args });
+    assert.equal(y.isError, true, name);
+    assert.ok(!y.content[0].text.includes(uzun), name + ' ' + Object.keys(args).at(-1));
+  }
+  assert.match((await admin.callTool({ name: 'isleri_listele', arguments: { ekip: 'x'.repeat(320) } })).content[0].text, /Ekip bulunamadı/);
+});

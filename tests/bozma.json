@@ -296,6 +296,34 @@
    "eski": "if (!sekme || sekme === email) return false;",
    "yeni": "if (sekme !== undefined) return false;",
    "kural": "Başka hesapla açılmış sekmenin isteği yeni kişi adına işlenmez"
+  },
+  {
+   "id": "uzun-metin-ceviri",
+   "dosya": "src/shared/i18n/translate.js",
+   "eski": "if (s.length > EN_UZUN_SATIR) return s;",
+   "yeni": "",
+   "kural": "Uzun kullanıcı metni çeviri kalıplarıyla eşleştirilmez"
+  },
+  {
+   "id": "mcp-kisa-alan",
+   "dosya": "server/mcp.js",
+   "eski": "const kisa = z.string().max(320);",
+   "yeni": "const kisa = z.string();",
+   "kural": "MCP ad ve kimlik alanları uzun metin almaz"
+  },
+  {
+   "id": "eposta-uzunluk",
+   "dosya": "src/shared/eposta.js",
+   "eski": "metin.length <= EN_UZUN && ",
+   "yeni": "",
+   "kural": "254 harften uzun metin e-posta sayılmaz"
+  },
+  {
+   "id": "eposta-kayitli-uye",
+   "dosya": "src/shared/workspaceService.js",
+   "eski": "(!kayitli && !epostaMi(request.email))",
+   "yeni": "!epostaMi(request.email)",
+   "kural": "Adresi uzun kayıtlı üye düzenlenebilir"
   }
  ]
 }
